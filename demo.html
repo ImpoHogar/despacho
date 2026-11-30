@@ -3501,6 +3501,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 @media (prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{transform:translate(-50%,10px);opacity:0}}}
 .al-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:14px;align-items:start}
 .al-chip.viejo{opacity:.5;border-style:dashed}
+.al-chip.rey,.al-card.rojo .al-chip.rey{background:#ffd43b;color:#e03131;border:2px solid #f59f00}.al-chip.rey .al-ic{font-size:20px;line-height:1}
 .al-card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
 .al-card.rojo{border-left-color:#e03131;box-shadow:inset 0 0 0 999px rgba(224,49,49,.07)}.al-card.amar{border-left-color:#f59f00}.al-card.gris{border-left-color:#94a3b8}
 .al-hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px}.al-hd h3{margin:0;font-size:20px}
@@ -4541,6 +4542,9 @@ function alProxima(r,ahora){
     if(!diasR.includes(d))continue;if(k===0&&d===6&&sl.sab&&ns.includes(r.id))continue;
     const f=k*1440+h-min;if(f>=0)return {falta:f,k,d,sab:d===6&&!!sl.sab}}
   return null}
+// Clientes que Dixon debe distinguir en Alisto, por número de cliente de Interakzion (B: el número; P: «P» + número).
+const AL_ESPECIALES=[{nombre:"El Rey",cods:["21","P410"],cls:"rey",ic:"👑"}];
+const alEspecial=x=>AL_ESPECIALES.find(e=>e.cods.includes(iaCod(x)))||null;
 function renderAlisto(){
   const grid=$("#al-grid");if(!grid)return;
   iaRefrescar();
@@ -4556,7 +4560,7 @@ function renderAlisto(){
   const porCod={};Object.values(S.clientes).forEach(c=>{if(c.codigo)porCod[String(c.codigo)]=c});
   Object.values(IA.p).flat().filter(x=>x.e==="Proformado").forEach(x=>{
     const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
-    (grupos[k]=grupos[k]||[]).push(x)});
+    (grupos[k]=grupos[k]||[]).push({...x,esp:alEspecial(x)})});
   const items=Object.keys(grupos).map(k=>{const r=k==="_"?null:rutaById(k);
     const retiro=!!(r&&r.tipo==="bodega"),px=r&&!retiro?alProxima(r,ahora):null;
     return {k,r,retiro,px,pf:grupos[k].map(x=>({...x,viejo:!!x.f&&x.f<lim})).sort((a,b)=>(a.viejo-b.viejo)||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
@@ -4570,7 +4574,7 @@ function renderAlisto(){
       i.txt="Sale "+(p.k===0?"hoy "+alHM(h)+" · en "+(hr?hr+" h ":"")+mn+" min":(p.k===1?"mañana ":AL_DN[p.d]+" ")+alHM(h))+(p.sab?" · sábado: solo si sale":"");i.ord=p.falta}});
   items.sort((a,b)=>a.ord-b.ord);
   grid.innerHTML=items.length?items.map(i=>`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${i.pf.some(x=>x.viejo)?`<div class="note" style="margin:-4px 0 8px">${i.pf.filter(x=>x.viejo).length} con más de 7 días (borde punteado, al final)</div>`:""}<div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.viejo?" viejo":""}" title="${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.viejo?" (más de 7 días)":""}">${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></span>`).join("")}</div></article>`).join("")
+    ${i.pf.some(x=>x.viejo)?`<div class="note" style="margin:-4px 0 8px">${i.pf.filter(x=>x.viejo).length} con más de 7 días (borde punteado, al final)</div>`:""}<div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.viejo?" viejo":""}${x.esp?" "+x.esp.cls:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.viejo?" (más de 7 días)":""}">${x.esp?`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`:""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></span>`).join("")}</div></article>`).join("")
     :`<div class="panel empty">No hay proformas en «Proformado» en este momento.</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
