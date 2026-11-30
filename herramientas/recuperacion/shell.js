@@ -4,7 +4,7 @@
 (function(){
 "use strict";
 const CSS=/*CSS*/"";
-let R=null,CTX=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
+let R=null,CTX=null,TOKEN=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
 const $id=i=>R?R.querySelector('#rc-'+i):null;
 const hoyCR=()=>new Date(Date.now()-6*3600e3).toISOString().slice(0,10);
 const COD={PERFUMERIA:'P',BODEGA:'B'},DEP={P:'PERFUMERIA',B:'BODEGA'};
@@ -54,6 +54,7 @@ window.RecuperacionModulo={
     if(!R||!box.contains(R)){
       if(!document.getElementById('recu-css')){const s=document.createElement('style');s.id='recu-css';s.textContent=CSS;document.head.appendChild(s)}
       box.innerHTML='';R=document.createElement('div');R.id='recu';R.innerHTML=HTML;box.appendChild(R);enlazar();renderSeason();CARGADO={}}
+    const tk=ctx.token();if(tk!==TOKEN){TOKEN=tk;CARGADO={};DATA={};GES={};INFO={}}
     PERMITIDOS=(ctx.deptos()||[]).map(d=>DEP[d]);
     if(!PERMITIDOS.length){$id('tablezone').innerHTML='<div class="empty">Este módulo es solo para Ventas.</div>';return}
     if(!PERMITIDOS.includes(st.dept))st.dept=PERMITIDOS[0];

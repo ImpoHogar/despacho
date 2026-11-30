@@ -485,7 +485,10 @@ function apiRecuperacion(token, depto, actor) {
     if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
       if (String(r[1]) === d) { try { ges[String(r[2])] = JSON.parse(String(r[3]) || '{}'); } catch (e) {} }
     });
-    return { ok: true, depto: d, info: info, datos: partes.map(function (p) { return p[1]; }).join(''), gestion: ges,
+    // La lista «Dejaron de comprar con saldo pendiente» es solo para Gerencia: a Ventas no le llega.
+    var ger = tiene_(ctx, 'ajustes'), datos = partes.map(function (p) { return p[1]; }).join('');
+    if (datos && !ger) { try { var o = JSON.parse(datos); if (o.saldo) { delete o.saldo; if (o.kpi) { delete o.kpi.nsaldo; delete o.kpi.msaldo; } datos = JSON.stringify(o); } } catch (e) {} }
+    return { ok: true, depto: d, info: info, datos: datos, gestion: ges, gerencia: ger,
       deptos: ['P', 'B'].filter(function (x) { return recDeptoOk_(ctx, x); }) };
   });
 }
@@ -2711,7 +2714,51 @@ function copiarAprob_(data, idx) {
     llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: prof }]);
     D.props.DEMO_LISTA = "1"; D.props.DEMO_PROF = JSON.stringify(prof); guardar();
   }
-  var listo = sembrar().catch(function(e){ console.error("demo", e); });
+  // 7) «Recuperación de clientes»: clientes INVENTADOS (nada real) para enseñar el módulo
+  function datosRecu(dep, hoy){
+    var s = dep === "P" ? 7 : 11; function rnd(){ s = (s * 9301 + 49297) % 233280; return s / 233280; }
+    function f(d){ var x = new Date(hoy + "T12:00:00"); x.setDate(x.getDate() - d); return x.toISOString().slice(0, 10); }
+    var P = dep === "P";
+    var prods = P ? ["CURVE CONNECT 125ML COLOGNE H","CURVE CHILL 125ML COLOGNE H","CAROLINA HERRERA 212 MEN 100ML","PARIS HILTON EDP 100ML M","ARMAF CLUB DE NUIT INTENSE 105ML","LATTAFA YARA EDP 100ML M","AL HARAMAIN AMBER OUD 120ML","NAUTICA VOYAGE EDT 100ML H","ADIDAS TEAM FORCE EDT 100ML","TOMMY GIRL EDT 100ML","ANTONIO BANDERAS BLUE SEDUCTION 100ML","VICTORIA SECRET BOMBSHELL MIST 250ML","BENETTON COLORS MAN 100ML","JEAN P. LE MALE EDT 125ML","PERRY ELLIS 360 EDT 100ML H"]
+                 : ["MAXELL BATERIA ALCALINA AA 2PK","MAXELL BATERIA ALCALINA AAA 2PK","MAXELL BATERIA 9V","MAXELL BATERIA BOTON CR2032","ARGOM AUDIFONOS BLUETOOTH","ARGOM CARGADOR USB-C 20W","ARGOM CABLE USB-C 1M","ARGOM PARLANTE PORTATIL","NEVADA SECADORA DE CABELLO","NEVADA PLANCHA DE CABELLO","SKALA TRATAMIENTO 1000G","TREE HUT EXFOLIANTE 510G","ARGOM MOUSE INALAMBRICO","MAXELL LINTERNA LED"];
+    var noms = P ? ["PERFUMERÍA LA ROSA","AROMAS DEL VALLE","BELLA ESENCIA","FRAGANCIAS DEL SUR","ESENCIAS MARÍA","TIENDA LA ORQUÍDEA","PERFUMES DON PEPE","BOUTIQUE AMANECER","AROMA Y ESTILO","LA CASA DEL PERFUME","ESENCIA TICA","PERFUMERÍA EL PARAÍSO","DULCE AROMA","FRAGANCIAS LUNA","NOVEDADES CAROL","BAZAR LA ESQUINA","PERFUMES Y MÁS","ESENCIAS DEL PACÍFICO","TIENDA SAN RAFAEL","AROMAS DE GUANACASTE","PERFUMERÍA CENTRAL","BELLEZA TOTAL","FRAGANCIA REAL","LA PERFUMERÍA DE ANA","BAZAR EL PUENTE","AROMAS DEL CARIBE"]
+                : ["FERRETERÍA EL SOL","TECNO PLUS","DISTRIBUIDORA PACÍFICO","SÚPER LA GLORIA","ELECTRÓNICA MUNDIAL","PULPERÍA LA FLOR","MINI SÚPER EL ROBLE","TECNO HOGAR","BAZAR CENTRAL","ABASTECEDOR LOS ÁNGELES","CELULARES Y MÁS","DISTRIBUIDORA DEL NORTE","FERRE TOTAL","MULTITIENDA ALFA","ELECTRO SUR","SÚPER BARATO","TIENDA LA ECONÓMICA","COMERCIAL OROSI","ACCESORIOS TICOS","PULPERÍA EL CRUCE"];
+    var vends = P ? ["MARICELA","ANDRÉS","SOFÍA"] : ["JENNY","DIEGO","OTROS"];
+    var plan = P ? [["fuga",13],["caida",3],["perdidos",5],["saldo",4]] : [["fuga",10],["caida",2],["perdidos",4],["saldo",3]];
+    var out = { hoy: hoy, activos: P ? 186 : 241, ventana: 15, ningresos: 9, ntransito: P ? 6 : 0, fuga: [], caida: [], perdidos: [], saldo: [], ventas: {}, clientes: {} };
+    var k = 0, nOps = 0, nTr = 0, plata = 0, msaldo = 0;
+    plan.forEach(function(pl){ for (var i = 0; i < pl[1]; i++, k++) {
+      var b = pl[0], cod = String(P ? 300 + k * 7 : 500 + k * 9), nom = noms[k % noms.length], vend = vends[k % 3];
+      var dias = b === "fuga" ? 35 + Math.round(rnd() * 200) : b === "perdidos" ? 380 + Math.round(rnd() * 300) : b === "caida" ? 6 + Math.round(rnd() * 20) : 45 + Math.round(rnd() * 150);
+      var n = 6 + Math.round(rnd() * 30), ticket = Math.round((P ? 180000 : 120000) + rnd() * 600000), valor = Math.round(ticket * (6 + rnd() * 14));
+      var saldo = b === "saldo" ? Math.round(300000 + rnd() * 3500000) : 0;
+      var tel = "8" + String(1000000 + Math.round(rnd() * 8999999)).slice(0, 7);
+      var orden = prods.slice().sort(function(){ return rnd() - 0.5; });
+      var top = orden.slice(0, 5).map(function(a, j){ return { a: a, m: Math.round(valor / (j + 2)) }; });
+      var sur = orden.slice(0, 8).map(function(a, j){ var st = rnd() < 0.75 ? Math.round(12 + rnd() * 400) : 0; return { a: a, m: Math.round(valor / (j + 2)), stock: st }; });
+      var ops = b === "fuga" && i % 3 !== 2 ? sur.slice(0, 1 + (i % 3)).map(function(x){ return { a: x.a, m: x.m, stock: x.stock || 24 }; }) : [];
+      var trans = P && b === "fuga" && i % 2 === 1 ? [{ a: orden[6], fe: f(-(4 + i)), m: Math.round(valor / 6) }] : [];
+      var ult = f(dias), score = b === "saldo" ? saldo : Math.round(valor * (b === "fuga" ? Math.exp(-dias / 180) : b === "perdidos" ? Math.exp(-dias / 400) : 1));
+      var x = { cod: cod, nom: nom, tel: tel, vend: vend, n: n, total: Math.round(ticket * n), dias: dias, gapm: 14 + Math.round(rnd() * 20), valor: valor, ticket: ticket, saldo: saldo,
+        tels: [tel], ult: ult, prim: f(dias + 500), score: score, top: top, last: { f: ult, items: orden.slice(0, 4).map(function(a){ return { a: a, c: 6 * (1 + Math.round(rnd() * 3)) }; }) },
+        surtir: { disp: sur.filter(function(z){ return z.stock > 0; }).length, total: sur.length, items: sur }, ops: ops, trans: trans };
+      if (b === "fuga") { x.heat = Math.round(score * (1 + Math.log(1 + ops.length))); plata += valor; if (ops.length) nOps++; if (trans.length) nTr++; }
+      if (b === "saldo") msaldo += saldo;
+      out[b].push(x); out.ventas[cod] = ult; out.clientes[cod] = { nom: nom, vend: vend, tel: tel };
+    } });
+    ["fuga","caida","perdidos","saldo"].forEach(function(b){ out[b].sort(function(a, c){ return c.score - a.score; }); });
+    out.kpi = { nfuga: out.fuga.length, plata: plata, ncaida: out.caida.length, nperd: out.perdidos.length, nops: nOps, ntrans: nTr, nsaldo: out.saldo.length, msaldo: msaldo };
+    return out;
+  }
+  function sembrarRecu(){
+    var hoy = new Date(Date.now() - 6*3600e3).toISOString().slice(0, 10), i;
+    ["P","B"].forEach(function(d){
+      try { i = JSON.parse(D.props["REC_INFO_" + d] || "null"); } catch (e) { i = null; }
+      if (i && i.hoy === hoy) return;
+      llamar("apiInteraRecuperacion", [CLAVE_AGENTE, { pc: "DEMO", depto: d, hoy: hoy, datos: datosRecu(d, hoy) }]);
+    });
+  }
+  var listo = sembrar().then(sembrarRecu).catch(function(e){ console.error("demo", e); });
   window.DEMO = {
     proformas: function(){ return JSON.parse(D.props.DEMO_PROF || "[]"); },
     /* Cambia en «Interakzion» el estado de una proforma: DEMO.estado("44801","Listo") o DEMO.estado("44801","Facturado","33300") */
@@ -4286,7 +4333,7 @@ function abrirInventario(){
   invJs.then(()=>{if(tab==="inventario")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Inventario.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
 }
 /* ── Recuperación de clientes (solo Ventas y administración): vive en recuperacion.js, aparte ── */
-const RECU_V="1";
+const RECU_V="4";
 let recuJs=null;
 function abrirRecuperacion(){
   const box=$("#recu-cont");if(!box)return;
@@ -11435,7 +11482,7 @@ const FAQ={
   ["Un artículo está agotado y no sale en la lista","Es normal: solo se avisa lo que tiene de dónde traerse (bodega 2 o excedentes). Cuando vuelva a entrar mercadería, aparece solo."],
   ["Llegó mercadería nueva a la bodega 2","Los ingresos de Interakzion se suman solos a la bodega 2 como «Ingreso sin ubicar». Anote en qué tarima y ubicación quedó."]],
  recuperacion:[
-  ["No me aparece un cliente que sé que dejó de comprar","Solo salen los que compraron al menos 3 veces, llevan más de 30 días sin comprar y <b>no deben plata</b>. Si debe, primero es tema de cobro con Contabilidad."],
+  ["No me aparece un cliente que sé que dejó de comprar","Solo salen los que compraron al menos 3 veces, llevan más de 30 días sin comprar y <b>no deben plata</b>. Si debe, primero es tema de cobro con Contabilidad. Gerencia los ve aparte en la lista <b>💳 Con saldo pendiente</b>."],
   ["El botón de WhatsApp no aparece","El cliente no tiene un celular válido de 8 números en Interakzion. Llámelo o pida que le actualicen el teléfono allá."],
   ["Marqué «Ya le escribí» por error","Abra el cliente con ▸ y toque <b>↩︎ No le escribí / deshacer</b>."],
   ["El cliente ya compró y sigue en Pendiente","Los datos se actualizan una vez al día, en la mañana: al día siguiente pasa solo a Recuperados."],
