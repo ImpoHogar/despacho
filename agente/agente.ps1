@@ -1,8 +1,9 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 4.6)
+﻿# Despacho y Rutas - agente de Interakzion (versión 4.7)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
-# Despacho tenga los clientes nuevos y los cambios de nombre, teléfono y dirección.
+# Despacho tenga los clientes nuevos y los cambios de nombre, teléfono y dirección, y el vendedor asignado
+# (para avisarle cuando un pedido de su cliente lleva días sin alistarse).
 # Cada 5 minutos corre también «tiempos.ps1»: tiempos de alisto y chequeo de Interakzion, con quién
 # alistó y quién chequeó y las unidades de cada proforma (para el reporte de Alisto). Va aparte: si
 # algo falla ahí, las proformas y los clientes se siguen mandando igual.
@@ -115,6 +116,36 @@ function Leer-Plazos([string]$ruta, [int]$ultimos) {
   return $res
 }
 
+# Vendedores de Bodega: TABLA60 (NUMERO -> NOMBRE). En Perfumería el vendedor viene escrito en AGENTE.
+function Leer-Vendedores([string]$ruta) {
+  $m = @{}
+  if (-not (Test-Path -LiteralPath $ruta)) { return $m }
+  $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try {
+    $br = New-Object IO.BinaryReader($fs)
+    $h = $br.ReadBytes(32)
+    $n = [BitConverter]::ToUInt32($h, 4); $hl = [BitConverter]::ToUInt16($h, 8); $rl = [BitConverter]::ToUInt16($h, 10)
+    $campos = @{}; $off = 1
+    while ($true) {
+      $fd = $br.ReadBytes(32)
+      if ($fd.Length -lt 32 -or $fd[0] -eq 13) { break }
+      $nom = [Text.Encoding]::ASCII.GetString($fd, 0, 11).Split([char]0)[0]
+      $campos[$nom] = @($off, [int]$fd[16]); $off += [int]$fd[16]
+    }
+    if (-not ($campos.ContainsKey('NUMERO') -and $campos.ContainsKey('NOMBRE'))) { return $m }
+    [void]$fs.Seek([int64]$hl, [IO.SeekOrigin]::Begin)
+    $buf = $br.ReadBytes([int]$n * $rl)
+    for ($i = 0; $i -lt [int]($buf.Length / $rl); $i++) {
+      $b = $i * $rl
+      if ($buf[$b] -eq 42) { continue }
+      $cn = $campos['NUMERO']; $cm = $campos['NOMBRE']
+      $num = ($enc.GetString($buf, $b + $cn[0], $cn[1]).Replace([char]0, ' ').Trim() -replace '\.0+$', '')
+      if ($num -match '^[0-9]+$') { $m[[int]$num] = (Limpiar $enc.GetString($buf, $b + $cm[0], $cm[1]).Replace([char]0, ' ')) }
+    }
+  } finally { $fs.Close() }
+  return $m
+}
+
 function Leer-Clientes([string]$ruta, [string]$pref) {
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
   try {
@@ -129,6 +160,7 @@ function Leer-Clientes([string]$ruta, [string]$pref) {
       $campos[$nom] = @($off, [int]$fd[16], [char]$fd[11]); $off += [int]$fd[16]
     }
     foreach ($k in 'CODIGO', 'NOMBRE') { if (-not $campos.ContainsKey($k)) { throw "Falta el campo $k en $ruta" } }
+    $v60 = @{}; if ($pref -ne 'P') { try { $v60 = Leer-Vendedores (Join-Path (Split-Path -Parent $ruta) 'TABLA60.DBF') } catch { $v60 = @{} } }
     [void]$fs.Seek([int64]$hl, [IO.SeekOrigin]::Begin)
     $buf = $br.ReadBytes([int]$n * $rl)
     $out = New-Object Collections.ArrayList
@@ -148,7 +180,10 @@ function Leer-Clientes([string]$ruta, [string]$pref) {
       $cod = ((& $get 'CODIGO') -replace '\.0+$', '').Trim()
       if ($cod -notmatch '^[0-9]+$') { continue }
       $cod = $cod.TrimStart('0'); if (-not $cod) { continue }
-      [void]$out.Add(@{ k = ($pref + $cod); nm = (& $get 'NOMBRE'); d1 = (& $get 'DIRECCION1'); d2 = (& $get 'DIRECCION2'); t = (& $get 'TELEFONO'); z = (& $get 'CCODIGZONA'); f = (& $get 'FECHA') })
+      $ve = ''
+      if ($pref -eq 'P') { $ve = & $get 'AGENTE' }
+      else { $vn = ((& $get 'VENDEDOR') -replace '\.0+$', '').Trim(); if ($vn -match '^[0-9]+$' -and $v60.ContainsKey([int]$vn)) { $ve = $v60[[int]$vn] } }
+      [void]$out.Add(@{ k = ($pref + $cod); ve = $ve; nm = (& $get 'NOMBRE'); d1 = (& $get 'DIRECCION1'); d2 = (& $get 'DIRECCION2'); t = (& $get 'TELEFONO'); z = (& $get 'CCODIGZONA'); f = (& $get 'FECHA') })
     }
     return $out
   } finally { $fs.Close() }
@@ -221,7 +256,7 @@ try {
     $primero = $true
     foreach ($x in $cl) {
       if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-      [void]$sb.Append('{"k":' + (Json-Texto $x.k) + ',"nm":' + (Json-Texto $x.nm) + ',"d1":' + (Json-Texto $x.d1) + ',"d2":' + (Json-Texto $x.d2) + ',"t":' + (Json-Texto $x.t) + ',"z":' + (Json-Texto $x.z) + ',"f":' + (Json-Texto $x.f) + '}')
+      [void]$sb.Append('{"k":' + (Json-Texto $x.k) + ',"nm":' + (Json-Texto $x.nm) + ',"d1":' + (Json-Texto $x.d1) + ',"d2":' + (Json-Texto $x.d2) + ',"t":' + (Json-Texto $x.t) + ',"z":' + (Json-Texto $x.z) + ',"f":' + (Json-Texto $x.f) + ',"ve":' + (Json-Texto $x.ve) + '}')
     }
     [void]$sb.Append(']}]}')
     $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())

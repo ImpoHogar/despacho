@@ -1,9 +1,9 @@
 {
- "version": "4.6",
+ "version": "4.7",
  "archivos": [
   {
    "nombre": "agente.ps1",
-   "sha256": "E07EA55011BA924229AE908AE26DC242B8E67EAF2B6439EEDF0E441E67423B3E"
+   "sha256": "9CD622FF6C36C3E931496D054DA639E9EAE39C83FA28768724C6B71BFE587D00"
   },
   {
    "nombre": "tiempos.ps1",
@@ -27,7 +27,7 @@
   },
   {
    "nombre": "LEAME.txt",
-   "sha256": "5B24AC5E69BA5C45529693D7011305DFFAE776A1DC8BC7AA3896A199F707C56B"
+   "sha256": "5200C35D1674137BEBC96BB621EAA65ADF98C93217738B79C79EC22B425E6214"
   },
   {
    "nombre": "1. ACTUALIZAR E INSTALAR.bat",
@@ -47,6 +47,6 @@
   }
  ],
  "reiniciarMarcas": [
-  "recuperacion.marca"
+  "clientes.marca"
  ]
 }

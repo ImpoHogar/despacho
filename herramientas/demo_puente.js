@@ -162,6 +162,11 @@
         .map(function(a){ return { codigo: a[0], nombre: a[1], ruta: a[2], condicion: "contado", plazo: 0 }; });
       prof = clientes.map(function(c, i){ return { n: String(c.codigo[0] === "P" ? 45001 + i : 28501 + i), d: c.codigo[0] === "P" ? "P" : "B", c: c.codigo.replace(/^P/, ""), nm: c.nombre, f: hoyC(), h: "08:" + String(10 + i * 3).padStart(2, "0") + ":00", cj: 0, fa: "", mo: String(150000 + i * 85000), pl: "", e: EST[i + 4] || "Listo" }; });
     } }
+    // Vendedor asignado (para los avisos de «Días atrasados») y dos proformas viejas, para enseñar ese aviso
+    clientes.forEach(function(c){ if (!c.iaVend) c.iaVend = String(c.codigo).charAt(0) === "P" ? "MARICELA" : "JENNY"; });
+    var atrasF = function(n){ var x = new Date(Date.now() - 6*3600e3 - n*864e5); return "" + x.getUTCFullYear() + String(x.getUTCMonth()+1).padStart(2, "0") + String(x.getUTCDate()).padStart(2, "0"); };
+    var pend = prof.filter(function(x){ return x.e === "Proformado"; });
+    if (pend.length > 3) { pend[pend.length - 1].f = atrasF(6); pend[pend.length - 2].f = atrasF(11); }
     var r = llamar("apiPrimerAdmin", [{ nombre: "Luis", usuario: "luis", password: "demo1234", clave: "1000" }]);
     var t = llamar("apiLogin", ["luis", "demo1234"]).r.token;
     var U = function(id, n, u, cl, perm){ return { op: "set", col: "usuarios", id: id, data: { nombre: n, usuario: u, password: "demo1234", clave: cl, permisos: Object.fromEntries(perm.map(function(k){ return [k, true]; })), activo: true } }; };
