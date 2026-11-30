@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 4.2)
+﻿# Despacho y Rutas - agente de Interakzion (versión 4.4)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -6,6 +6,8 @@
 # Cada 5 minutos corre también «tiempos.ps1»: tiempos de alisto y chequeo de Interakzion, con quién
 # alistó y quién chequeó y las unidades de cada proforma (para el reporte de Alisto). Va aparte: si
 # algo falla ahí, las proformas y los clientes se siguen mandando igual.
+# Una vez al día (desde las 6 a. m.) corre «recuperacion.ps1»: clientes en fuga, en caída y perdidos de
+# Perfumería y Bodega, para el módulo «Recuperación de clientes». Va aparte: si falla, lo demás sigue igual.
 # Cada 15 minutos corre «actualizar.ps1»: si Luis publicó una versión nueva del agente, se actualiza
 # solo (con respaldo de la versión anterior). Va aparte: si falla, el agente sigue igual.
 # Solo LEE las tablas: no cambia nada en Interakzion.
@@ -233,6 +235,7 @@ try {
     }
   }
   try { $tmsg = & (Join-Path $aqui 'tiempos.ps1') $cfg $aqui; if ($tmsg) { $msg += [string]$tmsg } } catch { $msg += (' | ERROR tiempos: ' + $_.Exception.Message) }
+  try { $rmsg = & (Join-Path $aqui 'recuperacion.ps1') $cfg $aqui; if ($rmsg) { $msg += [string]$rmsg } } catch { $msg += (' | ERROR recuperación: ' + $_.Exception.Message) }
   Anotar ($msg + $amsg)
 } catch {
   Anotar ('ERROR: ' + $_.Exception.Message + $amsg)
