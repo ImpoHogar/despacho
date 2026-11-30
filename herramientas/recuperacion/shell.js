@@ -13,7 +13,7 @@ const msgErr=e=>ERR[(e&&(e.error||e.code))]||String((e&&(e.error||e.code||e.deta
 /*LOGICA*/
 function fechaLarga(f){if(!f)return '';const d=new Date(f+'T12:00:00');return d.toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'})}
 function renderInfo(){const i=INFO[st.dept];const e=$id('gen');if(!e)return;
-  if(!i){e.textContent='todavía sin datos';return}
+  if(!i){e.textContent='(todavía no han llegado)';return}
   const viejo=i.hoy&&i.hoy<hoyCR();e.innerHTML=esc(fechaLarga(i.hoy))+(viejo?' <b style="color:#fca5a5">· no se actualizó hoy: revise la computadora del enlace</b>':'')}
 async function cargar(dept,forzar){
   st.dept=dept;
@@ -22,10 +22,10 @@ async function cargar(dept,forzar){
   let r;try{r=await CTX.gcall('apiRecuperacion',CTX.token(),COD[dept],CTX.actor())}catch(e){r=e}
   if(!r||r.ok===false||r.code){$id('tablezone').innerHTML='<div class="empty">No se pudieron cargar los clientes: '+esc(msgErr(r))+'</div>';return}
   PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
-  if(!r.datos){DATA[dept]=null;renderDept();renderInfo();$id('kpis').innerHTML='';$id('tabs').innerHTML='';$id('ctrls').style.display='none';
+  if(!r.datos){DATA[dept]=null;renderDept();renderInfo();$id('kpis').innerHTML='';$id('tabs').innerHTML='';$id('ctrls').style.display='none';$id('note').style.display='none';
     $id('tablezone').innerHTML='<div class="empty">Todavía no hay datos de '+(dept==='PERFUMERIA'?'Perfumería':'Bodega')+'. El agente de Interakzion los manda cada mañana desde las 6 a. m.</div>';return}
   try{DATA[dept]=JSON.parse(r.datos);if(r.gerencia!==true)delete DATA[dept].saldo}catch(e){$id('tablezone').innerHTML='<div class="empty">Los datos llegaron dañados. Avísele a Luis Emilio.</div>';return}
-  CARGADO[dept]=true;TODAY=hoyCR();renderInfo();renderAll()}
+  CARGADO[dept]=true;TODAY=hoyCR();$id('note').style.display='';renderInfo();renderAll()}
 async function gestionar(cod,accion,valor,cb,sinRender){
   const x=idxDept()[cod]||recMin(cod);let r;
   try{r=await CTX.gcall('apiRecGestion',CTX.token(),{depto:COD[st.dept],cod:cod,nom:x.nom,accion:accion,valor:valor==null?'':valor},CTX.actor())}catch(e){r=e}

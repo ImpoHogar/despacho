@@ -1585,7 +1585,7 @@ function abrirInventario(){
   invJs.then(()=>{if(tab==="inventario")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Inventario.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
 }
 /* ── Recuperación de clientes (solo Ventas y administración): vive en recuperacion.js, aparte ── */
-const RECU_V="2";
+const RECU_V="3";
 let recuJs=null;
 function abrirRecuperacion(){
   const box=$("#recu-cont");if(!box)return;
