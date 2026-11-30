@@ -1,5 +1,5 @@
 {
- "version": "4.2.1",
+ "version": "4.3",
  "archivos": [
   {
    "nombre": "agente.ps1",
@@ -11,7 +11,7 @@
   },
   {
    "nombre": "actualizar.ps1",
-   "sha256": "4C949405042CEF53051AA79F9DA08191340D70B247DE398BE977976C25C15B9A"
+   "sha256": "F4FEA643D776E07F04C4B91B62ED739171AA08DE63A476553CBB8FFC64FD1A14"
   },
   {
    "nombre": "buscar_config.ps1",
