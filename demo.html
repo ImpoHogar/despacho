@@ -664,6 +664,8 @@ function nfVendedor_(vend, depto, personas) {
 }
 /** Revisa las proformas en «Proformado» y avisa al vendedor las que pasan de 3 y de 7 días hábiles. Cada 10 minutos. */
 function nfAlisto_(lista) {
+  // Apagado hasta el lanzamiento a toda la empresa: Gerencia lo enciende con apiNotifActivar.
+  if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return;
   var cache = CacheService.getScriptCache();
   if (cache.get('nf_gen')) return;
   cache.put('nf_gen', '1', 600);
@@ -747,6 +749,16 @@ function apiNotifVendedores(token, actor) {
     }).sort(function (a, b) { return a.depto.localeCompare(b.depto) || b.clientes - a.clientes; });
     var sin = {}; try { sin = JSON.parse(PropertiesService.getScriptProperties().getProperty('NF_SIN') || '{}'); } catch (e) {}
     return { ok: true, l: l, sin: sin };
+  });
+}
+/** Gerencia: enciende o apaga los avisos automáticos a los vendedores (si = true/false). Sin «si», solo dice cómo está. */
+function apiNotifActivar(token, si, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
+    var pr = PropertiesService.getScriptProperties();
+    if (si === true || si === false) pr.setProperty('NF_ACTIVO', si ? 'si' : 'no');
+    return { ok: true, activo: pr.getProperty('NF_ACTIVO') === 'si' };
   });
 }
 /**
@@ -2940,6 +2952,7 @@ function copiarAprob_(data, idx) {
     ops.push(U("d_dix", "Dixon (Jefe de Alisto)", "dixon", "1008", ["alisto"]));
     var w = llamar("apiEscribir", [t, ops, null]);
     if (!w.ok) console.warn("demo: siembra", w);
+    D.props.NF_ACTIVO = "si";
     llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: prof }]);
     D.props.DEMO_LISTA = "1"; D.props.DEMO_PROF = JSON.stringify(prof); guardar();
   }
@@ -4834,7 +4847,7 @@ function renderAlisto(){
   const conHora=items.filter(i=>i.px);const min=conHora.length?Math.min(...conHora.map(i=>i.px.falta)):null;
   if(atr.length)items.push({k:"_atr",atraso:true,pf:atr.sort((a,b)=>b.hab-a.hab||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))});
   items.forEach(i=>{
-    if(i.atraso){i.cls="atraso";i.badge=i.pf.length+(i.pf.length===1?" pedido":" pedidos");i.txt="Más de 3 días hábiles en «Proformado» (lunes a sábado). Al vendedor del cliente le llega un aviso.";i.ord=-2}
+    if(i.atraso){i.cls="atraso";i.badge=i.pf.length+(i.pf.length===1?" pedido":" pedidos");i.txt="Más de 3 días hábiles en «Proformado» (lunes a sábado), del más viejo al más nuevo.";i.ord=-2}
     else if(i.retiro){i.cls="rojo";i.badge="Prioridad siempre";i.txt="Retiran en bodega: pueden llegar en cualquier momento";i.ord=-1}
     else if(!i.r){i.cls="gris";i.badge="Sin ruta";i.txt="Clientes sin ruta asignada (Ajustes → Clientes)";i.ord=1e9+1}
     else if(!i.px){i.cls="gris";i.badge="Sin día fijo";i.txt="Se alista cuando se programe la salida";i.ord=1e9}

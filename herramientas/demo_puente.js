@@ -182,6 +182,7 @@
     ops.push(U("d_dix", "Dixon (Jefe de Alisto)", "dixon", "1008", ["alisto"]));
     var w = llamar("apiEscribir", [t, ops, null]);
     if (!w.ok) console.warn("demo: siembra", w);
+    D.props.NF_ACTIVO = "si";
     llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: prof }]);
     D.props.DEMO_LISTA = "1"; D.props.DEMO_PROF = JSON.stringify(prof); guardar();
   }
