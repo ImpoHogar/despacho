@@ -11388,84 +11388,91 @@ setInterval(()=>{try{
 const V=(n,f)=>({src:"videos/"+f+".mp4",poster:"videos/"+f+".jpg",n});
 const GUIAS={
  ventas:{titulo:"Ruta para Ventas",para:"Vendedores de Perfumería y de Bodega",tab:"aprobar",video:V(1,"01-ventas"),pasos:[
-  ["Entre con su usuario. Usted trabaja en <b>Ventas y Contabilidad</b>, sección <b>Ruta</b>.",8.2],
-  ["Escriba el nombre del cliente, su número o el número de proforma, y toque al cliente.",15.8],
-  ["Aparecen solas sus proformas de Interakzion. Deje marcadas las que van y escriba el detalle. Ejemplo: «sale el jueves, entregar en la tienda».",24.5],
-  ["Si quiere, ponga desde qué fecha puede salir y toque <b>Agregar a Ruta</b>.",35.2],
-  ["Abajo queda su lista. Si algo cambia, toque <b>Editar detalle o proformas</b>.",41.2]],
+  ["Entre con su usuario. Usted trabaja en <b>Ventas y Contabilidad</b>, sección <b>Ruta</b>.",12.1],
+  ["Escriba el nombre del cliente, su número o el número de proforma, y toque al cliente.",20.7],
+  ["Aparecen solas sus proformas de Interakzion. Deje marcadas las que van y escriba el detalle. Ejemplo: «sale el jueves, entregar en la tienda».",29.5],
+  ["Si quiere, ponga desde qué fecha puede salir y toque <b>Agregar a Ruta</b>.",40.9],
+  ["Abajo queda su lista. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
   nota:()=>(yo("ventasB")&&!yo("aprobarV")?"Usted solo ve clientes de <b>Bodega</b>. ":yo("aprobarV")&&!yo("ventasB")?"Usted solo ve clientes de <b>Perfumería</b>. ":"")+"Puede poner el detalle cuando tenga tiempo durante el día: no tiene que ser apenas crea la proforma."},
  conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(2,"02-contabilidad"),pasos:[
-  ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",9.4],
-  ["Si el pedido puede salir, toque <b>Aprobar</b>. Sin su aprobación no sale en ninguna ruta.",18.5],
-  ["Debajo indique cómo se cobra: efectivo, datáfono, SINPE o transferencia. El monto se llena solo con lo que dice Interakzion de las proformas que salen hoy; si es crédito, dice «no se cobra».",25.2],
-  ["Si falta un pago, toque <b>Retener</b> y escoja el motivo. Puede retener solo ese pedido o todos los del cliente.",33.3],
-  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). Siempre se ven.",42.3],
-  ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",51.5],
-  ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",59.9]]},
- rutaLog:{titulo:"Ruta: lo que sale hoy",para:"Logística y Despacho",tab:"aprobar",video:V(5,"05-rutas"),desde:34.5,pasos:[
-  ["Aquí ve solo lo que Contabilidad ya autorizó, con el cobro que indicó.",34.5],
-  ["Marque lo que sale hoy: una por una, o todo junto con <b>Seleccionar todo</b>. Si Ventas puso «sale desde» otro día, la casilla queda bloqueada con candado.",34.5],
+  ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",12.0],
+  ["Si el pedido puede salir, toque <b>Aprobar</b>. Sin su aprobación no sale en ninguna ruta.",22.2],
+  ["Debajo indique cómo se cobra: efectivo, datáfono, SINPE o transferencia. El monto se llena solo con lo que dice Interakzion de las proformas que salen hoy; si es crédito, dice «no se cobra».",30.4],
+  ["Si falta un pago, toque <b>Retener</b> y escoja el motivo. Puede retener solo ese pedido o todos los del cliente.",40.0],
+  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). Siempre se ven.",50.0],
+  ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",60.0],
+  ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",68.4]]},
+ rutaLog:{titulo:"Ruta: lo que sale hoy",para:"Logística y Despacho",tab:"aprobar",video:V(5,"05-rutas"),desde:39.1,pasos:[
+  ["Aquí ve solo lo que Contabilidad ya autorizó, con el cobro que indicó.",39.1],
+  ["Marque lo que sale hoy: una por una, o todo junto con <b>Seleccionar todo</b>. Si Ventas puso «sale desde» otro día, la casilla queda bloqueada con candado.",39.1],
   ["Lea las <b>notas fijas</b> de arriba antes de armar las rutas."],
-  ["Después vaya a la pestaña <b>Rutas</b> para cerrar cada ruta.",44.8]]},
+  ["Después vaya a la pestaña <b>Rutas</b> para cerrar cada ruta.",50.6]]},
  rutas:{titulo:"Tablero de Rutas",para:"Logística y Despacho",tab:"rutas",video:V(5,"05-rutas"),pasos:[
-  ["Cada pedido cae solo en la columna de la ruta de su cliente, con su ubicación y sus cajas.",9.0],
-  ["Las tarjetas <b>oscuras con candado</b> ya están listas en Interakzion, pero Alisto no las ha registrado. No se mueven hasta que las registren.",16.0],
-  ["Las tarjetas normales ya están registradas. La <b>C con check</b> dice que Contabilidad aprobó.",25.8],
+  ["Cada pedido cae solo en la columna de la ruta de su cliente, con su ubicación y sus cajas.",11.6],
+  ["Las tarjetas <b>oscuras con candado</b> ya están listas en Interakzion, pero Alisto no las ha registrado. No se mueven hasta que las registren.",19.2],
+  ["Las tarjetas normales ya están registradas. La <b>C con check</b> dice que Contabilidad aprobó.",29.4],
   ["Para cambiar un pedido de ruta, arrastre la tarjeta o tóquela."],
-  ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",44.8],
-  ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",50.4]]},
+  ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
+  ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Alisto",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
-  ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta.",6.8],
-  ["Van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día.",15.6],
-  ["Se actualiza sola cada minuto. Cuando una proforma pasa a «En Alisto» en Interakzion, sale de aquí.",25.0]]},
+  ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta.",7.9],
+  ["Van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día.",17.7],
+  ["Se actualiza sola cada minuto. Cuando una proforma pasa a «En Alisto» en Interakzion, sale de aquí.",28.7]]},
  recibir:{titulo:"Recibir pedidos",para:"Alistadores",tab:"recibir",video:V(4,"04-recibir"),pasos:[
-  ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",7.9],
-  ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",16.8],
-  ["Toque <b>Registrar</b>. Le dice en qué estante dejarlo y saca la etiqueta para pegar en las cajas.",24.7],
-  ["Abajo ve lo registrado hoy. Al registrar, el pedido deja de verse oscuro en Rutas.",32.9]]},
+  ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",8.7],
+  ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",17.9],
+  ["Toque <b>Registrar</b>. Le dice en qué estante dejarlo y saca la etiqueta para pegar en las cajas.",27.1],
+  ["Abajo ve lo registrado hoy. Al registrar, el pedido deja de verse oscuro en Rutas.",36.4]]},
  facturar:{titulo:"Facturación",para:"Facturación",tab:"facturar",video:V(6,"06-facturacion"),pasos:[
-  ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta.",8.7],
-  ["Al facturar en Interakzion, en un minuto llegan solos el número de factura, el monto y si es contado o crédito.",16.8],
-  ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",25.8],
-  ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",33.6]]},
+  ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta.",10.2],
+  ["Al facturar en Interakzion, en un minuto llegan solos el número de factura, el monto y si es contado o crédito.",18.9],
+  ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",29.0],
+  ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5]]},
  chofer:{titulo:"Mi ruta",para:"Choferes y ruteros",tab:"carga",video:V(7,"07-choferes"),pasos:[
-  ["Antes de salir, cuente las cajas de cada pedido y escriba el número. Si algo no coincide, le avisa qué revisar.",7.2],
-  ["Luego ve sus paradas en orden, con lo que debe cobrar en cada una.",17.1],
-  ["Donde el cliente, toque <b>Registrar entrega</b>: entregado, cómo pagó, recibo con foto, quién recibió y la firma.",22.0],
-  ["Al final toque <b>Terminé la ruta</b>. Le dice cuánto efectivo entregar en Contabilidad.",30.8]]},
+  ["Antes de salir, cuente las cajas de cada pedido y escriba el número. Si algo no coincide, le avisa qué revisar.",10.0],
+  ["Luego ve sus paradas en orden, con lo que debe cobrar en cada una.",20.5],
+  ["Donde el cliente, toque <b>Registrar entrega</b>: entregado, cómo pagó, recibo con foto, quién recibió y la firma.",26.0],
+  ["Al final toque <b>Terminé la ruta</b>. Le dice cuánto efectivo entregar en Contabilidad.",36.9]]},
  hoy:{titulo:"Hoy",para:"Gerencia",tab:"hoy",video:V(8,"08-gerencia"),pasos:[
-  ["Hoy resume todo el día: alertas, lo recibido, lo que hay en bodega, las rutas en la calle y lo cobrado.",7.2],
+  ["Hoy resume todo el día: alertas, lo recibido, lo que hay en bodega, las rutas en la calle y lo cobrado.",9.3],
   ["Arriba está el <b>Resumen del día</b> (solo administración). A las 5 p.m. se cierra solo y le avisa: lo que salió, lo que quedó pendiente, las rutas que no cuadraron y quién no usó la herramienta. Con <b>Día hábil anterior</b> ve el de ayer."],
   ["Toque <b>Mapa de las rutas</b> para ver los carros."],
   ["Con <b>Ajustar alertas</b> escoge qué le avisa la herramienta."]]},
- reportes:{titulo:"Reportes",para:"Gerencia",tab:"reportes",video:V(8,"08-gerencia"),desde:14.6,pasos:[
-  ["Escoja las fechas (hoy, ayer, últimos 7 días, este mes…) y, si quiere, una ruta.",14.6],
-  ["Escoja el reporte y descárguelo en <b>Excel</b> o <b>PDF</b>.",14.6]]},
- bitacora:{titulo:"Bitácora de movimientos",para:"Administración",tab:"bitacora",video:V(8,"08-gerencia"),desde:19.7,pasos:[
-  ["Aquí está todo lo que se hizo en la herramienta: quién, cuándo y qué cambió.",19.7],
+ reportes:{titulo:"Reportes",para:"Gerencia",tab:"reportes",video:V(8,"08-gerencia"),desde:20.4,pasos:[
+  ["Escoja las fechas (hoy, ayer, últimos 7 días, este mes…) y, si quiere, una ruta.",20.4],
+  ["Escoja el reporte y descárguelo en <b>Excel</b> o <b>PDF</b>.",20.4]]},
+ bitacora:{titulo:"Bitácora de movimientos",para:"Administración",tab:"bitacora",video:V(8,"08-gerencia"),desde:36.8,pasos:[
+  ["Aquí está todo lo que se hizo en la herramienta: quién, cuándo y qué cambió.",36.8],
   ["Filtre por fecha, persona o tipo, o busque una proforma o cliente."],
   ["Toque <b>Descargar Excel</b> para guardarlo."]]},
  inventario:{titulo:"Inventario: relleno de racks",para:"Bodega (Esteban, Jimmy, Awerson, Brayan)",tab:"inventario",video:V(10,"10-inventario"),pasos:[
-  ["Arriba dice si hoy es día de relleno (miércoles y sábado) o cuántos días faltan.",10.9],
-  ["Cada tarjeta es un artículo que hay que rellenar. <b>Urgente</b> (rojo): se acaba antes del día de relleno, tráigalo ya. <b>Rellenar</b>: tráigalo el día de relleno.",20.5],
+  ["Arriba dice si hoy es día de relleno (miércoles y sábado) o cuántos días faltan.",11.1],
+  ["Cada tarjeta es un artículo que hay que rellenar. <b>Urgente</b> (rojo): se acaba antes del día de relleno, tráigalo ya. <b>Rellenar</b>: tráigalo el día de relleno.",21.1],
   ["En grande dice cuánto <b>traer</b>. Skala va en <b>cajas</b> de 6; las baterías Maxell van en <b>tarimas</b> (de media en media).",34.3],
-  ["Abajo, en <b>De dónde traerlo</b>, sale la tarima de la bodega 2 (o el excedente) de donde sacarlo. Saque primero lo que vence primero.",42.8],
-  ["Cuando lo traiga, toque <b>Traje de aquí</b> (o <b>Bajé de aquí</b>), ponga cuánto trajo, escoja quién lo trajo y ponga su clave.",51.0],
-  ["Lo que registró queda en <b>Ya registrado hoy</b>. Si no lo registra, la herramienta cree que el rack sigue vacío.",61.2]]},
+  ["Abajo, en <b>De dónde traerlo</b>, sale la tarima de la bodega 2 (o el excedente) de donde sacarlo. Saque primero lo que vence primero.",43.6],
+  ["Cuando lo traiga, toque <b>Traje de aquí</b> (o <b>Bajé de aquí</b>), ponga cuánto trajo, escoja quién lo trajo y ponga su clave.",52.7],
+  ["Lo que registró queda en <b>Ya registrado hoy</b>. Si no lo registra, la herramienta cree que el rack sigue vacío.",63.6]]},
  gps:{titulo:"GPS",para:"Logística y Gerencia",tab:"gps",pasos:[
   ["<b>En vivo</b>: los carros en el mapa, desde ProTrack."],
   ["<b>Recorrido y paradas</b>: escoja el carro y la fecha para ver por dónde anduvo y dónde paró."],
   ["<b>Reporte del día</b>: el resumen de cada carro."]]},
- recuperacion:{titulo:"Ventas: Recuperación de clientes y Mercadería sin movimiento",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
-  ["Arriba escoja el departamento. Ventas Perfumería solo ve Perfumería y Ventas Bodega solo Bodega. Los datos se actualizan solos cada mañana.",12.9],
-  ["Empiece por <b>🔥 Oportunidades</b>: clientes que dejaron de comprar y a los que les acaba de entrar algo que ellos compraban. Están ordenados por a quién conviene escribirle primero.",25.1],
-  ["Toque <b>▸</b> en el cliente y luego <b>📲 WhatsApp de reactivación</b>: el mensaje ya va armado, con su saludo y los productos que llegaron. Revíselo y envíelo.",37.4],
-  ["Después toque <b>✓ Ya le escribí</b>: pasa a <b>Pendiente</b>. La herramienta lo vigila 15 días: si compra, pasa solo a <b>✅ Recuperados</b>; si no, a <b>Notificó y no compró</b>, para volverle a escribir.",47.5],
-  ["En <b>📦 Avisar tránsitos</b> (solo Perfumería) salen los que tienen algo en camino que compraban. Avíseles y anote qué respondieron.",61.4],
-  ["Con <b>▸</b> ve lo que más compraba, su último pedido y sus teléfonos. Deje una <b>nota</b> y, si no vuelve, marque el <b>motivo</b>.",72.9],
-  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",84.1],
-  ["<b>📦 Mercadería sin movimiento</b> (arriba, al lado de Recuperación de clientes): artículos de la bodega principal que no se venden hace 60, 90 o 180 días, o nunca, con la plata parada a costo. <b>⚠️ Recompra</b> = entró mercadería aunque no se estaba vendiendo."],
-  ["Para moverlo, toque <b>🏷️ Proponer promoción</b>: ponga el precio que propone y por qué. Gerencia lo <b>acepta</b> o lo <b>rechaza</b> (con el motivo). Si ya se está moviendo, toque <b>✅ Ya se está moviendo</b> y sale de la lista hasta mañana."]]},
+ recuperacion:{titulo:"Ventas: Recuperación de clientes",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
+  ["Entre a la pestaña <b>Ventas</b>, sección <b>Recuperación de clientes</b>. Cada vendedor ve solo su departamento. Los datos se actualizan solos cada mañana.",12.6],
+  ["Empiece por <b>🔥 Oportunidades</b>: clientes que dejaron de comprar y a los que les acaba de entrar algo que ellos compraban. Están ordenados por a quién conviene escribirle primero.",26.9],
+  ["Toque <b>📲 WhatsApp de reactivación</b>: el mensaje ya va armado, con su saludo y los productos que llegaron. Revíselo y envíelo.",37.8],
+  ["Después toque <b>✓ Ya le escribí</b>: pasa a <b>Pendiente</b>. La herramienta lo vigila 15 días: si compra, pasa solo a <b>✅ Recuperados</b>; si no, a <b>Notificó y no compró</b>, para volverle a escribir.",47.0],
+  ["En <b>📦 Avisar tránsitos</b> (solo Perfumería) salen los que tienen algo en camino que compraban. Avíseles y anote qué respondieron.",58.7],
+  ["Con <b>▸</b> ve lo que más compraba, su último pedido y sus teléfonos. Deje una <b>nota</b> y, si no vuelve, marque el <b>motivo</b>.",69.0],
+  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",79.9]]},
+ sinmov:{titulo:"Ventas: Mercadería sin movimiento y Aprobaciones",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(12,"12-sinmovimiento"),pasos:[
+  ["En la pestaña <b>Ventas</b>, toque la sección <b>📦 Mercadería sin movimiento</b>: artículos de la bodega principal que no se venden hace 60 días o más.",13.5],
+  ["Arriba ve la plata parada, a costo. Las pestañas los separan por niveles: 60 a 89 días, 90 a 179, 180 o más, y <b>nunca vendido</b>.",25.0],
+  ["<b>⚠️ Recompra</b> (en rojo) = entró mercadería nueva aunque no se estaba vendiendo.",40.6],
+  ["Para moverlo, toque <b>🏷️ Proponer promoción</b>: ve el último precio, el costo y el margen. Escriba el precio que propone y por qué, y toque <b>Enviar a Gerencia</b>.",48.8],
+  ["Si ya se está vendiendo, toque <b>✅ Ya se está moviendo</b> y sale de la lista hasta el día siguiente.",61.2],
+  ["Gerencia ve las propuestas en la sección <b>✅ Aprobaciones</b> (con un número en rojo) y toca <b>Aceptar</b> o <b>Rechazar</b>, con el motivo.",69.4],
+  ["El vendedor ve la respuesta en su lista: si se aceptó, ya puede ofrecer ese precio; si se rechazó, ve el motivo y puede proponer otra.",81.6]]},
+
  practica:{titulo:"Práctica guiada: un pedido de principio a fin",para:"Gerencia y administración",tab:"_practica",video:V(9,"09-practica"),pasos:[
   ["Dixon ve en Alisto qué alistar primero."],
   ["Lucía lo registra en Recibir: el cliente y la ruta se llenan solos, y le dice en qué estante dejarlo."],
@@ -11554,6 +11561,7 @@ function guiaDe(t){
   }
   if(t==="estacion")return "recibir";
   if(t==="carga")return "chofer";
+  if(t==="recuperacion"){const b=document.querySelector('#rc-secbar button.on');return b&&b.dataset.v!=="cli"?"sinmov":"recuperacion"}
   return GUIAS[t]?t:null;
 }
 // Guías que también le sirven a esta persona (según lo que puede abrir)
@@ -11563,6 +11571,7 @@ function misGuias(){
   if(esAdm()){Object.keys(GUIAS).filter(g=>g!=="estacion").forEach(add);return l}
   ["recibir","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","hoy","gps","reportes","bitacora","ajustes"].forEach(t=>{if(permitido(t))add(guiaDe(t))});
   if(permitido("aprobar")){if(verConta())add("conta");if(yo("aprobarV")||yo("ventasB"))add("ventas");if(yo("mover")||yo("cerrar"))add("rutaLog")}
+  if(permitido("recuperacion")){add("recuperacion");add("sinmov")}
   return l;
 }
 const clave=g=>"despacho.ayuda.ok."+(sesion&&sesion.id||"x")+"."+g;
