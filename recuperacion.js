@@ -3,8 +3,8 @@
    Este archivo lo arma herramientas/armar_recuperacion.py (estilos.css + logica.js + shell.js). */
 (function(){
 "use strict";
-const CSS="#recu{--rojo:#C9440C;--ambar:#B86E00;--gris:#5A6873;--bg:#EDF0F2;--card:#FFFFFF;--line:#D0D8DD;--tx:#15202A;--mut:#5A6873;--az:#1C6FB0;--verde:#2B8A3E;--fuego:#C9440C;--azul:#1C6FB0;--display:\"Barlow Condensed\",\"Arial Narrow\",Arial,sans-serif;--body:\"Barlow\",system-ui,-apple-system,\"Segoe UI\",sans-serif}\n#recu *{box-sizing:border-box}\n#recu{margin:0;font-family:var(--body);background:var(--bg);color:var(--tx);font-size:14.5px}\n#recu .rc-head{background:#15202A;color:#fff;padding:16px 22px}\n#recu .rc-head h1{margin:0;font-family:var(--display);font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}\n#recu .rc-head .sub{opacity:.72;font-size:12.5px;margin-top:2px}\n#recu .wrap{max-width:1220px;margin:0 auto;padding:18px 16px 60px}\n#recu .deptbar{display:flex;gap:8px;margin:14px 0}\n#recu .deptbar button{padding:8px 20px;border:1px solid var(--line);background:#fff;border-radius:9px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-weight:600;cursor:pointer;font-size:16px}\n#recu .deptbar button.on{background:#15202A;color:#fff;border-color:#15202A}\n#recu .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 16px}\n#recu .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}\n#recu .kpi .n{font-family:\"JetBrains Mono\",monospace;font-size:23px;font-weight:700;line-height:1.1}\n#recu .kpi .l{color:var(--mut);font-size:12px;margin-top:4px}\n#recu .kpi.fuego{background:#fff7ed;border-color:#fed7aa}\n#recu .kpi.fuego .n{color:var(--fuego)}\n#recu .kpi.rojo .n{color:var(--rojo)}\n#recu .kpi.az .n{color:var(--az)}\n#recu .kpi.verde .n{color:var(--verde)}\n#recu .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:12px;flex-wrap:wrap}\n#recu .tabs button{border:none;background:none;padding:10px 12px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:15px}\n#recu .tabs button.on{color:var(--tx);border-bottom-color:var(--fuego)}\n#recu .ctrls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}\n#recu .ctrls input,#recu .ctrls select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;background:#fff}\n#recu .ctrls input[type=search]{min-width:220px}\n#recu .sp{flex:1}\n#recu .btn{padding:8px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px}\n#recu table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}\n#recu th,#recu td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}\n#recu th{background:#fafbfc;font-size:12px;color:#55596a;cursor:pointer;user-select:none}\n#recu td.num,#recu th.num{text-align:right}\n#recu tr.cli-row:hover td{background:#fbfcfe}\n#recu .cli{font-weight:600}\n#recu .dias-hi{color:var(--rojo);font-weight:700}\n#recu .money{font-family:\"JetBrains Mono\",monospace;font-variant-numeric:tabular-nums}\n#recu .wa{display:inline-block;background:var(--verde);color:#fff;text-decoration:none;font-weight:600;padding:4px 10px;border-radius:6px;font-size:12px}\n#recu .tel{color:var(--mut);font-size:12px}\n#recu .act{color:var(--az);cursor:pointer;font-weight:600;border:none;background:none;font-size:12.5px;padding:0}\n#recu .escribi{background:#15202A;color:#fff;border-radius:6px;padding:4px 9px;font-size:12px}\n#recu .muted{color:var(--mut)}\n#recu .empty{padding:30px;text-align:center;color:var(--mut)}\n#recu .note{font-size:12.5px;color:#7a5a2a;background:#fff7ed;border:1px solid #fed7aa;padding:8px 12px;border-radius:9px;margin:4px 0 12px}\n#recu .toggle{cursor:pointer;color:var(--mut);font-weight:700;width:18px;display:inline-block}\n#recu .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}\n#recu .b-pend{background:#dbeafe;color:#1e5fb4}\n#recu .b-recu{background:#d7f3e0;color:#128c3e}\n#recu .b-noco{background:#fbdcd8;color:#c0392b}\n#recu .chip{display:inline-block;background:#fff2e6;color:#b4480b;border:1px solid #fed7aa;border-radius:20px;padding:1px 8px;font-size:11px;margin:1px 3px 1px 0;font-weight:600}\n#recu .chip.az{background:#eaf2fe;color:#1e5fb4;border-color:#cfe0f5}\n#recu .llego{font-weight:700;color:var(--fuego)}\n#recu .vcamino{font-weight:700;color:var(--azul)}\n#recu .det{background:#fcfdff;border-bottom:1px solid var(--line)}\n#recu .det .box{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;padding:12px 16px 16px}\n#recu .det h4{margin:6px 0 6px;font-size:12.5px;color:#55596a;text-transform:uppercase;letter-spacing:.3px}\n#recu .plist{list-style:none;margin:0;padding:0}\n#recu .plist li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:13px}\n#recu .plist li span.m{color:var(--mut);font-variant-numeric:tabular-nums}\n#recu .gest label{font-size:12px;color:var(--mut);display:block;margin:8px 0 3px}\n#recu .gest textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:8px;padding:7px;font-family:inherit;font-size:13px;resize:vertical}\n#recu .savd{font-size:11px;color:var(--verde);margin-left:8px}\n#recu .wabig{display:inline-block;background:var(--verde);color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:9px;font-size:13.5px}\n#recu .escbig{display:inline-block;background:#15202A;color:#fff;border:none;cursor:pointer;font-weight:700;padding:8px 14px;border-radius:9px;font-size:13.5px;margin-left:6px}\n#recu .msgprev{background:#f0f7f1;border:1px solid #cfe8d6;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#245c37;margin-top:8px;white-space:pre-wrap}\n#recu .estadobox{background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}\n#recu .transurface{background:#eef6ff;border:1px solid #cfe0f5;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#1e4f8a;margin-bottom:8px}\n#recu .brandchip{cursor:pointer;border:0.5px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px;background:#fff;font-weight:600;color:var(--tx)}\n#recu .brandchip.on{background:#15202A;color:#fff;border-color:#15202A}\n#recu .brandchip.clear{color:var(--rojo);border-color:#f2c9c4}\n@media(max-width:800px){#recu .kpis{grid-template-columns:repeat(2,1fr)}#recu .det .box{grid-template-columns:1fr}}";
-let R=null,CTX=null,TOKEN=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
+const CSS="#recu{--rojo:#C9440C;--ambar:#B86E00;--gris:#5A6873;--bg:#EDF0F2;--card:#FFFFFF;--line:#D0D8DD;--tx:#15202A;--mut:#5A6873;--az:#1C6FB0;--verde:#2B8A3E;--fuego:#C9440C;--azul:#1C6FB0;--display:\"Barlow Condensed\",\"Arial Narrow\",Arial,sans-serif;--body:\"Barlow\",system-ui,-apple-system,\"Segoe UI\",sans-serif}\n#recu *{box-sizing:border-box}\n#recu{margin:0;font-family:var(--body);background:var(--bg);color:var(--tx);font-size:14.5px}\n#recu .rc-head{background:#15202A;color:#fff;padding:16px 22px}\n#recu .rc-head h1{margin:0;font-family:var(--display);font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}\n#recu .rc-head .sub{opacity:.72;font-size:12.5px;margin-top:2px}\n#recu .wrap{max-width:1220px;margin:0 auto;padding:18px 16px 60px}\n#recu .deptbar{display:flex;gap:8px;margin:14px 0}\n#recu .deptbar button{padding:8px 20px;border:1px solid var(--line);background:#fff;border-radius:9px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-weight:600;cursor:pointer;font-size:16px}\n#recu .deptbar button.on{background:#15202A;color:#fff;border-color:#15202A}\n#recu .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 16px}\n#recu .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}\n#recu .kpi .n{font-family:\"JetBrains Mono\",monospace;font-size:23px;font-weight:700;line-height:1.1}\n#recu .kpi .l{color:var(--mut);font-size:12px;margin-top:4px}\n#recu .kpi.fuego{background:#fff7ed;border-color:#fed7aa}\n#recu .kpi.fuego .n{color:var(--fuego)}\n#recu .kpi.rojo .n{color:var(--rojo)}\n#recu .kpi.az .n{color:var(--az)}\n#recu .kpi.verde .n{color:var(--verde)}\n#recu .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:12px;flex-wrap:wrap}\n#recu .tabs button{border:none;background:none;padding:10px 12px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:15px}\n#recu .tabs button.on{color:var(--tx);border-bottom-color:var(--fuego)}\n#recu .ctrls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}\n#recu .ctrls input,#recu .ctrls select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;background:#fff}\n#recu .ctrls input[type=search]{min-width:220px}\n#recu .sp{flex:1}\n#recu .btn{padding:8px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px}\n#recu table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}\n#recu th,#recu td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}\n#recu th{background:#fafbfc;font-size:12px;color:#55596a;cursor:pointer;user-select:none}\n#recu td.num,#recu th.num{text-align:right}\n#recu tr.cli-row:hover td{background:#fbfcfe}\n#recu .cli{font-weight:600}\n#recu .dias-hi{color:var(--rojo);font-weight:700}\n#recu .money{font-family:\"JetBrains Mono\",monospace;font-variant-numeric:tabular-nums}\n#recu .wa{display:inline-block;background:var(--verde);color:#fff;text-decoration:none;font-weight:600;padding:4px 10px;border-radius:6px;font-size:12px}\n#recu .tel{color:var(--mut);font-size:12px}\n#recu .act{color:var(--az);cursor:pointer;font-weight:600;border:none;background:none;font-size:12.5px;padding:0}\n#recu .escribi{background:#15202A;color:#fff;border-radius:6px;padding:4px 9px;font-size:12px}\n#recu .muted{color:var(--mut)}\n#recu .empty{padding:30px;text-align:center;color:var(--mut)}\n#recu .note{font-size:12.5px;color:#7a5a2a;background:#fff7ed;border:1px solid #fed7aa;padding:8px 12px;border-radius:9px;margin:4px 0 12px}\n#recu .toggle{cursor:pointer;color:var(--mut);font-weight:700;width:18px;display:inline-block}\n#recu .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}\n#recu .b-pend{background:#dbeafe;color:#1e5fb4}\n#recu .b-recu{background:#d7f3e0;color:#128c3e}\n#recu .b-noco{background:#fbdcd8;color:#c0392b}\n#recu .chip{display:inline-block;background:#fff2e6;color:#b4480b;border:1px solid #fed7aa;border-radius:20px;padding:1px 8px;font-size:11px;margin:1px 3px 1px 0;font-weight:600}\n#recu .chip.az{background:#eaf2fe;color:#1e5fb4;border-color:#cfe0f5}\n#recu .llego{font-weight:700;color:var(--fuego)}\n#recu .vcamino{font-weight:700;color:var(--azul)}\n#recu .det{background:#fcfdff;border-bottom:1px solid var(--line)}\n#recu .det .box{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;padding:12px 16px 16px}\n#recu .det h4{margin:6px 0 6px;font-size:12.5px;color:#55596a;text-transform:uppercase;letter-spacing:.3px}\n#recu .plist{list-style:none;margin:0;padding:0}\n#recu .plist li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:13px}\n#recu .plist li span.m{color:var(--mut);font-variant-numeric:tabular-nums}\n#recu .gest label{font-size:12px;color:var(--mut);display:block;margin:8px 0 3px}\n#recu .gest textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:8px;padding:7px;font-family:inherit;font-size:13px;resize:vertical}\n#recu .savd{font-size:11px;color:var(--verde);margin-left:8px}\n#recu .wabig{display:inline-block;background:var(--verde);color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:9px;font-size:13.5px}\n#recu .escbig{display:inline-block;background:#15202A;color:#fff;border:none;cursor:pointer;font-weight:700;padding:8px 14px;border-radius:9px;font-size:13.5px;margin-left:6px}\n#recu .msgprev{background:#f0f7f1;border:1px solid #cfe8d6;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#245c37;margin-top:8px;white-space:pre-wrap}\n#recu .estadobox{background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}\n#recu .transurface{background:#eef6ff;border:1px solid #cfe0f5;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#1e4f8a;margin-bottom:8px}\n#recu .brandchip{cursor:pointer;border:0.5px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px;background:#fff;font-weight:600;color:var(--tx)}\n#recu .brandchip.on{background:#15202A;color:#fff;border-color:#15202A}\n#recu .brandchip.clear{color:var(--rojo);border-color:#f2c9c4}\n@media(max-width:800px){#recu .kpis{grid-template-columns:repeat(2,1fr)}#recu .det .box{grid-template-columns:1fr}}\n#recu .secbar{display:flex;gap:0;background:#15202A;padding:0 8px;border-top:1px solid #2a3846}\n#recu .secbar button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:none;border-bottom:4px solid transparent;color:#aeb9c2;padding:12px 22px 10px;cursor:pointer;font-family:var(--body)}\n#recu .secbar button .ic{font-size:22px}\n#recu .secbar button b{display:block;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-size:17px;font-weight:700}\n#recu .secbar button small{display:block;font-size:12px;opacity:.8}\n#recu .secbar button.on{color:#fff;border-bottom-color:var(--fuego);background:rgba(255,255,255,.04)}\n#recu .secbar button:disabled{opacity:.4;cursor:default}\n@media(max-width:700px){#recu .secbar{padding:0 8px}#recu .secbar button{padding:10px}#recu .secbar button small{display:none}}\n#recu .secbar .cnt{display:inline-block;background:var(--rojo);color:#fff;border-radius:20px;padding:0 8px;font-size:13px;margin-left:4px;vertical-align:2px}\n#recu .aprt{margin:18px 0 8px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-size:16px}\n";
+let R=null,CTX=null,TOKEN=null,GER=false,PROMOS=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
 const $id=i=>R?R.querySelector('#rc-'+i):null;
 const hoyCR=()=>new Date(Date.now()-6*3600e3).toISOString().slice(0,10);
 const COD={PERFUMERIA:'P',BODEGA:'B'},DEP={P:'PERFUMERIA',B:'BODEGA'};
@@ -19,7 +19,7 @@ const MOTIVOS=[['','— sin marcar'],['cerro','Cerró / ya no existe'],['compete
 const MOTLBL=Object.fromEntries(MOTIVOS.map(m=>[m[0],m[1]]));
 const DEPTS=['PERFUMERIA','BODEGA'];
 const BUCKETS=[['oport','🔥 Oportunidades'],['transito','📦 Avisar tránsitos'],['fuga','En fuga'],['pendiente','Pendiente'],['nocompro','Notificó y no compró'],['recuperados','✅ Recuperados'],['caida','En caída'],['perdidos','Perdidos'],['saldo','💳 Con saldo pendiente'],['cerrados','Cerrados'],['resumen','Resumen']];
-let st={dept:'PERFUMERIA',bucket:'oport',q:'',vend:'',sort:'heat',dir:-1,showIgn:false,open:null,brands:new Set()};
+let st={vista:'cli',dept:'PERFUMERIA',bucket:'oport',q:'',vend:'',sort:'heat',dir:-1,showIgn:false,open:null,brands:new Set()};
 const BRANDMAP={'CAROLINA':'Carolina Herrera','CH':'Carolina Herrera','PARIS':'Paris Hilton','ARMAF':'Armaf','PACO':'Paco Rabanne','RABANNE':'Paco Rabanne','JEAN':'Jean Paul Gaultier','CHANEL':'Chanel','YSL':'Yves Saint Laurent','YVES':'Yves Saint Laurent','LANCOME':'Lancôme','CLINIQUE':'Clinique','CALVIN':'Calvin Klein','CK':'Calvin Klein','NAUTICA':'Nautica','CURVE':'Curve','ADIDAS':'Adidas','TOMMY':'Tommy Hilfiger','ARMANI':'Giorgio Armani','GIORGIO':'Giorgio Armani','ELIZABETH':'Elizabeth Arden','VERSACE':'Versace','DIOR':'Dior','HUGO':'Hugo Boss','BOSS':'Hugo Boss','DOLCE':'Dolce & Gabbana','BVLGARI':'Bvlgari','MONTBLANC':'Montblanc','MONT':'Montblanc','AZZARO':'Azzaro','BENETTON':'Benetton','PERRY':'Perry Ellis','KENZO':'Kenzo','GUCCI':'Gucci','MARLY':'Parfums de Marly','PARFUMS':'Parfums de Marly','PRADA':'Prada','MOSCHINO':'Moschino','ADOLFO':'Adolfo Domínguez','ANTONIO':'Antonio Banderas','BURBERRY':'Burberry','GIVENCHY':'Givenchy','MUGLER':'Mugler','VICTORIA':'Victoria Secret','AL':'Al Haramain','LATTAFA':'Lattafa'};
 const NOISE=['TESTER','TESTERE','EST','ESTUCHE','TT','SET','MINI','DECANT','PROBADOR','KIT','COF','COFRE'];
 function brandOf(name){let t=(name||'').toUpperCase().replace(/[^A-Z0-9 .]/g,' ').split(/\s+/).filter(Boolean);
@@ -93,8 +93,17 @@ function counts(){let pend=0,recu=0,noco=0;gentriesDept().forEach(cod=>{const d=
   const nops=DATA[st.dept].fuga.filter(x=>x.ops&&x.ops.length&&derivedCod(x.cod)==='fuga').length;
   return {pend,recu,noco,nfuga,nops}}
 
-function renderDept(){const b=$id('deptbar');b.innerHTML=DEPTS.filter(d=>PERMITIDOS.includes(d)).map(d=>`<button data-d="${d}" class="${d===st.dept?'on':''}">${d==='PERFUMERIA'?'Perfumería':'Bodega'}</button>`).join('');
-  b.querySelectorAll('button').forEach(x=>x.onclick=()=>{st.dept=x.dataset.d;st.vend='';st.q='';st.open=null;st.brands=new Set();$id('q').value='';cargar(st.dept)})}
+function renderDept(){const b=$id('deptbar');const hayArt=!!(DATA[st.dept]&&DATA[st.dept].sinmov);if(!hayArt&&st.vista==='art')st.vista='cli';if(!GER&&st.vista==='apr')st.vista='cli';
+  b.innerHTML=DEPTS.filter(d=>PERMITIDOS.includes(d)).map(d=>`<button data-d="${d}" class="${d===st.dept?'on':''}">${d==='PERFUMERIA'?'Perfumería':'Bodega'}</button>`).join('')
+;
+  const sb=$id('secbar');sb.innerHTML=`<button data-v="cli" class="${st.vista==='cli'?'on':''}"><span class="ic">👥</span><span><b>Recuperación de clientes</b><small>Clientes que dejaron de comprar</small></span></button>`
+   +`<button data-v="art" class="${st.vista==='art'?'on':''}" ${hayArt?'':'disabled title="Llega con los datos de mañana"'}><span class="ic">📦</span><span><b>Mercadería sin movimiento</b><small>Artículos que no se venden hace 60 días o más</small></span></button>`
+   +(GER?`<button data-v="apr" class="${st.vista==='apr'?'on':''}"><span class="ic">✅</span><span><b>Aprobaciones${aprPend()?` <span class="cnt">${aprPend()}</span>`:''}</b><small>Solo Gerencia · promociones propuestas</small></span></button>`:'');
+  sb.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{if(x.disabled)return;st.vista=x.dataset.v;if(st.vista==='apr')PROMOS=null;renderAll()});
+  b.style.display=st.vista==='apr'?'none':'';
+  $id('sub').textContent=st.vista==='apr'?'Promociones que propuso Ventas, para aceptar o rechazar':st.vista==='art'?'Mercadería de la bodega principal que no se vende, y propuestas de promoción':'Clientes que dejaron de comprar y a quién escribirle primero';
+  $id('season').style.display=st.vista==='art'?'none':'';
+  b.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{st.dept=x.dataset.d;st.vend='';st.q='';st.open=null;st.brands=new Set();$id('q').value='';cargar(st.dept)})}
 function renderKpis(){const c=counts();$id('kpis').innerHTML=`
   <div class="kpi fuego"><div class="n">${c.nops}</div><div class="l">🔥 Oportunidades (les llegó algo que compraban)</div></div>
   <div class="kpi rojo"><div class="n">${c.nfuga}</div><div class="l">Clientes en fuga</div></div>
@@ -238,7 +247,7 @@ function renderResumen(){const ig=ign();const by={};
   $id('tablezone').innerHTML=h;
   R.querySelectorAll('[data-vv]').forEach(b=>b.onclick=()=>{st.bucket='oport';st.vend=b.dataset.vv;st.sort='heat';st.dir=-1;renderAll()})}
 
-function renderAll(){renderDept();renderKpis();renderTabs();
+function renderAll(){renderDept();$id('note').style.display='';if(st.vista==='apr'){renderAprob();return}if(st.vista==='art'){renderSinMov();return}renderKpis();renderTabs();
   const isRes=st.bucket==='resumen';
   $id('ctrls').style.display=isRes?'none':'flex';
   renderVend();renderMarcas();
@@ -253,6 +262,113 @@ $id('csv').onclick=()=>{const r=listRows();const H=['#','codigo','cliente','tele
     return [i+1,x.cod,'"'+x.nom.replace(/"/g,'')+'"',telDig(x.tel),'"'+(x.vend||'')+'"',x.dias==null?'':x.dias,x.valor,x.ticket,x.saldo||0,derivedCod(x.cod),'"'+prods+'"','"'+((g.notaTransito||'').replace(/"/g,''))+'"','"'+((g.nota||'').replace(/"/g,''))+'"'].join(',')}));
   const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reactivacion_'+st.dept+'_'+st.bucket+'.csv';a.click()};}
 
+/* ===== «Mercadería sin movimiento»: bodega principal, a costo. Se ve dentro del mismo módulo (Ventas y Gerencia). ===== */
+const NIV=[['todos','Todos'],['60','60 a 89 días'],['90','90 a 179 días'],['180','180 días o más'],['nunca','Nunca vendido'],['rc','⚠️ Recompra'],['promo','🏷️ Promoción']];
+let sm={niv:'todos',q:'',verMov:false,abierto:null};
+function smG(c){return G()['a:'+c]||{}}
+function smMoviendo(c){const g=smG(c);return g.moviendo===TODAY}
+function smPromo(c){const g=smG(c);return g.promo||null}
+function smItems(){const s=DATA[st.dept]&&DATA[st.dept].sinmov;return s?s.items:[]}
+function smFiltra(){let r=smItems();
+  r=r.filter(x=>sm.verMov?smMoviendo(x.c):!smMoviendo(x.c));
+  if(sm.niv==='rc')r=r.filter(x=>x.rc);else if(sm.niv==='promo')r=r.filter(x=>smPromo(x.c));else if(sm.niv!=='todos')r=r.filter(x=>x.niv===sm.niv);
+  if(sm.q){const q=sm.q.toLowerCase();r=r.filter(x=>x.a.toLowerCase().includes(q)||x.c.includes(q))}
+  return r}
+function smDias(x){return x.d==null?'<span class="dias-hi">nunca</span>':`<span class="${x.d>=180?'dias-hi':''}">${x.d} d</span>`}
+function smPromoBadge(p){if(!p)return '';
+  if(p.estado==='aprobada')return `<span class="badge b-recu">🏷️ Aceptada · ${money(p.precio)}</span>`;
+  if(p.estado==='rechazada')return `<span class="badge b-noco">🏷️ Rechazada${p.motivo?': '+esc(p.motivo):''}</span>`;
+  return `<span class="badge b-pend">🏷️ Propuesta · ${money(p.precio)}</span>`}
+function smMargen(precio,costo){return costo>0?Math.round(100*(precio-costo)/precio):null}
+function smAccPromo(x,p){const c=esc(x.c);
+  const quien=p?`<div class="muted" style="font-size:11px">propuso ${esc(p.por||'—')} · ${p.fecha||''}${p.nota?' · «'+esc(p.nota)+'»':''}${p.resp?' · respondió '+esc(p.resp):''}</div>`:'';
+  if(!p)return `<button class="act" data-smprop="${c}">🏷️ Proponer promoción</button>`;
+  if(GER&&p.estado==='pedida')return `${smPromoBadge(p)} <button class="act" data-irapr="1">revisar en Aprobaciones →</button>${quien}`;
+  if(GER)return `${smPromoBadge(p)} <button class="act" data-smquitar="${c}">quitar</button>${quien}`;
+  if(p.estado==='rechazada')return `${smPromoBadge(p)} <button class="act" data-smprop="${c}">proponer otra</button>${quien}`;
+  return smPromoBadge(p)+quien}
+function smForm(x){const m=x.pv?smMargen(x.pv,x.costo):null;
+  return `<tr class="det"><td colspan="10"><div class="estadobox" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <b>🏷️ Proponer promoción</b><span>Último precio de venta: <b>${x.pv?money(x.pv):'—'}</b>${m!=null?' ('+m+' % de margen)':''}</span><span>Costo: <b>${money(x.costo)}</b></span>
+    <label style="margin:0">Precio propuesto ₡ <input id="rc-smpr" type="number" min="1" step="1" style="width:120px" inputmode="numeric"></label>
+    <input id="rc-smnota" placeholder="¿Por qué? (opcional)" style="min-width:220px;flex:1" maxlength="200">
+    <span id="rc-smmg" class="muted"></span>
+    <button class="btn" id="rc-smenviar" style="background:var(--fuego);color:#fff;border-color:var(--fuego)">Enviar a Gerencia</button> <button class="act" id="rc-smcancel">cancelar</button></div></td></tr>`}
+function renderSinMov(){
+  const s=DATA[st.dept].sinmov,k=s.kpi,N=k.niveles,tot=Object.values(N).reduce((a,x)=>a+x.v,0);
+  $id('ctrls').style.display='none';$id('tabs').innerHTML='';
+  $id('kpis').innerHTML=`
+  <div class="kpi fuego"><div class="n">${money(Math.round(tot))}</div><div class="l">Plata parada a costo · ${Math.round(100*tot/(k.stock||1))} % del inventario de la bodega principal</div></div>
+  <div class="kpi"><div class="n">${N['60'].n+N['90'].n}</div><div class="l">60 a 179 días sin venderse · ${money(Math.round(N['60'].v+N['90'].v))}</div></div>
+  <div class="kpi rojo"><div class="n">${N['180'].n+N['nunca'].n}</div><div class="l">180 días o más, o nunca vendido · ${money(Math.round(N['180'].v+N['nunca'].v))}</div></div>
+  <div class="kpi az"><div class="n">${k.nrec}</div><div class="l">⚠️ Recompra: entró mercadería sin estarse vendiendo · ${money(Math.round(k.vrec))}</div></div>`;
+  const cnt=key=>{const all=smItems().filter(x=>!smMoviendo(x.c));if(key==='todos')return all.length;if(key==='rc')return all.filter(x=>x.rc).length;if(key==='promo')return all.filter(x=>smPromo(x.c)).length;return all.filter(x=>x.niv===key).length};
+  const r=smFiltra();const nm=smItems().filter(x=>smMoviendo(x.c)).length;
+  let h=`<div class="tabs">${NIV.map(([kk,l])=>`<button data-niv="${kk}" class="${kk===sm.niv?'on':''}">${l} · ${cnt(kk)}</button>`).join('')}</div>
+  <div class="note">${sm.verMov?'Artículos que hoy alguien marcó «Ya se está moviendo». Mañana vuelven a la lista si siguen sin venderse.':'Artículos de la bodega principal con stock que no se venden hace 60 días o más. Lo que entró hace menos de 30 días y nunca se ha vendido todavía no sale. Se actualiza cada mañana.'}</div>
+  <div class="ctrls" style="display:flex"><input type="search" id="rc-smq" placeholder="Buscar artículo o código…" value="${esc(sm.q)}"><button class="btn" id="rc-smcsv">⬇ Exportar a Excel (CSV)</button><div class="sp"></div><button class="btn" id="rc-smmov">${sm.verMov?'← Volver a la lista':'Ya se están moviendo ('+nm+')'}</button></div>
+  <table><thead><tr><th>#</th><th>Artículo</th><th class="num">Unid.</th><th class="num">Costo unit.</th><th class="num">Plata parada</th><th class="num">Sin venderse</th><th>Última venta</th><th>Entró</th><th class="num" title="Clientes distintos que lo compraron en los últimos 18 meses">Lo compraban</th><th>Acción</th></tr></thead><tbody>`;
+  if(!r.length)h+='<tr><td colspan="10" class="empty">Sin artículos en esta lista.</td></tr>';
+  r.slice(0,400).forEach((x,i)=>{const p=smPromo(x.c);
+    h+=`<tr><td class="muted">${i+1}</td><td class="cli">${esc(x.a)}${x.rc?' <span class="badge b-noco" title="Entró mercadería en los últimos 30 días aunque no se estaba vendiendo">⚠️ recompra</span>':''}<div class="muted" style="font-weight:400">${esc(x.c)}</div></td>
+      <td class="num">${x.q}</td><td class="num money">${money(x.costo)}</td><td class="num money" style="font-weight:700">${money(x.v)}</td><td class="num">${smDias(x)}</td>
+      <td>${x.u||'<span class="muted">—</span>'}</td><td>${x.fe||'<span class="muted">—</span>'}</td><td class="num">${x.n||'<span class="muted">0</span>'}</td>
+      <td style="white-space:nowrap">${smAccPromo(x,p)}<br>${sm.verMov?`<button class="act" data-smdes="${esc(x.c)}">↩︎ deshacer</button>`:`<button class="act" data-smmov="${esc(x.c)}">✅ Ya se está moviendo</button>`}</td></tr>`;if(sm.abierto===x.c)h+=smForm(x)});
+  h+='</tbody></table>'+(r.length>400?`<div class="muted" style="padding:8px">Se muestran los primeros 400 de ${r.length}. Use el buscador o expórtelos.</div>`:'');
+  $id('note').textContent='';$id('note').style.display='none';
+  $id('tablezone').innerHTML=h;
+  const Z=$id('tablezone');
+  Z.querySelectorAll('[data-niv]').forEach(b=>b.onclick=()=>{sm.niv=b.dataset.niv;renderSinMov()});
+  const q=Z.querySelector('#rc-smq');q.oninput=()=>{sm.q=q.value;const pos=q.selectionStart;renderSinMov();const q2=$id('tablezone').querySelector('#rc-smq');q2.focus();q2.setSelectionRange(pos,pos)};
+  Z.querySelector('#rc-smmov').onclick=()=>{sm.verMov=!sm.verMov;renderSinMov()};
+  Z.querySelector('#rc-smcsv').onclick=()=>{const H=['codigo','articulo','unidades','costo_unitario','ultimo_precio_venta','plata_parada','dias_sin_venderse','ultima_venta','entro','clientes_que_lo_compraban','recompra','promocion'];
+    const L=[H.join(',')].concat(r.map(x=>{const p=smPromo(x.c);return [x.c,'"'+x.a.replace(/"/g,'')+'"',x.q,x.costo,x.pv||'',x.v,x.d==null?'nunca':x.d,x.u,x.fe,x.n,x.rc?'si':'',p?p.estado+' '+(p.precio||''):''].join(',')}));
+    const blob=new Blob(['﻿'+L.join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sin_movimiento_'+st.dept+'.csv';a.click()};
+  Z.querySelectorAll('[data-smprop]').forEach(b=>b.onclick=()=>{sm.abierto=b.dataset.smprop;renderSinMov();const i=$id('tablezone').querySelector('#rc-smpr');if(i)i.focus()});
+  const fx=sm.abierto&&smItems().find(i=>i.c===sm.abierto);
+  if(fx){const pr=Z.querySelector('#rc-smpr'),mg=Z.querySelector('#rc-smmg');
+    pr.oninput=()=>{const n=Number(pr.value);const m=n>0?smMargen(n,fx.costo):null;mg.innerHTML=m==null?'':(m<0?'<b style="color:var(--rojo)">por debajo del costo</b>':'margen '+m+' %')};
+    Z.querySelector('#rc-smcancel').onclick=()=>{sm.abierto=null;renderSinMov()};
+    Z.querySelector('#rc-smenviar').onclick=()=>{const n=Math.round(Number(pr.value));if(!(n>0)){CTX.toast('Ponga el precio que propone');pr.focus();return}
+      if(n<fx.costo&&!confirm('Ese precio está por debajo del costo ('+money(fx.costo)+'). ¿Enviarlo igual a Gerencia?'))return;
+      gestionar('a:'+fx.c,'promo',{precio:n,nota:Z.querySelector('#rc-smnota').value.trim(),info:{a:fx.a,costo:fx.costo,pv:fx.pv,q:fx.q,d:fx.d,v:fx.v}},null,true).then(r=>{if(r){sm.abierto=null;CTX.toast('Promoción enviada a Gerencia')}renderSinMov()})}}
+  Z.querySelectorAll('[data-irapr]').forEach(b=>b.onclick=()=>{st.vista='apr';renderAll()});
+  Z.querySelectorAll('[data-smok]').forEach(b=>b.onclick=()=>{const x=smItems().find(i=>i.c===b.dataset.smok),p=smPromo(b.dataset.smok);const m=smMargen(p.precio,x.costo);
+    if(!confirm('¿Aceptar la promoción de «'+x.a+'» a '+money(p.precio)+'?\nCosto: '+money(x.costo)+' · margen '+m+' %'+(x.pv?'\nÚltimo precio de venta: '+money(x.pv):'')))return;
+    gestionar('a:'+b.dataset.smok,'promoAprobar','',null,true).then(()=>renderSinMov())});
+  Z.querySelectorAll('[data-smno]').forEach(b=>b.onclick=()=>{const t=prompt('¿Por qué la rechaza? (opcional, lo ve el vendedor)','');if(t==null)return;gestionar('a:'+b.dataset.smno,'promoRechazar',t.trim(),null,true).then(()=>renderSinMov())});
+  Z.querySelectorAll('[data-smquitar]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar la promoción de este artículo?'))gestionar('a:'+b.dataset.smquitar,'promoQuitar','',null,true).then(()=>renderSinMov())});
+  Z.querySelectorAll('[data-smmov]').forEach(b=>b.onclick=()=>gestionar('a:'+b.dataset.smmov,'moviendo','',null,true).then(()=>renderSinMov()));
+  Z.querySelectorAll('[data-smdes]').forEach(b=>b.onclick=()=>gestionar('a:'+b.dataset.smdes,'nomoviendo','',null,true).then(()=>renderSinMov()));
+}
+
+/* ===== Aprobaciones (solo Gerencia): promociones propuestas en los dos departamentos ===== */
+function aprPend(){return (PROMOS||[]).filter(x=>x.promo&&x.promo.estado==='pedida').length}
+function renderAprob(){
+  $id('ctrls').style.display='none';$id('tabs').innerHTML='';$id('note').style.display='none';$id('season').style.display='none';
+  if(PROMOS===null){$id('kpis').innerHTML='';$id('tablezone').innerHTML='<div class="empty">Cargando aprobaciones…</div>';cargarPromos();return}
+  const pen=PROMOS.filter(x=>x.promo.estado==='pedida').sort((a,b)=>(a.promo.ts||0)-(b.promo.ts||0));
+  const res=PROMOS.filter(x=>x.promo.estado!=='pedida').sort((a,b)=>String(b.promo.respFecha||'').localeCompare(String(a.promo.respFecha||''))).slice(0,40);
+  const ac=PROMOS.filter(x=>x.promo.estado==='aprobada');
+  $id('kpis').innerHTML=`<div class="kpi rojo"><div class="n">${pen.length}</div><div class="l">Propuestas esperando su respuesta</div></div>
+   <div class="kpi"><div class="n">${money(pen.reduce((a,x)=>a+((x.promo.info||{}).v||0),0))}</div><div class="l">Plata parada (a costo) de lo que está por revisar</div></div>
+   <div class="kpi verde"><div class="n">${ac.length}</div><div class="l">Promociones aceptadas</div></div>
+   <div class="kpi"><div class="n">${PROMOS.filter(x=>x.promo.estado==='rechazada').length}</div><div class="l">Rechazadas</div></div>`;
+  const fila=(x,botones)=>{const p=x.promo,i=p.info||{},m=i.costo?smMargen(p.precio,i.costo):null,mu=i.pv&&i.costo?smMargen(i.pv,i.costo):null;
+    return `<tr><td>${x.depto==='P'?'Perfumería':'Bodega'}</td><td class="cli">${esc(i.a||x.cod.slice(2))}<div class="muted" style="font-weight:400">${esc(x.cod.slice(2))} · ${i.q||0} unid. · ${i.d==null?'nunca vendido':i.d+' días sin venderse'}</div></td>
+      <td class="num money">${money(i.costo)}</td><td class="num money">${i.pv?money(i.pv):'—'}${mu!=null?'<div class="muted">'+mu+' %</div>':''}</td>
+      <td class="num money" style="font-weight:700">${money(p.precio)}${m!=null?`<div style="color:${m<0?'var(--rojo)':m<10?'var(--ambar)':'var(--verde)'}">${m<0?'bajo costo':m+' % margen'}</div>`:''}</td>
+      <td>${esc(p.por||'—')}<div class="muted">${p.fecha||''}</div></td><td>${p.nota?esc(p.nota):'<span class="muted">—</span>'}</td><td style="white-space:nowrap">${botones}</td></tr>`};
+  const head=`<table><thead><tr><th>Depto.</th><th>Artículo</th><th class="num">Costo</th><th class="num">Último precio</th><th class="num">Propuesto</th><th>Propuso</th><th>Por qué</th><th></th></tr></thead><tbody>`;
+  let h='<h4 class="aprt">Por revisar</h4>'+head+(pen.length?pen.map(x=>fila(x,`<button class="btn" style="background:var(--verde);color:#fff;border-color:var(--verde)" data-aok="${x.depto}|${esc(x.cod)}">✓ Aceptar</button> <button class="btn" style="color:var(--rojo)" data-ano="${x.depto}|${esc(x.cod)}">✕ Rechazar</button>`)).join(''):'<tr><td colspan="8" class="empty">No hay propuestas esperando. 👍</td></tr>')+'</tbody></table>';
+  h+='<h4 class="aprt">Ya respondidas</h4>'+head+(res.length?res.map(x=>fila(x,smPromoBadge(x.promo)+`<div class="muted" style="font-size:11px">${esc(x.promo.resp||'')} · ${x.promo.respFecha||''}</div><button class="act" data-aquitar="${x.depto}|${esc(x.cod)}">quitar</button>`)).join(''):'<tr><td colspan="8" class="empty">Todavía no ha respondido ninguna.</td></tr>')+'</tbody></table>';
+  $id('tablezone').innerHTML=h;const Z=$id('tablezone');
+  const sp=v=>{const k=v.indexOf('|');return [v.slice(0,k),v.slice(k+1)]};
+  Z.querySelectorAll('[data-aok]').forEach(b=>b.onclick=async()=>{const [d,c]=sp(b.dataset.aok);b.disabled=true;if(await gestionarEn(d,c,'promoAprobar',''))CTX.toast('Promoción aceptada');renderAll()});
+  Z.querySelectorAll('[data-ano]').forEach(b=>b.onclick=async()=>{const [d,c]=sp(b.dataset.ano);const t=prompt('¿Por qué la rechaza? (opcional, lo ve el vendedor)','');if(t==null)return;b.disabled=true;if(await gestionarEn(d,c,'promoRechazar',t.trim()))CTX.toast('Promoción rechazada');renderAll()});
+  Z.querySelectorAll('[data-aquitar]').forEach(b=>b.onclick=async()=>{const [d,c]=sp(b.dataset.aquitar);if(!confirm('¿Quitar esta promoción? El artículo vuelve a quedar sin promoción.'))return;if(await gestionarEn(d,c,'promoQuitar',''))PROMOS=PROMOS.filter(x=>!(x.depto===d&&x.cod===c));renderAll()});
+}
+
 function fechaLarga(f){if(!f)return '';const d=new Date(f+'T12:00:00');return d.toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'})}
 function renderInfo(){const i=INFO[st.dept];const e=$id('gen');if(!e)return;
   if(!i){e.textContent='(todavía no han llegado)';return}
@@ -263,18 +379,25 @@ async function cargar(dept,forzar){
   $id('tablezone').innerHTML='<div class="empty">Cargando clientes…</div>';
   let r;try{r=await CTX.gcall('apiRecuperacion',CTX.token(),COD[dept],CTX.actor())}catch(e){r=e}
   if(!r||r.ok===false||r.code){$id('tablezone').innerHTML='<div class="empty">No se pudieron cargar los clientes: '+esc(msgErr(r))+'</div>';return}
-  PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
+  PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);GER=r.gerencia===true;INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
   if(!r.datos){DATA[dept]=null;renderDept();renderInfo();$id('kpis').innerHTML='';$id('tabs').innerHTML='';$id('ctrls').style.display='none';$id('note').style.display='none';
     $id('tablezone').innerHTML='<div class="empty">Todavía no hay datos de '+(dept==='PERFUMERIA'?'Perfumería':'Bodega')+'. El agente de Interakzion los manda cada mañana desde las 6 a. m.</div>';return}
   try{DATA[dept]=JSON.parse(r.datos);if(r.gerencia!==true)delete DATA[dept].saldo}catch(e){$id('tablezone').innerHTML='<div class="empty">Los datos llegaron dañados. Avísele a Luis Emilio.</div>';return}
-  CARGADO[dept]=true;TODAY=hoyCR();$id('note').style.display='';renderInfo();renderAll()}
+  CARGADO[dept]=true;TODAY=hoyCR();$id('note').style.display='';renderInfo();renderAll();if(GER&&PROMOS===null)cargarPromos()}
+async function cargarPromos(){if(!GER)return;let r;try{r=await CTX.gcall('apiRecPromos',CTX.token(),CTX.actor())}catch(e){r=e}
+  if(!r||r.ok===false||r.code)return;PROMOS=r.promos||[];renderDept();if(st.vista==='apr')renderAll()}
+async function gestionarEn(d,cod,accion,valor){let r;const pr=(PROMOS||[]).find(x=>x.depto===d&&x.cod===cod)||{};
+  try{r=await CTX.gcall('apiRecGestion',CTX.token(),{depto:d,cod:cod,nom:((pr.promo||{}).info||{}).a||cod.slice(2),accion:accion,valor:valor==null?'':valor},CTX.actor())}catch(e){r=e}
+  if(!r||r.ok===false||r.code){CTX.toast('No se guardó: '+msgErr(r));return null}
+  if(GES[DEP[d]])GES[DEP[d]][cod]=r.gestion||{};pr.promo=(r.gestion||{}).promo;return r}
 async function gestionar(cod,accion,valor,cb,sinRender){
-  const x=idxDept()[cod]||recMin(cod);let r;
+  const x=/^a:/.test(cod)?{nom:((smItems().find(i=>'a:'+i.c===cod))||{}).a||cod.slice(2)}:(idxDept()[cod]||recMin(cod));let r;
   try{r=await CTX.gcall('apiRecGestion',CTX.token(),{depto:COD[st.dept],cod:cod,nom:x.nom,accion:accion,valor:valor==null?'':valor},CTX.actor())}catch(e){r=e}
   if(!r||r.ok===false||r.code){CTX.toast('No se guardó: '+msgErr(r));return}
-  G()[cod]=r.gestion||{};if(cb)cb();if(!sinRender)renderAll()}
-const HTML=`<div class="rc-head"><h1>Recuperación de clientes</h1>
-<div class="sub">Clientes que dejaron de comprar y a quién escribirle primero — datos del <span id="rc-gen"></span> · se actualizan solos cada mañana</div></div>
+  G()[cod]=r.gestion||{};if(cb)cb();if(!sinRender)renderAll();return r}
+const HTML=`<div class="rc-head"><h1>Ventas</h1>
+<div class="sub"><span id="rc-sub">Clientes que dejaron de comprar y a quién escribirle primero</span> — datos del <span id="rc-gen"></span> · se actualizan solos cada mañana</div></div>
+<div class="secbar" id="rc-secbar"></div>
 <div class="wrap">
   <div id="rc-season"></div>
   <div class="deptbar" id="rc-deptbar"></div>
@@ -300,7 +423,7 @@ window.RecuperacionModulo={
     PERMITIDOS=(ctx.deptos()||[]).map(d=>DEP[d]);
     if(!PERMITIDOS.length){$id('tablezone').innerHTML='<div class="empty">Este módulo es solo para Ventas.</div>';return}
     if(!PERMITIDOS.includes(st.dept))st.dept=PERMITIDOS[0];
-    cargar(st.dept,TODAY!==hoyCR())},
+    PROMOS=null;cargar(st.dept,TODAY!==hoyCR())},
   recargar(){CARGADO={};if(R)cargar(st.dept,true)}
 };
 })();

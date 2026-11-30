@@ -102,7 +102,7 @@ public static class RecuDbf
 public static class Recuperacion
 {
     sealed class Cli { public string Nom = "", Tel1 = "", Tel2 = "", Tel3 = "", Agente = ""; public double Saldo; public int Ven; }
-    sealed class Art { public double Cant; public string Fe = ""; }
+    sealed class Art { public double Cant; public double Costo; public string Fe = ""; public string Nom = ""; }
     sealed class Linea { public string F; public string C; public double Q; }
 
     static string Limpia(string s) { return (s ?? "").Trim(); }
@@ -132,6 +132,44 @@ public static class Recuperacion
     }
 
     // dir: carpeta de tablas; hoy: yyyy-MM-dd; bodega: true usa TABLA60 para el vendedor; transito: lee FAC_TRANSITO.
+    // «Mercadería sin movimiento»: bodega principal (tabla01.CANTIDAD), a costo; 60/90/180 días sin venderse o nunca vendido.
+    // Lo que entró hace menos de 30 días y nunca se ha vendido no sale todavía. Si entró hace menos de 30 días
+    // y ya llevaba 60+ días sin venderse, sale con la marca «recompra».
+    static string SinMovimiento(Dictionary<string, Art> art, Dictionary<string, string> ultArt, Dictionary<string, double> ultPv, Dictionary<string, HashSet<int>> cliArt, DateTime H)
+    {
+        List<KeyValuePair<double, string>> items = new List<KeyValuePair<double, string>>();
+        string[] niv = new string[] { "60", "90", "180", "nunca" };
+        int[] n = new int[4]; double[] v = new double[4]; double[] u = new double[4];
+        double totV = 0; int totN = 0, nRec = 0; double vRec = 0;
+        foreach (KeyValuePair<string, Art> kv in art)
+        {
+            Art a = kv.Value; if (a.Cant <= 0) continue;
+            double val = a.Cant * a.Costo; totV += val; totN++;
+            int de = a.Fe == "" ? -1 : (int)(H - D(a.Fe)).TotalDays;
+            string uf; bool vendio = ultArt.TryGetValue(kv.Key, out uf);
+            if (!vendio && de >= 0 && de < 30) continue;
+            int ds = vendio ? (int)(H - D(uf)).TotalDays : -1;
+            int i = !vendio ? 3 : ds >= 180 ? 2 : ds >= 90 ? 1 : ds >= 60 ? 0 : -1;
+            if (i < 0) continue;
+            bool rec = de >= 0 && de < 30;
+            n[i]++; v[i] += val; u[i] += a.Cant; if (rec) { nRec++; vRec += val; }
+            HashSet<int> hs; int nc = cliArt.TryGetValue(kv.Key, out hs) ? hs.Count : 0;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"c\":").Append(J(kv.Key)).Append(",\"a\":").Append(J(a.Nom == "" ? kv.Key : a.Nom)).Append(",\"q\":").Append(R(a.Cant))
+              .Append(",\"costo\":").Append(R(a.Costo)).Append(",\"pv\":").Append(ultPv.ContainsKey(kv.Key) ? R(ultPv[kv.Key]) : 0).Append(",\"v\":").Append(R(val)).Append(",\"niv\":").Append(J(niv[i]))
+              .Append(",\"d\":").Append(vendio ? ds.ToString() : "null").Append(",\"u\":").Append(J(vendio ? uf : ""))
+              .Append(",\"e\":").Append(de >= 0 ? de.ToString() : "null").Append(",\"fe\":").Append(J(a.Fe))
+              .Append(",\"rc\":").Append(rec ? "true" : "false").Append(",\"n\":").Append(nc).Append('}');
+            items.Add(new KeyValuePair<double, string>(R(val), sb.ToString()));
+        }
+        StringBuilder r = new StringBuilder();
+        r.Append("{\"items\":[").Append(string.Join(",", items.OrderByDescending(x => x.Key).Select(x => x.Value).ToArray())).Append("],\"kpi\":{\"stock\":").Append(R(totV))
+         .Append(",\"nstock\":").Append(totN).Append(",\"nrec\":").Append(nRec).Append(",\"vrec\":").Append(R(vRec)).Append(",\"niveles\":{");
+        for (int i = 0; i < 4; i++) { if (i > 0) r.Append(','); r.Append(J(niv[i])).Append(":{\"n\":").Append(n[i]).Append(",\"v\":").Append(R(v[i])).Append(",\"u\":").Append(R(u[i])).Append('}'); }
+        r.Append("}}}");
+        return r.ToString();
+    }
+
     public static string Generar(string dir, string hoy, bool bodega, bool transito, int ventana)
     {
         DateTime H = D(hoy); string lim = H.AddDays(-ventana).ToString("yyyy-MM-dd");
@@ -177,6 +215,7 @@ public static class Recuperacion
         RecuDbf.Recorrer(ta, (buf, b) =>
         {
             Art a = new Art(); a.Cant = RecuDbf.Num(ta, buf, b, "CANTIDAD"); a.Fe = RecuDbf.Fecha(ta, buf, b, "FECHAENTRA");
+            a.Costo = RecuDbf.Num(ta, buf, b, "PCOSTO"); a.Nom = Limpia(RecuDbf.Txt(ta, buf, b, "ARTICULO"));
             art[RecuDbf.Txt(ta, buf, b, "CODIGO")] = a;
         });
         HashSet<string> nuevos = new HashSet<string>();
@@ -186,6 +225,8 @@ public static class Recuperacion
         Dictionary<int, Dictionary<string, double>> lin = new Dictionary<int, Dictionary<string, double>>();
         Dictionary<string, string> nom = new Dictionary<string, string>();
         Dictionary<int, List<Linea>> ult = new Dictionary<int, List<Linea>>();
+        Dictionary<string, string> ultArt = new Dictionary<string, string>(); Dictionary<string, double> ultPv = new Dictionary<string, double>(); Dictionary<string, HashSet<int>> cliArt = new Dictionary<string, HashSet<int>>();
+        string lim18 = H.AddDays(-548).ToString("yyyy-MM-dd");
         RecuDbf.Tabla tl = RecuDbf.Abrir(RecuDbf.Buscar(dir, "tabla103.dbf"));
         RecuDbf.Recorrer(tl, (buf, b) =>
         {
@@ -196,6 +237,11 @@ public static class Recuperacion
             nom[c] = RecuDbf.Txt(tl, buf, b, "ARTICULO");
             List<Linea> u; if (!ult.TryGetValue(k, out u)) { u = new List<Linea>(); ult[k] = u; }
             Linea li = new Linea(); li.F = f; li.C = c; li.Q = RecuDbf.Num(tl, buf, b, "CANTIDAD"); u.Add(li);
+            if (li.Q > 0)
+            {
+                string ya; if (!ultArt.TryGetValue(c, out ya) || string.CompareOrdinal(f, ya) >= 0) { ultArt[c] = f; double pvl = RecuDbf.Num(tl, buf, b, "PVENTA"); if (pvl > 0) ultPv[c] = pvl; }
+                if (string.CompareOrdinal(f, lim18) >= 0) { HashSet<int> hs; if (!cliArt.TryGetValue(c, out hs)) { hs = new HashSet<int>(); cliArt[c] = hs; } hs.Add(k); }
+            }
         });
         // Tránsitos
         Dictionary<string, string> trans = new Dictionary<string, string>();
@@ -289,6 +335,7 @@ public static class Recuperacion
            .Append(",\"ningresos\":").Append(nuevos.Count).Append(",\"ntransito\":").Append(trans.Count);
         for (int i = 0; i < 4; i++)
             res.Append(",\"").Append(nombres[i]).Append("\":[").Append(string.Join(",", orden[i].OrderByDescending(x => x.Key).Select(x => x.Value).ToArray())).Append(']');
+        res.Append(",\"sinmov\":").Append(SinMovimiento(art, ultArt, ultPv, cliArt, H));
         res.Append(",\"ventas\":{").Append(ventas).Append("},\"clientes\":{").Append(clientes).Append('}');
         res.Append(",\"kpi\":{\"nfuga\":").Append(orden[0].Count).Append(",\"plata\":").Append(R(plata)).Append(",\"ncaida\":").Append(orden[1].Count)
            .Append(",\"nperd\":").Append(orden[2].Count).Append(",\"nops\":").Append(nops).Append(",\"ntrans\":").Append(ntr).Append(",\"nsaldo\":").Append(orden[3].Count).Append(",\"msaldo\":").Append(R(msaldo)).Append("}}");

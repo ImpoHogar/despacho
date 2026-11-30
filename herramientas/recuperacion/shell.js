@@ -4,7 +4,7 @@
 (function(){
 "use strict";
 const CSS=/*CSS*/"";
-let R=null,CTX=null,TOKEN=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
+let R=null,CTX=null,TOKEN=null,GER=false,PROMOS=null,DATA={},GES={},INFO={},PERMITIDOS=[],CARGADO={};
 const $id=i=>R?R.querySelector('#rc-'+i):null;
 const hoyCR=()=>new Date(Date.now()-6*3600e3).toISOString().slice(0,10);
 const COD={PERFUMERIA:'P',BODEGA:'B'},DEP={P:'PERFUMERIA',B:'BODEGA'};
@@ -21,18 +21,25 @@ async function cargar(dept,forzar){
   $id('tablezone').innerHTML='<div class="empty">Cargando clientes…</div>';
   let r;try{r=await CTX.gcall('apiRecuperacion',CTX.token(),COD[dept],CTX.actor())}catch(e){r=e}
   if(!r||r.ok===false||r.code){$id('tablezone').innerHTML='<div class="empty">No se pudieron cargar los clientes: '+esc(msgErr(r))+'</div>';return}
-  PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
+  PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);GER=r.gerencia===true;INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
   if(!r.datos){DATA[dept]=null;renderDept();renderInfo();$id('kpis').innerHTML='';$id('tabs').innerHTML='';$id('ctrls').style.display='none';$id('note').style.display='none';
     $id('tablezone').innerHTML='<div class="empty">Todavía no hay datos de '+(dept==='PERFUMERIA'?'Perfumería':'Bodega')+'. El agente de Interakzion los manda cada mañana desde las 6 a. m.</div>';return}
   try{DATA[dept]=JSON.parse(r.datos);if(r.gerencia!==true)delete DATA[dept].saldo}catch(e){$id('tablezone').innerHTML='<div class="empty">Los datos llegaron dañados. Avísele a Luis Emilio.</div>';return}
-  CARGADO[dept]=true;TODAY=hoyCR();$id('note').style.display='';renderInfo();renderAll()}
+  CARGADO[dept]=true;TODAY=hoyCR();$id('note').style.display='';renderInfo();renderAll();if(GER&&PROMOS===null)cargarPromos()}
+async function cargarPromos(){if(!GER)return;let r;try{r=await CTX.gcall('apiRecPromos',CTX.token(),CTX.actor())}catch(e){r=e}
+  if(!r||r.ok===false||r.code)return;PROMOS=r.promos||[];renderDept();if(st.vista==='apr')renderAll()}
+async function gestionarEn(d,cod,accion,valor){let r;const pr=(PROMOS||[]).find(x=>x.depto===d&&x.cod===cod)||{};
+  try{r=await CTX.gcall('apiRecGestion',CTX.token(),{depto:d,cod:cod,nom:((pr.promo||{}).info||{}).a||cod.slice(2),accion:accion,valor:valor==null?'':valor},CTX.actor())}catch(e){r=e}
+  if(!r||r.ok===false||r.code){CTX.toast('No se guardó: '+msgErr(r));return null}
+  if(GES[DEP[d]])GES[DEP[d]][cod]=r.gestion||{};pr.promo=(r.gestion||{}).promo;return r}
 async function gestionar(cod,accion,valor,cb,sinRender){
-  const x=idxDept()[cod]||recMin(cod);let r;
+  const x=/^a:/.test(cod)?{nom:((smItems().find(i=>'a:'+i.c===cod))||{}).a||cod.slice(2)}:(idxDept()[cod]||recMin(cod));let r;
   try{r=await CTX.gcall('apiRecGestion',CTX.token(),{depto:COD[st.dept],cod:cod,nom:x.nom,accion:accion,valor:valor==null?'':valor},CTX.actor())}catch(e){r=e}
   if(!r||r.ok===false||r.code){CTX.toast('No se guardó: '+msgErr(r));return}
-  G()[cod]=r.gestion||{};if(cb)cb();if(!sinRender)renderAll()}
-const HTML=`<div class="rc-head"><h1>Recuperación de clientes</h1>
-<div class="sub">Clientes que dejaron de comprar y a quién escribirle primero — datos del <span id="rc-gen"></span> · se actualizan solos cada mañana</div></div>
+  G()[cod]=r.gestion||{};if(cb)cb();if(!sinRender)renderAll();return r}
+const HTML=`<div class="rc-head"><h1>Ventas</h1>
+<div class="sub"><span id="rc-sub">Clientes que dejaron de comprar y a quién escribirle primero</span> — datos del <span id="rc-gen"></span> · se actualizan solos cada mañana</div></div>
+<div class="secbar" id="rc-secbar"></div>
 <div class="wrap">
   <div id="rc-season"></div>
   <div class="deptbar" id="rc-deptbar"></div>
@@ -58,7 +65,7 @@ window.RecuperacionModulo={
     PERMITIDOS=(ctx.deptos()||[]).map(d=>DEP[d]);
     if(!PERMITIDOS.length){$id('tablezone').innerHTML='<div class="empty">Este módulo es solo para Ventas.</div>';return}
     if(!PERMITIDOS.includes(st.dept))st.dept=PERMITIDOS[0];
-    cargar(st.dept,TODAY!==hoyCR())},
+    PROMOS=null;cargar(st.dept,TODAY!==hoyCR())},
   recargar(){CARGADO={};if(R)cargar(st.dept,true)}
 };
 })();

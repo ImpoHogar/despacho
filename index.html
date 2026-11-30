@@ -729,7 +729,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Alisto</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
-      <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Recuperación de clientes</button>
+      <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
       <button class="tab" role="tab" data-tab="rutas" id="t-rutas">Rutas</button>
       <button class="tab" role="tab" data-tab="carga" id="t-carga">Ruteros</button>
@@ -783,7 +783,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="recuperacion" hidden>
-    <div id="recu-cont"><div class="note">Cargando Recuperación de clientes…</div></div>
+    <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
@@ -1299,7 +1299,7 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alisto","aprobar","rutas","carga","facturar","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Alisto",inventario:"Inventario",recuperacion:"Recuperación de clientes",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Alisto",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver prioridades de Alisto"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
@@ -1585,18 +1585,18 @@ function abrirInventario(){
   invJs.then(()=>{if(tab==="inventario")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Inventario.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
 }
 /* ── Recuperación de clientes (solo Ventas y administración): vive en recuperacion.js, aparte ── */
-const RECU_V="4";
+const RECU_V="5";
 let recuJs=null;
 function abrirRecuperacion(){
   const box=$("#recu-cont");if(!box)return;
-  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Recuperación de clientes entre con su usuario y contraseña.</div></div>`;return}
+  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Ventas entre con su usuario y contraseña.</div></div>`;return}
   const ir=()=>{try{window.RecuperacionModulo.mostrar(box,{gcall:(...a)=>gcall(...a),token:()=>gasToken,actor:()=>gasActor,toast:m=>toast(m),
       deptos:()=>[(yo("aprobarV")||yo("ajustes"))&&"P",(yo("ventasB")||yo("ajustes"))&&"B"].filter(Boolean)})}
-    catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Recuperación de clientes.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
+    catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Ventas.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
   if(window.RecuperacionModulo)return ir();
   if(!recuJs)recuJs=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="recuperacion.js?v="+RECU_V;sc.onload=ok;sc.onerror=()=>{recuJs=null;ko(new Error("no cargó"))};document.head.appendChild(sc)});
-  box.innerHTML=`<div class="note">Cargando Recuperación de clientes…</div>`;
-  recuJs.then(()=>{if(tab==="recuperacion")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Recuperación de clientes.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña.</span></div>`});
+  box.innerHTML=`<div class="note">Cargando Ventas…</div>`;
+  recuJs.then(()=>{if(tab==="recuperacion")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Ventas.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña.</span></div>`});
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
@@ -8370,12 +8370,14 @@ async function gasArrancar(){
   let info=null;try{info=await gcall("apiInicio")}catch(e){}
   gasPantalla(info&&info.hayAdmin===false?"primera":"login",info?"":"Sin conexión. Revise el internet y recargue la página.");
 }
+/* Cada cuánto pregunta cada pantalla al servidor (cuenta gmail: menos llamadas = más margen con los límites de Google). */
+const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=["alisto","recibir"];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
 function gasEntrar(p){
   gasUsuario=p;gasActor=null;sesion=gasSesionBase();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
-  if(!gasPoll){let vueltas=0;gasPoll=setInterval(()=>{vueltas++;if(!document.hidden||vueltas%8===0)refrescar()},4000);
+  if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?SONDEO_OCULTA:(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refrescar()})}
 }
 function gasSalir(msg){
@@ -8662,14 +8664,16 @@ const GUIAS={
   ["<b>En vivo</b>: los carros en el mapa, desde ProTrack."],
   ["<b>Recorrido y paradas</b>: escoja el carro y la fecha para ver por dónde anduvo y dónde paró."],
   ["<b>Reporte del día</b>: el resumen de cada carro."]]},
- recuperacion:{titulo:"Recuperación de clientes",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
+ recuperacion:{titulo:"Ventas: Recuperación de clientes y Mercadería sin movimiento",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
   ["Arriba escoja el departamento. Ventas Perfumería solo ve Perfumería y Ventas Bodega solo Bodega. Los datos se actualizan solos cada mañana.",12.9],
   ["Empiece por <b>🔥 Oportunidades</b>: clientes que dejaron de comprar y a los que les acaba de entrar algo que ellos compraban. Están ordenados por a quién conviene escribirle primero.",25.1],
   ["Toque <b>▸</b> en el cliente y luego <b>📲 WhatsApp de reactivación</b>: el mensaje ya va armado, con su saludo y los productos que llegaron. Revíselo y envíelo.",37.4],
   ["Después toque <b>✓ Ya le escribí</b>: pasa a <b>Pendiente</b>. La herramienta lo vigila 15 días: si compra, pasa solo a <b>✅ Recuperados</b>; si no, a <b>Notificó y no compró</b>, para volverle a escribir.",47.5],
   ["En <b>📦 Avisar tránsitos</b> (solo Perfumería) salen los que tienen algo en camino que compraban. Avíseles y anote qué respondieron.",61.4],
   ["Con <b>▸</b> ve lo que más compraba, su último pedido y sus teléfonos. Deje una <b>nota</b> y, si no vuelve, marque el <b>motivo</b>.",72.9],
-  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",84.1]]},
+  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",84.1],
+  ["<b>📦 Mercadería sin movimiento</b> (arriba, al lado de Recuperación de clientes): artículos de la bodega principal que no se venden hace 60, 90 o 180 días, o nunca, con la plata parada a costo. <b>⚠️ Recompra</b> = entró mercadería aunque no se estaba vendiendo."],
+  ["Para moverlo, toque <b>🏷️ Proponer promoción</b>: ponga el precio que propone y por qué. Gerencia lo <b>acepta</b> o lo <b>rechaza</b> (con el motivo). Si ya se está moviendo, toque <b>✅ Ya se está moviendo</b> y sale de la lista hasta mañana."]]},
  practica:{titulo:"Práctica guiada: un pedido de principio a fin",para:"Gerencia y administración",tab:"_practica",video:V(9,"09-practica"),pasos:[
   ["Dixon ve en Alisto qué alistar primero."],
   ["Lucía lo registra en Recibir: el cliente y la ruta se llenan solos, y le dice en qué estante dejarlo."],

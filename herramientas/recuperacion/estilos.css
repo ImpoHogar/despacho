@@ -67,3 +67,13 @@
 #recu .brandchip.on{background:#15202A;color:#fff;border-color:#15202A}
 #recu .brandchip.clear{color:var(--rojo);border-color:#f2c9c4}
 @media(max-width:800px){#recu .kpis{grid-template-columns:repeat(2,1fr)}#recu .det .box{grid-template-columns:1fr}}
+#recu .secbar{display:flex;gap:0;background:#15202A;padding:0 8px;border-top:1px solid #2a3846}
+#recu .secbar button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:none;border-bottom:4px solid transparent;color:#aeb9c2;padding:12px 22px 10px;cursor:pointer;font-family:var(--body)}
+#recu .secbar button .ic{font-size:22px}
+#recu .secbar button b{display:block;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-size:17px;font-weight:700}
+#recu .secbar button small{display:block;font-size:12px;opacity:.8}
+#recu .secbar button.on{color:#fff;border-bottom-color:var(--fuego);background:rgba(255,255,255,.04)}
+#recu .secbar button:disabled{opacity:.4;cursor:default}
+@media(max-width:700px){#recu .secbar{padding:0 8px}#recu .secbar button{padding:10px}#recu .secbar button small{display:none}}
+#recu .secbar .cnt{display:inline-block;background:var(--rojo);color:#fff;border-radius:20px;padding:0 8px;font-size:13px;margin-left:4px;vertical-align:2px}
+#recu .aprt{margin:18px 0 8px;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-size:16px}

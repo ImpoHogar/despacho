@@ -213,6 +213,16 @@
       out[b].push(x); out.ventas[cod] = ult; out.clientes[cod] = { nom: nom, vend: vend, tel: tel };
     } });
     ["fuga","caida","perdidos","saldo"].forEach(function(b){ out[b].sort(function(a, c){ return c.score - a.score; }); });
+    var sm = [], niv = ["60","90","180","nunca"], N = {}, stock = P ? 1250000000 : 480000000, nrec = 0, vrec = 0;
+    niv.forEach(function(n){ N[n] = { n: 0, v: 0, u: 0 }; });
+    prods.concat(prods.map(function(a){ return a.replace("100ML", "50ML").replace("2PK", "4PK"); })).forEach(function(a, i){
+      var q = 12 + Math.round(rnd() * 380), costo = Math.round((P ? 6000 : 2500) + rnd() * 30000), n = niv[i % 4], d = n === "nunca" ? null : (n === "60" ? 60 : n === "90" ? 90 : 180) + Math.round(rnd() * (n === "180" ? 400 : 29));
+      var e = 30 + Math.round(rnd() * 600), rc = i % 9 === 4; if (rc) e = 3 + (i % 20);
+      var x = { c: String(7700000000000 + i * 7919), a: a, q: q, costo: costo, pv: n === "nunca" ? 0 : Math.round(costo * (1.25 + rnd() * 0.3) / 100) * 100, v: q * costo, niv: n, d: d, u: d == null ? "" : f(d), e: e, fe: f(e), rc: rc, n: d == null ? 0 : Math.round(rnd() * 14) };
+      sm.push(x); N[n].n++; N[n].v += x.v; N[n].u += q; if (rc) { nrec++; vrec += x.v; }
+    });
+    sm.sort(function(a, b){ return b.v - a.v; });
+    out.sinmov = { items: sm, kpi: { stock: stock, nstock: P ? 1900 : 1690, nrec: nrec, vrec: vrec, niveles: N } };
     out.kpi = { nfuga: out.fuga.length, plata: plata, ncaida: out.caida.length, nperd: out.perdidos.length, nops: nOps, ntrans: nTr, nsaldo: out.saldo.length, msaldo: msaldo };
     return out;
   }
@@ -220,7 +230,7 @@
     var hoy = new Date(Date.now() - 6*3600e3).toISOString().slice(0, 10), i;
     ["P","B"].forEach(function(d){
       try { i = JSON.parse(D.props["REC_INFO_" + d] || "null"); } catch (e) { i = null; }
-      if (i && i.hoy === hoy) return;
+      if (i && i.hoy === hoy && i.v === 2) return;
       llamar("apiInteraRecuperacion", [CLAVE_AGENTE, { pc: "DEMO", depto: d, hoy: hoy, datos: datosRecu(d, hoy) }]);
     });
   }

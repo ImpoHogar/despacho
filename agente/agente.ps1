@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 4.5)
+﻿# Despacho y Rutas - agente de Interakzion (versión 4.6)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que

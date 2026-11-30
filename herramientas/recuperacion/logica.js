@@ -7,7 +7,7 @@ const MOTIVOS=[['','— sin marcar'],['cerro','Cerró / ya no existe'],['compete
 const MOTLBL=Object.fromEntries(MOTIVOS.map(m=>[m[0],m[1]]));
 const DEPTS=['PERFUMERIA','BODEGA'];
 const BUCKETS=[['oport','🔥 Oportunidades'],['transito','📦 Avisar tránsitos'],['fuga','En fuga'],['pendiente','Pendiente'],['nocompro','Notificó y no compró'],['recuperados','✅ Recuperados'],['caida','En caída'],['perdidos','Perdidos'],['saldo','💳 Con saldo pendiente'],['cerrados','Cerrados'],['resumen','Resumen']];
-let st={dept:'PERFUMERIA',bucket:'oport',q:'',vend:'',sort:'heat',dir:-1,showIgn:false,open:null,brands:new Set()};
+let st={vista:'cli',dept:'PERFUMERIA',bucket:'oport',q:'',vend:'',sort:'heat',dir:-1,showIgn:false,open:null,brands:new Set()};
 const BRANDMAP={'CAROLINA':'Carolina Herrera','CH':'Carolina Herrera','PARIS':'Paris Hilton','ARMAF':'Armaf','PACO':'Paco Rabanne','RABANNE':'Paco Rabanne','JEAN':'Jean Paul Gaultier','CHANEL':'Chanel','YSL':'Yves Saint Laurent','YVES':'Yves Saint Laurent','LANCOME':'Lancôme','CLINIQUE':'Clinique','CALVIN':'Calvin Klein','CK':'Calvin Klein','NAUTICA':'Nautica','CURVE':'Curve','ADIDAS':'Adidas','TOMMY':'Tommy Hilfiger','ARMANI':'Giorgio Armani','GIORGIO':'Giorgio Armani','ELIZABETH':'Elizabeth Arden','VERSACE':'Versace','DIOR':'Dior','HUGO':'Hugo Boss','BOSS':'Hugo Boss','DOLCE':'Dolce & Gabbana','BVLGARI':'Bvlgari','MONTBLANC':'Montblanc','MONT':'Montblanc','AZZARO':'Azzaro','BENETTON':'Benetton','PERRY':'Perry Ellis','KENZO':'Kenzo','GUCCI':'Gucci','MARLY':'Parfums de Marly','PARFUMS':'Parfums de Marly','PRADA':'Prada','MOSCHINO':'Moschino','ADOLFO':'Adolfo Domínguez','ANTONIO':'Antonio Banderas','BURBERRY':'Burberry','GIVENCHY':'Givenchy','MUGLER':'Mugler','VICTORIA':'Victoria Secret','AL':'Al Haramain','LATTAFA':'Lattafa'};
 const NOISE=['TESTER','TESTERE','EST','ESTUCHE','TT','SET','MINI','DECANT','PROBADOR','KIT','COF','COFRE'];
 function brandOf(name){let t=(name||'').toUpperCase().replace(/[^A-Z0-9 .]/g,' ').split(/\s+/).filter(Boolean);
@@ -81,8 +81,17 @@ function counts(){let pend=0,recu=0,noco=0;gentriesDept().forEach(cod=>{const d=
   const nops=DATA[st.dept].fuga.filter(x=>x.ops&&x.ops.length&&derivedCod(x.cod)==='fuga').length;
   return {pend,recu,noco,nfuga,nops}}
 
-function renderDept(){const b=$id('deptbar');b.innerHTML=DEPTS.filter(d=>PERMITIDOS.includes(d)).map(d=>`<button data-d="${d}" class="${d===st.dept?'on':''}">${d==='PERFUMERIA'?'Perfumería':'Bodega'}</button>`).join('');
-  b.querySelectorAll('button').forEach(x=>x.onclick=()=>{st.dept=x.dataset.d;st.vend='';st.q='';st.open=null;st.brands=new Set();$id('q').value='';cargar(st.dept)})}
+function renderDept(){const b=$id('deptbar');const hayArt=!!(DATA[st.dept]&&DATA[st.dept].sinmov);if(!hayArt&&st.vista==='art')st.vista='cli';if(!GER&&st.vista==='apr')st.vista='cli';
+  b.innerHTML=DEPTS.filter(d=>PERMITIDOS.includes(d)).map(d=>`<button data-d="${d}" class="${d===st.dept?'on':''}">${d==='PERFUMERIA'?'Perfumería':'Bodega'}</button>`).join('')
+;
+  const sb=$id('secbar');sb.innerHTML=`<button data-v="cli" class="${st.vista==='cli'?'on':''}"><span class="ic">👥</span><span><b>Recuperación de clientes</b><small>Clientes que dejaron de comprar</small></span></button>`
+   +`<button data-v="art" class="${st.vista==='art'?'on':''}" ${hayArt?'':'disabled title="Llega con los datos de mañana"'}><span class="ic">📦</span><span><b>Mercadería sin movimiento</b><small>Artículos que no se venden hace 60 días o más</small></span></button>`
+   +(GER?`<button data-v="apr" class="${st.vista==='apr'?'on':''}"><span class="ic">✅</span><span><b>Aprobaciones${aprPend()?` <span class="cnt">${aprPend()}</span>`:''}</b><small>Solo Gerencia · promociones propuestas</small></span></button>`:'');
+  sb.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{if(x.disabled)return;st.vista=x.dataset.v;if(st.vista==='apr')PROMOS=null;renderAll()});
+  b.style.display=st.vista==='apr'?'none':'';
+  $id('sub').textContent=st.vista==='apr'?'Promociones que propuso Ventas, para aceptar o rechazar':st.vista==='art'?'Mercadería de la bodega principal que no se vende, y propuestas de promoción':'Clientes que dejaron de comprar y a quién escribirle primero';
+  $id('season').style.display=st.vista==='art'?'none':'';
+  b.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{st.dept=x.dataset.d;st.vend='';st.q='';st.open=null;st.brands=new Set();$id('q').value='';cargar(st.dept)})}
 function renderKpis(){const c=counts();$id('kpis').innerHTML=`
   <div class="kpi fuego"><div class="n">${c.nops}</div><div class="l">🔥 Oportunidades (les llegó algo que compraban)</div></div>
   <div class="kpi rojo"><div class="n">${c.nfuga}</div><div class="l">Clientes en fuga</div></div>
@@ -226,7 +235,7 @@ function renderResumen(){const ig=ign();const by={};
   $id('tablezone').innerHTML=h;
   R.querySelectorAll('[data-vv]').forEach(b=>b.onclick=()=>{st.bucket='oport';st.vend=b.dataset.vv;st.sort='heat';st.dir=-1;renderAll()})}
 
-function renderAll(){renderDept();renderKpis();renderTabs();
+function renderAll(){renderDept();$id('note').style.display='';if(st.vista==='apr'){renderAprob();return}if(st.vista==='art'){renderSinMov();return}renderKpis();renderTabs();
   const isRes=st.bucket==='resumen';
   $id('ctrls').style.display=isRes?'none':'flex';
   renderVend();renderMarcas();

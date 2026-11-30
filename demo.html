@@ -493,6 +493,21 @@ function apiRecuperacion(token, depto, actor) {
   });
 }
 
+/** Aprobaciones (solo Gerencia): todas las promociones propuestas en «Mercadería sin movimiento», de los dos departamentos. */
+function apiRecPromos(token, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
+    var out = [], hg = recGesHoja_(), ng = hg.getLastRow();
+    if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
+      var cod = String(r[2]); if (!/^a:/.test(cod)) return;
+      var g; try { g = JSON.parse(String(r[3]) || '{}'); } catch (e) { return; }
+      if (g.promo) out.push({ depto: String(r[1]), cod: cod, promo: g.promo });
+    });
+    return { ok: true, promos: out };
+  });
+}
+
 /** Gestión de un cliente: op = {depto, cod, nom, accion, valor}. Queda con el nombre de quién lo hizo. */
 function apiRecGestion(token, op, actor) {
   return envolver_(function () {
@@ -500,8 +515,10 @@ function apiRecGestion(token, op, actor) {
     op = op || {};
     var d = op.depto === 'B' ? 'B' : 'P';
     if (!recDeptoOk_(ctx, d)) throw err_('SIN_PERMISO');
-    var cod = String(op.cod || '').replace(/[^0-9]/g, '');
-    if (!cod) throw err_('DATOS');
+    var esArt = /^a:/.test(String(op.cod || ''));
+    var cod = esArt ? 'a:' + String(op.cod).slice(2).replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 40) : String(op.cod || '').replace(/[^0-9]/g, '');
+    if (!cod || cod === 'a:') throw err_('DATOS');
+    var ger = tiene_(ctx, 'ajustes');
     var q = ctx.actor || ctx.usuario || {}, quien = String(q.nombre || ''), hoy = recHoy_(), ac = String(op.accion || ''), v = op.valor;
     var MOT = { '': 1, cerro: 1, competencia: 1, precio: 1, molesto: 1, otro: 1 };
     var lock = bloquear_(), g;
@@ -516,16 +533,33 @@ function apiRecGestion(token, op, actor) {
       else if (ac === 'motivo') { if (!MOT[String(v || '')]) throw err_('DATOS'); g.motivo = String(v || ''); g.motivoPor = quien; if (!g.motivo) delete g.motivo; }
       else if (ac === 'ignorar') { g.ign = true; g.ignPor = quien; g.ignFecha = hoy; }
       else if (ac === 'restaurar') { delete g.ign; delete g.ignPor; delete g.ignFecha; }
+      // Mercadería sin movimiento (cod = 'a:' + código del artículo)
+      // El vendedor propone el precio; Gerencia acepta o rechaza.
+      else if (esArt && ac === 'promo') { var pv = v && typeof v === 'object' ? v : { precio: v }, pr = Math.round(Number(pv.precio));
+        if (!(pr > 0)) throw err_('DATOS'); if (g.promo && g.promo.estado === 'aprobada') throw err_('DATOS');
+        var inf = pv.info && typeof pv.info === 'object' ? pv.info : {};
+        g.promo = { estado: 'pedida', precio: pr, nota: String(pv.nota || '').slice(0, 200), por: quien, fecha: hoy, ts: Date.now(),
+          info: { a: String(inf.a || op.nom || '').slice(0, 80), costo: Number(inf.costo) || 0, pv: Number(inf.pv) || 0, q: Number(inf.q) || 0, d: inf.d == null ? null : Number(inf.d), v: Number(inf.v) || 0 } }; }
+      else if (esArt && ac === 'promoAprobar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
+        g.promo.estado = 'aprobada'; g.promo.resp = quien; g.promo.respFecha = hoy; }
+      else if (esArt && ac === 'promoRechazar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
+        g.promo.estado = 'rechazada'; g.promo.resp = quien; g.promo.respFecha = hoy; g.promo.motivo = String(v || '').slice(0, 200); }
+      else if (esArt && ac === 'promoQuitar') { if (!ger) throw err_('SIN_PERMISO'); delete g.promo; }
+      else if (esArt && ac === 'moviendo') { g.moviendo = hoy; g.movPor = quien; }
+      else if (esArt && ac === 'nomoviendo') { delete g.moviendo; delete g.movPor; }
       else throw err_('DATOS');
       var fila5 = [d + '|' + cod, d, cod, JSON.stringify(g), String(Date.now())];
       if (fila) h.getRange(fila, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
       else h.getRange(h.getLastRow() + 1, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
     } finally { lock.releaseLock(); }
     var TXT = { escribi: 'Le escribió al cliente', deshacer: 'Deshizo «le escribí»', nota: 'Nota del cliente', notaTransito: 'Nota del tránsito',
-      motivo: 'Motivo de fuga', ignorar: 'Ignoró al cliente', restaurar: 'Restauró al cliente' };
-    var det = String(op.nom || ('cliente ' + cod)).slice(0, 80) + ' (#' + cod + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' +
+      motivo: 'Motivo de fuga', ignorar: 'Ignoró al cliente', restaurar: 'Restauró al cliente',
+      promo: 'Pidió promoción', promoAprobar: 'Aprobó promoción', promoRechazar: 'Rechazó promoción', promoQuitar: 'Quitó la promoción',
+      moviendo: 'Marcó «ya se está moviendo»', nomoviendo: 'Deshizo «ya se está moviendo»' };
+    var det = esArt ? String(op.nom || cod.slice(2)).slice(0, 80) + ' (' + cod.slice(2) + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' + (ac === 'promo' ? ': propuso ₡' + (g.promo || {}).precio : ac === 'promoAprobar' ? ': ₡' + (g.promo || {}).precio : ac === 'promoRechazar' && v ? ': ' + String(v).slice(0, 120) : '')
+      : String(op.nom || ('cliente ' + cod)).slice(0, 80) + ' (#' + cod + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' +
       (ac === 'nota' || ac === 'notaTransito' ? ': ' + String(v || '').slice(0, 200) : ac === 'motivo' ? ': ' + String(v || '—') : '');
-    anotarBitacora_([['Recuperación de clientes', TXT[ac], det, '']], ctx);
+    anotarBitacora_([[esArt ? 'Mercadería sin movimiento' : 'Recuperación de clientes', TXT[ac], det, '']], ctx);
     return { ok: true, cod: cod, gestion: g };
   });
 }
@@ -2747,6 +2781,16 @@ function copiarAprob_(data, idx) {
       out[b].push(x); out.ventas[cod] = ult; out.clientes[cod] = { nom: nom, vend: vend, tel: tel };
     } });
     ["fuga","caida","perdidos","saldo"].forEach(function(b){ out[b].sort(function(a, c){ return c.score - a.score; }); });
+    var sm = [], niv = ["60","90","180","nunca"], N = {}, stock = P ? 1250000000 : 480000000, nrec = 0, vrec = 0;
+    niv.forEach(function(n){ N[n] = { n: 0, v: 0, u: 0 }; });
+    prods.concat(prods.map(function(a){ return a.replace("100ML", "50ML").replace("2PK", "4PK"); })).forEach(function(a, i){
+      var q = 12 + Math.round(rnd() * 380), costo = Math.round((P ? 6000 : 2500) + rnd() * 30000), n = niv[i % 4], d = n === "nunca" ? null : (n === "60" ? 60 : n === "90" ? 90 : 180) + Math.round(rnd() * (n === "180" ? 400 : 29));
+      var e = 30 + Math.round(rnd() * 600), rc = i % 9 === 4; if (rc) e = 3 + (i % 20);
+      var x = { c: String(7700000000000 + i * 7919), a: a, q: q, costo: costo, pv: n === "nunca" ? 0 : Math.round(costo * (1.25 + rnd() * 0.3) / 100) * 100, v: q * costo, niv: n, d: d, u: d == null ? "" : f(d), e: e, fe: f(e), rc: rc, n: d == null ? 0 : Math.round(rnd() * 14) };
+      sm.push(x); N[n].n++; N[n].v += x.v; N[n].u += q; if (rc) { nrec++; vrec += x.v; }
+    });
+    sm.sort(function(a, b){ return b.v - a.v; });
+    out.sinmov = { items: sm, kpi: { stock: stock, nstock: P ? 1900 : 1690, nrec: nrec, vrec: vrec, niveles: N } };
     out.kpi = { nfuga: out.fuga.length, plata: plata, ncaida: out.caida.length, nperd: out.perdidos.length, nops: nOps, ntrans: nTr, nsaldo: out.saldo.length, msaldo: msaldo };
     return out;
   }
@@ -2754,7 +2798,7 @@ function copiarAprob_(data, idx) {
     var hoy = new Date(Date.now() - 6*3600e3).toISOString().slice(0, 10), i;
     ["P","B"].forEach(function(d){
       try { i = JSON.parse(D.props["REC_INFO_" + d] || "null"); } catch (e) { i = null; }
-      if (i && i.hoy === hoy) return;
+      if (i && i.hoy === hoy && i.v === 2) return;
       llamar("apiInteraRecuperacion", [CLAVE_AGENTE, { pc: "DEMO", depto: d, hoy: hoy, datos: datosRecu(d, hoy) }]);
     });
   }
@@ -3477,7 +3521,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Alisto</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
-      <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Recuperación de clientes</button>
+      <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
       <button class="tab" role="tab" data-tab="rutas" id="t-rutas">Rutas</button>
       <button class="tab" role="tab" data-tab="carga" id="t-carga">Ruteros</button>
@@ -3531,7 +3575,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="recuperacion" hidden>
-    <div id="recu-cont"><div class="note">Cargando Recuperación de clientes…</div></div>
+    <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
@@ -4047,7 +4091,7 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alisto","aprobar","rutas","carga","facturar","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Alisto",inventario:"Inventario",recuperacion:"Recuperación de clientes",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Alisto",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver prioridades de Alisto"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
@@ -4333,18 +4377,18 @@ function abrirInventario(){
   invJs.then(()=>{if(tab==="inventario")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Inventario.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
 }
 /* ── Recuperación de clientes (solo Ventas y administración): vive en recuperacion.js, aparte ── */
-const RECU_V="4";
+const RECU_V="5";
 let recuJs=null;
 function abrirRecuperacion(){
   const box=$("#recu-cont");if(!box)return;
-  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Recuperación de clientes entre con su usuario y contraseña.</div></div>`;return}
+  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Ventas entre con su usuario y contraseña.</div></div>`;return}
   const ir=()=>{try{window.RecuperacionModulo.mostrar(box,{gcall:(...a)=>gcall(...a),token:()=>gasToken,actor:()=>gasActor,toast:m=>toast(m),
       deptos:()=>[(yo("aprobarV")||yo("ajustes"))&&"P",(yo("ventasB")||yo("ajustes"))&&"B"].filter(Boolean)})}
-    catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Recuperación de clientes.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
+    catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Ventas.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
   if(window.RecuperacionModulo)return ir();
   if(!recuJs)recuJs=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="recuperacion.js?v="+RECU_V;sc.onload=ok;sc.onerror=()=>{recuJs=null;ko(new Error("no cargó"))};document.head.appendChild(sc)});
-  box.innerHTML=`<div class="note">Cargando Recuperación de clientes…</div>`;
-  recuJs.then(()=>{if(tab==="recuperacion")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Recuperación de clientes.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña.</span></div>`});
+  box.innerHTML=`<div class="note">Cargando Ventas…</div>`;
+  recuJs.then(()=>{if(tab==="recuperacion")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Ventas.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña.</span></div>`});
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
@@ -11118,12 +11162,14 @@ async function gasArrancar(){
   let info=null;try{info=await gcall("apiInicio")}catch(e){}
   gasPantalla(info&&info.hayAdmin===false?"primera":"login",info?"":"Sin conexión. Revise el internet y recargue la página.");
 }
+/* Cada cuánto pregunta cada pantalla al servidor (cuenta gmail: menos llamadas = más margen con los límites de Google). */
+const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=[];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
 function gasEntrar(p){
   gasUsuario=p;gasActor=null;sesion=gasSesionBase();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
-  if(!gasPoll){let vueltas=0;gasPoll=setInterval(()=>{vueltas++;if(!document.hidden||vueltas%8===0)refrescar()},4000);
+  if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?SONDEO_OCULTA:(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refrescar()})}
 }
 function gasSalir(msg){
@@ -11410,14 +11456,16 @@ const GUIAS={
   ["<b>En vivo</b>: los carros en el mapa, desde ProTrack."],
   ["<b>Recorrido y paradas</b>: escoja el carro y la fecha para ver por dónde anduvo y dónde paró."],
   ["<b>Reporte del día</b>: el resumen de cada carro."]]},
- recuperacion:{titulo:"Recuperación de clientes",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
+ recuperacion:{titulo:"Ventas: Recuperación de clientes y Mercadería sin movimiento",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",video:V(11,"11-recuperacion"),pasos:[
   ["Arriba escoja el departamento. Ventas Perfumería solo ve Perfumería y Ventas Bodega solo Bodega. Los datos se actualizan solos cada mañana.",12.9],
   ["Empiece por <b>🔥 Oportunidades</b>: clientes que dejaron de comprar y a los que les acaba de entrar algo que ellos compraban. Están ordenados por a quién conviene escribirle primero.",25.1],
   ["Toque <b>▸</b> en el cliente y luego <b>📲 WhatsApp de reactivación</b>: el mensaje ya va armado, con su saludo y los productos que llegaron. Revíselo y envíelo.",37.4],
   ["Después toque <b>✓ Ya le escribí</b>: pasa a <b>Pendiente</b>. La herramienta lo vigila 15 días: si compra, pasa solo a <b>✅ Recuperados</b>; si no, a <b>Notificó y no compró</b>, para volverle a escribir.",47.5],
   ["En <b>📦 Avisar tránsitos</b> (solo Perfumería) salen los que tienen algo en camino que compraban. Avíseles y anote qué respondieron.",61.4],
   ["Con <b>▸</b> ve lo que más compraba, su último pedido y sus teléfonos. Deje una <b>nota</b> y, si no vuelve, marque el <b>motivo</b>.",72.9],
-  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",84.1]]},
+  ["Gerencia ve además <b>Resumen</b> (clientes en fuga y plata en riesgo por vendedor) y <b>💳 Con saldo pendiente</b> (dejaron de comprar debiendo plata).",84.1],
+  ["<b>📦 Mercadería sin movimiento</b> (arriba, al lado de Recuperación de clientes): artículos de la bodega principal que no se venden hace 60, 90 o 180 días, o nunca, con la plata parada a costo. <b>⚠️ Recompra</b> = entró mercadería aunque no se estaba vendiendo."],
+  ["Para moverlo, toque <b>🏷️ Proponer promoción</b>: ponga el precio que propone y por qué. Gerencia lo <b>acepta</b> o lo <b>rechaza</b> (con el motivo). Si ya se está moviendo, toque <b>✅ Ya se está moviendo</b> y sale de la lista hasta mañana."]]},
  practica:{titulo:"Práctica guiada: un pedido de principio a fin",para:"Gerencia y administración",tab:"_practica",video:V(9,"09-practica"),pasos:[
   ["Dixon ve en Alisto qué alistar primero."],
   ["Lucía lo registra en Recibir: el cliente y la ruta se llenan solos, y le dice en qué estante dejarlo."],
