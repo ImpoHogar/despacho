@@ -219,10 +219,13 @@ public static class Recuperacion
             }
         }
         // Clasificación
+        Dictionary<string, List<Dictionary<string, object>>> listas = new Dictionary<string, List<Dictionary<string, object>>>();
+        listas["fuga"] = new List<Dictionary<string, object>>(); listas["caida"] = new List<Dictionary<string, object>>(); listas["perdidos"] = new List<Dictionary<string, object>>(); listas["saldo"] = new List<Dictionary<string, object>>();
         StringBuilder ventas = new StringBuilder(), clientes = new StringBuilder(); int activos = 0;
-        List<KeyValuePair<double, string>>[] orden = new List<KeyValuePair<double, string>>[] { new List<KeyValuePair<double, string>>(), new List<KeyValuePair<double, string>>(), new List<KeyValuePair<double, string>>() };
-        string[] nombres = new string[] { "fuga", "caida", "perdidos" };
-        double plata = 0; int nops = 0, ntr = 0;
+        StringBuilder[] salida = new StringBuilder[] { new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder() };
+        List<KeyValuePair<double, string>>[] orden = new List<KeyValuePair<double, string>>[] { new List<KeyValuePair<double, string>>(), new List<KeyValuePair<double, string>>(), new List<KeyValuePair<double, string>>(), new List<KeyValuePair<double, string>>() };
+        string[] nombres = new string[] { "fuga", "caida", "perdidos", "saldo" };
+        double plata = 0, msaldo = 0; int nops = 0, ntr = 0;
         foreach (KeyValuePair<int, List<KeyValuePair<string, double>>> kv in fac)
         {
             int cod = kv.Key; List<KeyValuePair<string, double>> L = kv.Value; Cli c; cli.TryGetValue(cod, out c);
@@ -241,10 +244,12 @@ public static class Recuperacion
             if (dias > 30 && dias <= 365 && saldo <= 0) cual = 0;
             else if (dias > 365 && saldo <= 0) cual = 2;
             else if (dias <= 30 && prev > 0 && rec / 90.0 < 0.5 * prev / 90.0) cual = 1;
+            else if (dias > 30 && saldo > 0) cual = 3;
             else continue;
             double span = Math.Max((D(fs[fs.Count - 1]) - D(fs[0])).TotalDays, 91.25), valor = tot / span * 365;
             List<double> gaps = new List<double>(); for (int i = 1; i < fs.Count; i++) gaps.Add((D(fs[i]) - D(fs[i - 1])).TotalDays);
-            double score = valor * (cual == 0 ? Math.Exp(-dias / 180.0) : cual == 2 ? Math.Exp(-dias / 400.0) : 1);
+            double score = cual == 3 ? saldo : valor * (cual == 0 ? Math.Exp(-dias / 180.0) : cual == 2 ? Math.Exp(-dias / 400.0) : 1);
+            if (cual == 3) msaldo += R(saldo);
             Dictionary<string, double> m0; if (!lin.TryGetValue(cod, out m0)) m0 = new Dictionary<string, double>();
             List<KeyValuePair<string, double>> prod = m0.OrderByDescending(x => x.Value).ToList();
             Func<string, int> st = k => { Art a; return art.TryGetValue(k, out a) ? (int)a.Cant : 0; };
@@ -282,11 +287,11 @@ public static class Recuperacion
         StringBuilder res = new StringBuilder();
         res.Append("{\"hoy\":").Append(J(hoy)).Append(",\"activos\":").Append(activos).Append(",\"ventana\":").Append(ventana)
            .Append(",\"ningresos\":").Append(nuevos.Count).Append(",\"ntransito\":").Append(trans.Count);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
             res.Append(",\"").Append(nombres[i]).Append("\":[").Append(string.Join(",", orden[i].OrderByDescending(x => x.Key).Select(x => x.Value).ToArray())).Append(']');
         res.Append(",\"ventas\":{").Append(ventas).Append("},\"clientes\":{").Append(clientes).Append('}');
         res.Append(",\"kpi\":{\"nfuga\":").Append(orden[0].Count).Append(",\"plata\":").Append(R(plata)).Append(",\"ncaida\":").Append(orden[1].Count)
-           .Append(",\"nperd\":").Append(orden[2].Count).Append(",\"nops\":").Append(nops).Append(",\"ntrans\":").Append(ntr).Append("}}");
+           .Append(",\"nperd\":").Append(orden[2].Count).Append(",\"nops\":").Append(nops).Append(",\"ntrans\":").Append(ntr).Append(",\"nsaldo\":").Append(orden[3].Count).Append(",\"msaldo\":").Append(R(msaldo)).Append("}}");
         return res.ToString();
     }
 }

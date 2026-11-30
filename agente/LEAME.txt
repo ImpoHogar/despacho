@@ -1,4 +1,4 @@
-DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 4.4)
+DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 4.5)
 
 Que hace:
   - Cada minuto lee las PROFORMAS de Interakzion (Bodega y Perfumeria) y las manda
@@ -32,6 +32,8 @@ Que hace:
     (Version 4.2.1: prueba de la actualizacion automatica.)
   - NUEVO en la version 4.4: una vez al dia (desde las 6 a. m.) calcula los clientes que
     dejaron de comprar en Perfumeria y Bodega, para el modulo "Recuperacion de clientes".
+  - NUEVO en la version 4.5: tambien calcula los clientes que dejaron de comprar
+    con saldo pendiente (lista solo para Gerencia).
   Solo LEE las tablas: no cambia nada en Interakzion (de la tabla de usuarios solo
   lee el codigo y el nombre, nunca las claves).
 

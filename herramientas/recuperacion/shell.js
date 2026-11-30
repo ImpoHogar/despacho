@@ -24,7 +24,7 @@ async function cargar(dept,forzar){
   PERMITIDOS=(r.deptos||[]).map(d=>DEP[d]);INFO[dept]=r.info||null;GES[dept]=r.gestion||{};
   if(!r.datos){DATA[dept]=null;renderDept();renderInfo();$id('kpis').innerHTML='';$id('tabs').innerHTML='';$id('ctrls').style.display='none';
     $id('tablezone').innerHTML='<div class="empty">Todavía no hay datos de '+(dept==='PERFUMERIA'?'Perfumería':'Bodega')+'. El agente de Interakzion los manda cada mañana desde las 6 a. m.</div>';return}
-  try{DATA[dept]=JSON.parse(r.datos)}catch(e){$id('tablezone').innerHTML='<div class="empty">Los datos llegaron dañados. Avísele a Luis Emilio.</div>';return}
+  try{DATA[dept]=JSON.parse(r.datos);if(r.gerencia!==true)delete DATA[dept].saldo}catch(e){$id('tablezone').innerHTML='<div class="empty">Los datos llegaron dañados. Avísele a Luis Emilio.</div>';return}
   CARGADO[dept]=true;TODAY=hoyCR();renderInfo();renderAll()}
 async function gestionar(cod,accion,valor,cb,sinRender){
   const x=idxDept()[cod]||recMin(cod);let r;

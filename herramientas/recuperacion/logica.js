@@ -6,7 +6,7 @@ const DIAS_SEG=15;
 const MOTIVOS=[['','— sin marcar'],['cerro','Cerró / ya no existe'],['competencia','Se fue a la competencia'],['precio','Por precio'],['molesto','Quedó molesto / mal servicio'],['otro','Otro / sin razón clara']];
 const MOTLBL=Object.fromEntries(MOTIVOS.map(m=>[m[0],m[1]]));
 const DEPTS=['PERFUMERIA','BODEGA'];
-const BUCKETS=[['oport','🔥 Oportunidades'],['transito','📦 Avisar tránsitos'],['fuga','En fuga'],['pendiente','Pendiente'],['nocompro','Notificó y no compró'],['recuperados','✅ Recuperados'],['caida','En caída'],['perdidos','Perdidos'],['cerrados','Cerrados'],['resumen','Resumen']];
+const BUCKETS=[['oport','🔥 Oportunidades'],['transito','📦 Avisar tránsitos'],['fuga','En fuga'],['pendiente','Pendiente'],['nocompro','Notificó y no compró'],['recuperados','✅ Recuperados'],['caida','En caída'],['perdidos','Perdidos'],['saldo','💳 Con saldo pendiente'],['cerrados','Cerrados'],['resumen','Resumen']];
 let st={dept:'PERFUMERIA',bucket:'oport',q:'',vend:'',sort:'heat',dir:-1,showIgn:false,open:null,brands:new Set()};
 const BRANDMAP={'CAROLINA':'Carolina Herrera','CH':'Carolina Herrera','PARIS':'Paris Hilton','ARMAF':'Armaf','PACO':'Paco Rabanne','RABANNE':'Paco Rabanne','JEAN':'Jean Paul Gaultier','CHANEL':'Chanel','YSL':'Yves Saint Laurent','YVES':'Yves Saint Laurent','LANCOME':'Lancôme','CLINIQUE':'Clinique','CALVIN':'Calvin Klein','CK':'Calvin Klein','NAUTICA':'Nautica','CURVE':'Curve','ADIDAS':'Adidas','TOMMY':'Tommy Hilfiger','ARMANI':'Giorgio Armani','GIORGIO':'Giorgio Armani','ELIZABETH':'Elizabeth Arden','VERSACE':'Versace','DIOR':'Dior','HUGO':'Hugo Boss','BOSS':'Hugo Boss','DOLCE':'Dolce & Gabbana','BVLGARI':'Bvlgari','MONTBLANC':'Montblanc','MONT':'Montblanc','AZZARO':'Azzaro','BENETTON':'Benetton','PERRY':'Perry Ellis','KENZO':'Kenzo','GUCCI':'Gucci','MARLY':'Parfums de Marly','PARFUMS':'Parfums de Marly','PRADA':'Prada','MOSCHINO':'Moschino','ADOLFO':'Adolfo Domínguez','ANTONIO':'Antonio Banderas','BURBERRY':'Burberry','GIVENCHY':'Givenchy','MUGLER':'Mugler','VICTORIA':'Victoria Secret','AL':'Al Haramain','LATTAFA':'Lattafa'};
 const NOISE=['TESTER','TESTERE','EST','ESTUCHE','TT','SET','MINI','DECANT','PROBADOR','KIT','COF','COFRE'];
@@ -34,7 +34,7 @@ function msgTransito(x){return WA_MSG3.replace('[vendedor]',x.vend||'Grupo ImpoH
 function waTransito(x){const t=bestNum(x);if(t.length!==8||!x.trans||!x.trans.length)return null;return 'https://wa.me/506'+t+'?text='+encodeURIComponent(msgTransito(x))}
 function waBest(x){return (x.ops&&x.ops.length)?waReactiva(x):waGen(x)}
 function msgFor(x){if(st.bucket==='transito'&&x.trans&&x.trans.length)return msgTransito(x);if(x.ops&&x.ops.length)return msgReactiva(x);return WA_MSG.replace('[nombre]',x.nom).replace('[vendedor]',x.vend||'ImpoHogar')}
-function waNum(x,num){num=telDig(num);if(num.length!==8)return null;return 'https://wa.me/506'+num+'?text='+encodeURIComponent(msgFor(x))}
+function waNum(x,num){num=telDig(num);if(num.length!==8)return null;if(st.bucket==='saldo')return 'https://wa.me/506'+num;return 'https://wa.me/506'+num+'?text='+encodeURIComponent(msgFor(x))}
 function extrasTel(x){return (x.tels||[]).filter(n=>telDig(n)!==telDig(x.tel))}
 function allNums(x){return [...new Set([telDig(x.tel)].concat((x.tels||[]).map(telDig)).filter(n=>n.length===8))]}
 function bestNum(x){const a=allNums(x);return a.find(n=>'678'.includes(n[0]))||a[0]||''}
@@ -56,7 +56,7 @@ function derivedCod(cod){const g=gentry(cod);if(!g||!g.notif)return 'fuga';
   return 'pendiente'}
 function marcarEscribi(cod){gestionar(cod,'escribi')}
 function deshacer(cod){gestionar(cod,'deshacer')}
-function idxDept(){const m={};['perdidos','caida','fuga'].forEach(b=>(DATA[st.dept][b]||[]).forEach(x=>m[x.cod]=x));return m}
+function idxDept(){const m={};['saldo','perdidos','caida','fuga'].forEach(b=>(DATA[st.dept][b]||[]).forEach(x=>m[x.cod]=x));return m}
 function recMin(cod){const c=(DATA[st.dept].clientes||{})[cod]||{};const ls=(DATA[st.dept].ventas||{})[cod]||'';
   return {cod:cod,nom:c.nom||('cliente '+cod),tel:c.tel||'',vend:c.vend||'',n:null,dias:null,valor:0,ticket:0,ops:[],trans:[],top:[],last:{f:ls,items:[]},ult:ls}}
 function gentriesDept(){const g=ges();return Object.keys(g).filter(k=>g[k]&&g[k].notif)}
@@ -69,6 +69,7 @@ function baseList(){const b=st.bucket;
   if(b==='fuga')return DATA[st.dept].fuga.filter(x=>derivedCod(x.cod)==='fuga');
   if(b==='caida')return DATA[st.dept].caida;
   if(b==='perdidos')return DATA[st.dept].perdidos.filter(x=>derivedCod(x.cod)==='fuga');
+  if(b==='saldo')return DATA[st.dept].saldo||[];
   if(b==='pendiente'||b==='nocompro'||b==='recuperados'){
     const want={pendiente:'pendiente',nocompro:'nocompro',recuperados:'recuperado'}[b];
     const idx=idxDept();
@@ -88,8 +89,8 @@ function renderKpis(){const c=counts();$id('kpis').innerHTML=`
   <div class="kpi az"><div class="n">${c.pend}</div><div class="l">Pendientes (ya les escribí)</div></div>
   <div class="kpi verde"><div class="n">${c.recu}</div><div class="l">Recuperados ✅</div></div>`}
 function tabCount(k){const c=counts();if(k==='oport')return c.nops;if(k==='transito')return DATA[st.dept].fuga.filter(x=>x.trans&&x.trans.length).length;if(k==='fuga')return c.nfuga;if(k==='pendiente')return c.pend;if(k==='nocompro')return c.noco;if(k==='recuperados')return c.recu;if(k==='cerrados')return gmotivosDept().filter(e=>e[1]==='cerro').length;if(k==='resumen')return null;return (DATA[st.dept][k]||[]).length}
-function renderTabs(){const t=$id('tabs');t.innerHTML=BUCKETS.map(([k,l])=>{const n=tabCount(k);return `<button data-b="${k}" class="${k===st.bucket?'on':''}">${l}${n===null?'':' · '+n}</button>`}).join('');
-  t.querySelectorAll('button').forEach(x=>x.onclick=()=>{st.bucket=x.dataset.b;st.open=null;st.sort=(x.dataset.b==='perdidos')?'total':'heat';renderAll()})}
+function renderTabs(){const t=$id('tabs');if(st.bucket==='saldo'&&!DATA[st.dept].saldo)st.bucket='oport';t.innerHTML=BUCKETS.filter(([k])=>k!=='saldo'||DATA[st.dept].saldo).map(([k,l])=>{const n=tabCount(k);return `<button data-b="${k}" class="${k===st.bucket?'on':''}">${l}${n===null?'':' · '+n}</button>`}).join('');
+  t.querySelectorAll('button').forEach(x=>x.onclick=()=>{st.bucket=x.dataset.b;st.open=null;st.sort=(x.dataset.b==='perdidos')?'total':(x.dataset.b==='saldo')?'saldo':'heat';st.dir=-1;renderAll()})}
 function NOTES(){const v=DATA[st.dept].ventana;return {
   oport:'Clientes en fuga a los que les ACABA de entrar un producto que compraban (últimos '+v+' días con stock). Escribiles con el WhatsApp de reactivación y tocá «Ya le escribí».',
   transito:'Clientes en fuga a los que les VIENE EN CAMINO un producto que compraban. Avisales que viene, y anotá en «Nota del tránsito» qué respondieron. Esa nota aparece después en Oportunidades cuando el producto llegue. (Solo perfumería lleva tránsitos.)',
@@ -99,6 +100,7 @@ function NOTES(){const v=DATA[st.dept].ventana;return {
   recuperados:'¡Volvieron a comprar después de que les escribiste! 🎉',
   caida:'Todavía compran, pero su ritmo cayó a menos de la mitad.',
   perdidos:'Se fueron hace más de un año. Baja prioridad.',
+  saldo:'Solo Gerencia ve esta lista. Compraban seguido, tienen +1 mes sin comprar y todavía deben plata, por eso no salen en «En fuga». Entre todos deben '+money((DATA[st.dept].saldo||[]).reduce((a,x)=>a+(x.saldo||0),0))+'. Ordenados por lo que deben.',
   cerrados:'Clientes marcados como «cerró / ya no existe». No aparecen en las otras listas. Si te equivocaste, cambiale el motivo y vuelve.',
   resumen:'Clientes en fuga y plata en riesgo por vendedor. Clic en un vendedor para ver su lista.'}[st.bucket]}
 
@@ -129,7 +131,8 @@ function estadoBadge(cod){const d=derivedCod(cod);const g=gentry(cod);
   if(d==='pendiente'){const falta=DIAS_SEG-daysBetween(g.notif,TODAY);return `<span class="badge b-pend">Pendiente · ${falta<0?0:falta}d</span>`}
   if(d==='recuperado'){const ls=(DATA[st.dept].ventas||{})[cod];return `<span class="badge b-recu">✅ Compró ${ls||''}</span>`}
   if(d==='nocompro')return `<span class="badge b-noco">No compró</span>`;return ''}
-function accionCell(cod){if(st.bucket==='transito'){const g=gentry(cod);return g&&g.notaTransito?'<span class="badge b-pend">📦 con nota</span>':'<span class="muted" style="font-size:11px">avisar</span>'}
+function accionCell(cod){if(st.bucket==='saldo'){const b=estadoBadge(cod);return b||'<span class="muted" style="font-size:11px">cobrar primero</span>'}
+  if(st.bucket==='transito'){const g=gentry(cod);return g&&g.notaTransito?'<span class="badge b-pend">📦 con nota</span>':'<span class="muted" style="font-size:11px">avisar</span>'}
   const d=derivedCod(cod);
   if(d==='fuga')return `<button class="act escribi" data-escribi="${cod}">✓ Ya le escribí</button>`;
   if(d==='nocompro')return `<button class="act" data-escribi="${cod}">✏️ escribir de nuevo</button>`;
@@ -158,7 +161,8 @@ function detailHTML(x){const g=gentry(x.cod)||{};const nota=g.nota||'';const d=d
       <div><button class="btn" data-savetrans="${x.cod}" style="margin-top:8px">Guardar nota del tránsito</button><span class="savd" id="svt-${x.cod}"></span></div>`;
   } else {
     let estadoHTML='';
-    if(d==='fuga'){estadoHTML=`${wr?`<a class="wabig" href="${wr}" target="_blank">📲 WhatsApp de reactivación</a>`:(wg?`<a class="wa" href="${wg}" target="_blank">📲 WhatsApp</a>`:'<span class="muted" style="font-size:12px">Sin teléfono válido</span>')}<button class="escbig" data-escribi="${x.cod}">✓ Ya le escribí</button>${wr?`<div class="msgprev">${esc(msgReactiva(x))}</div>`:''}`;}
+    if(st.bucket==='saldo'){estadoHTML=`<div class="estadobox" style="background:#fef2f2;border-color:#fecaca;color:#7a2a2a">💳 Debe <b>${money(x.saldo)}</b> y tiene <b>${x.dias} días</b> sin comprar. No sale en «En fuga» porque primero hay que cobrar.</div>`;}
+    else if(d==='fuga'){estadoHTML=`${wr?`<a class="wabig" href="${wr}" target="_blank">📲 WhatsApp de reactivación</a>`:(wg?`<a class="wa" href="${wg}" target="_blank">📲 WhatsApp</a>`:'<span class="muted" style="font-size:12px">Sin teléfono válido</span>')}<button class="escbig" data-escribi="${x.cod}">✓ Ya le escribí</button>${wr?`<div class="msgprev">${esc(msgReactiva(x))}</div>`:''}`;}
     else if(d==='pendiente'){const falta=DIAS_SEG-daysBetween(g.notif,TODAY);estadoHTML=`<div class="estadobox">⏳ ${g.notifPor?esc(g.notifPor)+' le escribió':'Le escribieron'} el <b>${g.notif}</b>. Faltan <b>${falta<0?0:falta} días</b> para evaluar si compró.</div><button class="act" data-deshacer="${x.cod}" style="margin-top:8px">↩︎ No le escribí / deshacer</button>`;}
     else if(d==='recuperado'){const ls=(DATA[st.dept].ventas||{})[x.cod];estadoHTML=`<div class="estadobox">✅ <b>Recuperado</b> — volvió a comprar el <b>${ls||''}</b>. ¡Bien ahí!</div>`;}
     else if(d==='nocompro'){estadoHTML=`<div class="estadobox">⚠️ ${g.notifPor?esc(g.notifPor)+' le escribió':'Le escribieron'} el <b>${g.notif}</b> y no compró en ${DIAS_SEG} días.</div>${wr?`<a class="wabig" href="${wr}" target="_blank" style="margin-top:8px">📲 Escribir de nuevo</a>`:(wg?`<a class="wa" href="${wg}" target="_blank">📲 Escribir de nuevo</a>`:'')}<button class="escbig" data-escribi="${x.cod}">✓ Le escribí otra vez</button>`;}
@@ -172,14 +176,16 @@ function detailHTML(x){const g=gentry(x.cod)||{};const nota=g.nota||'';const d=d
 function renderList(){const r=listRows();const ig=ign();const oport=st.bucket==='oport';const trans=st.bucket==='transito';
   $id('note').textContent=NOTES();
   $id('showIgn').textContent=(st.showIgn?'← Volver a la lista':`Ver ignorados (${ig.size})`);
+  const deuda=st.bucket==='saldo';
   const hotHead=oport?'Le llegó':trans?'Viene en camino':null;
   let h=`<table><thead><tr><th></th><th>#</th>${th('nom','Cliente')}<th>Contacto</th>${th('vend','Vendedor')}
-    ${hotHead?('<th>'+hotHead+'</th>'):th('n','Compras',true)}${th('dias','Sin comprar',true)}${th('valor','Plata/año',true)}${th('ticket','Pedido típico',true)}<th class="num" title="Cuántos de sus productos principales hay en stock hoy">Surtir hoy</th><th>Acción</th><th></th></tr></thead><tbody>`;
+    ${hotHead?('<th>'+hotHead+'</th>'):deuda?th('saldo','Debe',true):th('n','Compras',true)}${th('dias','Sin comprar',true)}${th('valor','Plata/año',true)}${th('ticket','Pedido típico',true)}<th class="num" title="Cuántos de sus productos principales hay en stock hoy">Surtir hoy</th><th>Acción</th><th></th></tr></thead><tbody>`;
   if(!r.length)h+=`<tr><td colspan="13" class="empty">Sin clientes en esta lista.</td></tr>`;
-  r.forEach((x,i)=>{const wl=trans?waTransito(x):waBest(x);const open=st.open===x.cod;
+  r.forEach((x,i)=>{const wl=deuda?(bestNum(x).length===8?'https://wa.me/506'+bestNum(x):null):trans?waTransito(x):waBest(x);const open=st.open===x.cod;
     let hotCell;
     if(oport)hotCell=`<td><span class="llego">${x.ops.length} prod</span><div>${x.ops.slice(0,2).map(p=>`<span class="chip">${esc(p.a.length>22?p.a.slice(0,22)+'…':p.a)}</span>`).join('')}</div></td>`;
     else if(trans)hotCell=`<td><span class="vcamino">${x.trans.length} prod</span><div>${x.trans.slice(0,2).map(p=>`<span class="chip az">${esc(p.a.length>22?p.a.slice(0,22)+'…':p.a)}</span>`).join('')}</div></td>`;
+    else if(deuda)hotCell=`<td class="num money" style="color:var(--rojo);font-weight:700">${money(x.saldo)}</td>`;
     else hotCell=`<td class="num">${x.n==null?'—':x.n}</td>`;
     h+=`<tr class="cli-row" data-row="${x.cod}">
       <td><span class="toggle">${open?'▾':'▸'}</span></td>
@@ -230,7 +236,7 @@ $id('vend').onchange=e=>{st.vend=e.target.value;renderList()};
 $id('showIgn').onclick=()=>{st.showIgn=!st.showIgn;st.open=null;renderAll()};
 $id('marcaBtn').addEventListener('click',e=>{e.stopPropagation();const p=$id('marcaPanel');p.style.display=(p.style.display==='none'||!p.style.display)?'block':'none'});
 R.addEventListener('click',e=>{if(!e.target.closest('#rc-marcaPanel')&&!e.target.closest('#rc-marcaBtn')){const p=$id('marcaPanel');if(p)p.style.display='none'}});
-$id('csv').onclick=()=>{const r=listRows();const H=['#','codigo','cliente','telefono','vendedor','dias_sin_comprar','plata_anual','pedido_tipico','estado','productos','nota_transito','nota'];
+$id('csv').onclick=()=>{const r=listRows();const H=['#','codigo','cliente','telefono','vendedor','dias_sin_comprar','plata_anual','pedido_tipico','debe','estado','productos','nota_transito','nota'];
   const lines=[H.join(',')].concat(r.map((x,i)=>{const g=gentry(x.cod)||{};const prods=(st.bucket==='transito'?(x.trans||[]):(x.ops||[])).map(p=>p.a).join(' | ');
-    return [i+1,x.cod,'"'+x.nom.replace(/"/g,'')+'"',telDig(x.tel),'"'+(x.vend||'')+'"',x.dias==null?'':x.dias,x.valor,x.ticket,derivedCod(x.cod),'"'+prods+'"','"'+((g.notaTransito||'').replace(/"/g,''))+'"','"'+((g.nota||'').replace(/"/g,''))+'"'].join(',')}));
+    return [i+1,x.cod,'"'+x.nom.replace(/"/g,'')+'"',telDig(x.tel),'"'+(x.vend||'')+'"',x.dias==null?'':x.dias,x.valor,x.ticket,x.saldo||0,derivedCod(x.cod),'"'+prods+'"','"'+((g.notaTransito||'').replace(/"/g,''))+'"','"'+((g.nota||'').replace(/"/g,''))+'"'].join(',')}));
   const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reactivacion_'+st.dept+'_'+st.bucket+'.csv';a.click()};}
