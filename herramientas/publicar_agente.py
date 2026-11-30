@@ -4,7 +4,8 @@ Copia los archivos a agente/ y escribe agente/version.json con la huella SHA-256
 El agente (actualizar.ps1) revisa ese archivo cada 15 minutos."""
 import hashlib, json, os, shutil, sys
 ARCH = ['agente.ps1', 'tiempos.ps1', 'actualizar.ps1', 'buscar_config.ps1', 'instalar_tarea.ps1',
-        'lanzar.vbs', 'LEAME.txt', '1. ACTUALIZAR E INSTALAR.bat', '2. QUITAR (si ya no se usa).bat']
+        'lanzar.vbs', 'LEAME.txt', '1. ACTUALIZAR E INSTALAR.bat', '2. QUITAR (si ya no se usa).bat',
+        'recuperacion.ps1', 'Recuperacion.cs']
 src, ver = sys.argv[1], sys.argv[2]
 reiniciar = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else []
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'agente')
