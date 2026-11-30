@@ -11363,6 +11363,14 @@ const GUIAS={
   ["<b>En vivo</b>: los carros en el mapa, desde ProTrack."],
   ["<b>Recorrido y paradas</b>: escoja el carro y la fecha para ver por dónde anduvo y dónde paró."],
   ["<b>Reporte del día</b>: el resumen de cada carro."]]},
+ recuperacion:{titulo:"Recuperación de clientes",para:"Ventas (Perfumería y Bodega) y Gerencia",tab:"recuperacion",pasos:[
+  ["Arriba escoja el departamento. Ventas Perfumería solo ve Perfumería y Ventas Bodega solo Bodega. Los datos se actualizan solos cada mañana."],
+  ["Empiece por <b>🔥 Oportunidades</b>: clientes que dejaron de comprar y a los que les acaba de entrar algo que ellos compraban. Están ordenados por a quién conviene escribirle primero."],
+  ["Toque <b>▸</b> en el cliente: ve lo que le llegó, lo que más compraba, si hay en stock y su último pedido."],
+  ["Toque <b>📲 WhatsApp de reactivación</b>: el mensaje ya va armado, con su saludo y los productos que llegaron. Revíselo y envíelo."],
+  ["Después toque <b>✓ Ya le escribí</b>: el cliente pasa a <b>Pendiente</b> y queda anotado con su nombre."],
+  ["La herramienta lo vigila 15 días: si compra, pasa solo a <b>✅ Recuperados</b>; si no, a <b>Notificó y no compró</b>, para volverle a escribir."],
+  ["En <b>📦 Avisar tránsitos</b> (Perfumería) le avisa lo que viene en camino; en <b>Resumen</b> ve los clientes en fuga y la plata en riesgo por vendedor."]]},
  practica:{titulo:"Práctica guiada: un pedido de principio a fin",para:"Gerencia y administración",tab:"_practica",video:V(9,"09-practica"),pasos:[
   ["Dixon ve en Alisto qué alistar primero."],
   ["Lucía lo registra en Recibir: el cliente y la ruta se llenan solos, y le dice en qué estante dejarlo."],
@@ -11426,6 +11434,13 @@ const FAQ={
   ["La tarjeta no coincide con lo que hay en el rack","Avísele a Luis Emilio: él corrige el conteo del rack desde el artículo y la herramienta sigue contando desde ahí."],
   ["Un artículo está agotado y no sale en la lista","Es normal: solo se avisa lo que tiene de dónde traerse (bodega 2 o excedentes). Cuando vuelva a entrar mercadería, aparece solo."],
   ["Llegó mercadería nueva a la bodega 2","Los ingresos de Interakzion se suman solos a la bodega 2 como «Ingreso sin ubicar». Anote en qué tarima y ubicación quedó."]],
+ recuperacion:[
+  ["No me aparece un cliente que sé que dejó de comprar","Solo salen los que compraron al menos 3 veces, llevan más de 30 días sin comprar y <b>no deben plata</b>. Si debe, primero es tema de cobro con Contabilidad."],
+  ["El botón de WhatsApp no aparece","El cliente no tiene un celular válido de 8 números en Interakzion. Llámelo o pida que le actualicen el teléfono allá."],
+  ["Marqué «Ya le escribí» por error","Abra el cliente con ▸ y toque <b>↩︎ No le escribí / deshacer</b>."],
+  ["El cliente ya compró y sigue en Pendiente","Los datos se actualizan una vez al día, en la mañana: al día siguiente pasa solo a Recuperados."],
+  ["Quiero quitar un cliente de la lista","Toque <b>ignorar</b>: se quita para todo el departamento. Para devolverlo, toque <b>Ver ignorados</b> y luego <b>restaurar</b>. Si el negocio cerró, márquelo en «Motivo de fuga»."],
+  ["Arriba dice que no se actualizó hoy","La computadora del enlace con Interakzion no mandó los datos de hoy. Avísele a Luis Emilio."]],
  hoy:[
   ["El Resumen del día muestra ayer","Antes de las 5 p.m. abre en el día hábil anterior. Toque <b>Hoy</b> para ver cómo va el día."],
   ["Hay pedidos atascados","Cada uno dice en qué paso está, cuánto lleva y quién lo tiene: llame a esa persona."],
@@ -11451,7 +11466,7 @@ function misGuias(){
   if(!sesion)return [];
   const l=[];const add=g=>{if(g&&!l.includes(g))l.push(g)};
   if(esAdm()){Object.keys(GUIAS).filter(g=>g!=="estacion").forEach(add);return l}
-  ["recibir","alisto","inventario","aprobar","rutas","carga","facturar","hoy","gps","reportes","bitacora","ajustes"].forEach(t=>{if(permitido(t))add(guiaDe(t))});
+  ["recibir","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","hoy","gps","reportes","bitacora","ajustes"].forEach(t=>{if(permitido(t))add(guiaDe(t))});
   if(permitido("aprobar")){if(verConta())add("conta");if(yo("aprobarV")||yo("ventasB"))add("ventas");if(yo("mover")||yo("cerrar"))add("rutaLog")}
   return l;
 }
