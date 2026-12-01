@@ -866,6 +866,26 @@ function apiAlistoVisto(token, k, actor) {
     } finally { lock.releaseLock(); }
   });
 }
+/** Reporte de tiempos de alisto: pedidos registrados en Recibir entre desde y hasta (ms), con la hora en que pasaron a
+ *  «En Alisto» (iaTa), a «Chequeo» (iaTc) y a «Listo» (iaTl), según Interakzion, y la hora del registro (recibido).
+ *  Lo ven Alisto (Dixon), Reportes y Gerencia. Los pedidos de más de 45 días ya están archivados. */
+function apiTiemposAlisto(token, desde, hasta, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'reportes') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
+    desde = Number(desde) || (Date.now() - 864e5); hasta = Number(hasta) || Date.now();
+    var l = [];
+    leerFilas_(HOJA).forEach(function (f) {
+      if (f.col !== 'ordenes' || !f.data) return;
+      var d = f.data, r = Number(d.recibido) || 0;
+      if (r < desde || r > hasta || d.ejemplo) return;
+      l.push({ id: f.id, p: String(d.proforma || ''), d: d.depto || (/^P\d/.test(String(d.clienteCodigo || '')) ? 'P' : 'B'), cli: d.cliente || '',
+        al: d.alistador || '', r: r, ta: Number(d.iaTa) || 0, tc: Number(d.iaTc) || 0, tl: Number(d.iaTl) || 0, cj: Number(d.bultos) || 0 });
+    });
+    l.sort(function (a, b) { return b.r - a.r; });
+    return { ok: true, l: l };
+  });
+}
 /**
  * Despacho y Rutas · Grupo IMPOHOGAR
  * Servidor en Google Apps Script. Guarda todo en la hoja de cálculo donde está instalado.
@@ -2951,6 +2971,7 @@ function copiarAprob_(data, idx) {
       setNumberFormat: function(){ return this; }, sort: function(){ return this; },
       getValue: function(){ return this.getValues()[0][0]; }, setValue: function(x){ return this.setValues([[x]]); } }; },
     appendRow: function(r){ rows.push(r.slice()); }, deleteRow: function(i){ rows.splice(i-1, 1); },
+    clearContents: function(){ rows.length = 0; return this; }, clear: function(){ rows.length = 0; return this; },
     setFrozenRows: function(){}, sort: function(){}, hideSheet: function(){}, setTabColor: function(){} }; }
   var libro = { getSheetByName: function(n){ return D.hojas[n] ? hoja(n) : null; }, insertSheet: function(n){ D.hojas[n] = D.hojas[n] || []; return hoja(n); },
     getId: function(){ return "DEMO"; }, getUrl: function(){ return "#"; }, getName: function(){ return "Despacho y Rutas · DEMOSTRACIÓN"; } };
@@ -3842,6 +3863,12 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}
 .al-grid.uno{grid-template-columns:1fr}.al-grid.uno .al-chip{font-size:30px}
+.al-chip.f-en{opacity:.55;border-style:dashed;border-width:2px}.al-chip.f-listo{background:rgba(47,158,68,.14);border-color:#2f9e44;color:#1b6e2e}
+.al-fase{font:700 12px/1.1 system-ui;border-radius:6px;padding:3px 6px;white-space:nowrap}.al-fase.en{background:rgba(112,72,232,.12);color:#5f3dc4}.al-fase.listo{background:#2f9e44;color:#fff}
+.al-pri.f-en{opacity:.6;border-style:dashed}.al-pri.f-listo{border-color:#2f9e44;background:rgba(47,158,68,.10)}
+.al-secs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.al-secs .chip{font-size:16px;padding:9px 14px}
+.al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}.al-kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.al-kpi b{display:block;font-size:26px;margin:4px 0 2px}
+.al-tab{width:100%;border-collapse:collapse;font-size:14px}.al-tab th,.al-tab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.al-tab .num{text-align:right;white-space:nowrap}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
 .al-chip.rey,.al-card.rojo .al-chip.rey{background:#ffd43b;color:#e03131;border:2px solid #f59f00}.al-chip.rey .al-ic{font-size:20px;line-height:1}.al-logo{width:28px;height:28px;display:block;flex:none}.al-chip.walmart,.al-card.rojo .al-chip.walmart{background:#0053e2;color:#fff;border:2px solid #0053e2}.al-chip.walmart .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.automercado,.al-card.rojo .al-chip.automercado{background:#00a652;color:#fff;border:2px solid #00a652}.al-chip.automercado .al-dep{box-shadow:0 0 0 1.5px #fff}.al-logo.ancho{width:auto;height:22px}.al-chip.aliss,.al-card.rojo .al-chip.aliss{background:#e9082a;color:#fff;border:2px solid #e9082a}.al-chip.aliss .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.moi,.al-card.rojo .al-chip.moi{background:#fff;color:#a11e24;border:2px solid #a11e24}.al-chip.ekono,.al-card.rojo .al-chip.ekono{background:#000;color:#fff;border:2px solid #000}.al-chip.ekono .al-dep{box-shadow:0 0 0 1.5px #fff}
 .al-card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
@@ -3921,12 +3948,16 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
+    <div class="al-secs" role="tablist" aria-label="Alisto"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
+    <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
-      <div class="note">Solo proformas en «Proformado» de Bodega (B) y Perfumería (P). Cuando una pasa a «En Alisto» desaparece sola. Naranja: días atrasados (más de 3 días hábiles) · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
+      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Naranja: días atrasados (más de 3 días hábiles) · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-sab"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
     <div class="al-grid" id="al-grid"></div>
+    </div>
+    <div id="al-v-rep" hidden></div>
   </section>
   <section data-view="recibir" hidden>
     <div class="rx">
@@ -4953,14 +4984,66 @@ function prioLim(pr){if(!pr||pr.tipo!=="hora"||!/^\d{4}-\d{2}-\d{2}$/.test(pr.fe
 function prioTxt(pr){if(!pr||!pr.tipo)return"";if(pr.tipo==="urg")return"🚨 Urgente";const h=+pr.hora.slice(0,2),t=(h%12||12)+":"+pr.hora.slice(3,5)+(h<12?" a. m.":" p. m.");
   const hoy=ymd(Date.now());return "🕓 Antes de las "+t+(pr.fecha&&pr.fecha!==hoy?" del "+pr.fecha.slice(8,10)+"/"+pr.fecha.slice(5,7):"")}
 function prioFalta(ms){const m=Math.round(Math.abs(ms)/60000),h=Math.floor(m/60),r=m%60,t=(h?h+" h ":"")+r+" min";return ms<0?"vencido hace "+t:"faltan "+t}
+const AL_FORD={"":0,en:1,listo:2};
+// Etiqueta de avance: En Alisto (semitransparente) o Listo sin registrar (verde)
+function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
+  const t=m===null?"":m<60?` · hace ${m} min`:` · hace ${Math.floor(m/60)} h ${m%60} min`;
+  return x.fase==="listo"?`<span class="al-fase listo">✓ Listo · falta registrar${t}</span>`:`<span class="al-fase en">🧺 Alistando${t}</span>`}
+/* ---- Reporte de tiempos de alisto: de «En Alisto» (Interakzion) a registrado en Recibir (entregado a Logística) ---- */
+const ALR={per:"hoy",dep:"",l:null,cargando:false};
+function alDur(ms){if(!(ms>0))return"—";const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"}
+function alRango(per){const d=new Date();d.setHours(0,0,0,0);const h0=d.getTime();
+  if(per==="ayer")return [h0-864e5,h0-1];if(per==="7")return [h0-6*864e5,Date.now()];if(per==="30")return [h0-29*864e5,Date.now()];return [h0,Date.now()]}
+async function alRepCargar(){
+  const box=$("#al-v-rep");if(!box)return;ALR.cargando=true;alRepPintar();
+  try{const [a,b]=alRango(ALR.per);const r=await gcall("apiTiemposAlisto",gasToken,a,b,gasActor);if(!r||r.ok===false)throw r;ALR.l=r.l||[]}
+  catch(e){ALR.l=null;ALR.err=true}
+  ALR.cargando=false;alRepPintar();
+}
+function alRepPintar(){
+  const box=$("#al-v-rep");if(!box)return;
+  const per=[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["30","30 días"]],dep=[["","Todos"],["B","Bodega"],["P","Perfumería"]];
+  let h=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Reporte de tiempos de alisto</h2>
+    <div class="note">Cuánto tarda cada pedido desde que pasa a «En Alisto» en Interakzion hasta que se registra en Recibir (entregado a Logística). La hora de «En Alisto» se toma cada minuto.</div></div></div>
+    <div class="al-filtro"><span class="note" style="font-weight:700">Período:</span>${per.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrp="${k}" aria-pressed="${ALR.per===k}">${t}</button>`).join("")}
+    <span class="note" style="font-weight:700;margin-left:10px">Departamento:</span>${dep.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrd="${k}" aria-pressed="${ALR.dep===k}">${t}</button>`).join("")}</div>`;
+  if(ALR.cargando&&!ALR.l){box.innerHTML=h+`<div class="panel note">Cargando…</div>`;return}
+  if(!ALR.l){box.innerHTML=h+`<div class="panel note">No se pudo cargar el reporte. Revise el internet e intente otra vez.</div>`;return}
+  const todos=ALR.l.filter(x=>!ALR.dep||x.d===ALR.dep);
+  const con=todos.filter(x=>x.ta&&x.r>x.ta),sin=todos.length-con.length;
+  const tot=x=>x.r-x.ta,ali=x=>x.tl&&x.tl>x.ta?x.tl-x.ta:0,esp=x=>x.tl&&x.r>x.tl?x.r-x.tl:0;
+  const prom=(arr,f)=>{const v=arr.map(f).filter(n=>n>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+  const lento=con.slice().sort((a,b)=>tot(b)-tot(a))[0];
+  h+=`<div class="al-kpis">
+    <div class="al-kpi"><div class="note">Pedidos registrados</div><b>${todos.length}</b>${sin?`<div class="note">${sin} sin hora de alisto</div>`:""}</div>
+    <div class="al-kpi"><div class="note">Promedio total</div><b>${alDur(prom(con,tot))}</b><div class="note">de «En Alisto» a registrado</div></div>
+    <div class="al-kpi"><div class="note">Alistando (promedio)</div><b>${alDur(prom(con,ali))}</b><div class="note">de «En Alisto» a «Listo»</div></div>
+    <div class="al-kpi"><div class="note">Esperando registro</div><b>${alDur(prom(con,esp))}</b><div class="note">de «Listo» a registrado</div></div>
+    <div class="al-kpi"><div class="note">El más lento</div><b>${lento?alDur(tot(lento)):"—"}</b>${lento?`<div class="note">${esc(lento.p)} ${esc(lento.d)} · ${esc(lento.cli)}</div>`:""}</div></div>`;
+  const porA={};con.forEach(x=>{const k=x.al||"Sin nombre";(porA[k]=porA[k]||[]).push(x)});
+  const ar=Object.entries(porA).map(([k,l])=>({k,n:l.length,t:prom(l,tot),a:prom(l,ali)})).sort((a,b)=>b.n-a.n);
+  if(ar.length)h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Por alistador</h3><table class="al-tab"><thead><tr><th>Alistador (quien registró)</th><th class="num">Pedidos</th><th class="num">Promedio total</th><th class="num">Alistando</th></tr></thead><tbody>${ar.map(a=>`<tr><td>${esc(a.k)}</td><td class="num">${a.n}</td><td class="num">${alDur(a.t)}</td><td class="num">${alDur(a.a)}</td></tr>`).join("")}</tbody></table></div>`;
+  h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Cada pedido <span class="note">(del más lento al más rápido)</span></h3>${todos.length?`<table class="al-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Alistador</th><th class="num">En Alisto</th><th class="num">Listo</th><th class="num">Registrado</th><th class="num">Alistando</th><th class="num">Esperó registro</th><th class="num">Total</th></tr></thead><tbody>${
+    todos.slice().sort((a,b)=>(b.ta?tot(b):-1)-(a.ta?tot(a):-1)).map(x=>`<tr><td class="mono"><b>${esc(x.p)}</b> <b class="al-dep ${x.d==="P"?"p":"b"}">${esc(x.d)}</b></td><td>${esc(x.cli)}</td><td>${esc(x.al)}</td><td class="num">${x.ta?fmtHora(x.ta):"—"}</td><td class="num">${x.tl?fmtHora(x.tl):"—"}</td><td class="num">${fmtHora(x.r)}${ALR.per==="hoy"||ALR.per==="ayer"?"":`<div class="note">${esc(fmtFecha(x.r))}</div>`}</td><td class="num">${alDur(ali(x))}</td><td class="num">${alDur(esp(x))}</td><td class="num"><b>${x.ta?alDur(tot(x)):"sin dato"}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">No hay pedidos registrados en este período.</div>`}</div>`;
+  box.innerHTML=h;
+}
+function alSec(v){
+  document.querySelectorAll("[data-alsec]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.alsec===v)));
+  $("#al-v-panel").hidden=v!=="panel";$("#al-v-rep").hidden=v!=="rep";
+  if(v==="rep")alRepCargar();
+}
+document.addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-alsec]"))){alSec(b.dataset.alsec);return}
+  if((b=e.target.closest("[data-alrp]"))){ALR.per=b.dataset.alrp;alRepCargar();return}
+  if((b=e.target.closest("[data-alrd]"))){ALR.dep=b.dataset.alrd;alRepPintar();return}});
 function alPrioHtml(i,ahora){
   const fila=x=>{const urg=x.prio.tipo==="urg",ms=urg?0:x.lim-ahora;
     const nivel=urg||ms<3600e3?"r":ms<7200e3?"n":"a";
     const cuando=urg?`Urgente · pedido ${fmtHora(x.prio.ts||x.ven.ts||ahora)}`:`${prioTxt(x.prio).replace("🕓 ","")} · <b>${prioFalta(ms)}</b>`;
-    return `<div class="al-pri ${nivel}${x.esp?" "+x.esp.cls:""}"><div class="al-pri-n">${x.esp&&x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:""}<b class="mono">${esc(x.n)}</b><b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></div>
+    return `<div class="al-pri ${x.fase?"f-"+x.fase:nivel}${x.esp?" "+x.esp.cls:""}"><div class="al-pri-n">${x.esp&&x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:""}<b class="mono">${esc(x.n)}</b><b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></div>
       <div class="al-pri-t"><div><b>${esc(x.cli?x.cli.nombre:x.nm||"")}</b> <span class="note">· ${esc(x.rutaN)}</span></div>
-      <div class="al-pri-c">${urg?"🚨 ":"🕓 "}${cuando}</div>${x.ven&&x.ven.nota?`<div class="note">${esc(x.ven.nota)}</div>`:""}<div class="note">Lo pidió ${esc(x.ven&&x.ven.por||"Ventas")}</div></div>
-      <div class="al-pri-v">${x.visto?`<span class="note">👀 Visto · ${esc(fmtHora(x.visto.ts))}</span>`:`<button type="button" class="btn small primary" data-al-visto="${esc(x.d+"_"+x.n)}">👀 Visto</button>`}</div></div>`};
+      <div class="al-pri-c">${urg?"🚨 ":"🕓 "}${cuando}</div>${x.fase?`<div>${alFaseHtml(x,ahora)}</div>`:""}${x.ven&&x.ven.nota?`<div class="note">${esc(x.ven.nota)}</div>`:""}<div class="note">Lo pidió ${esc(x.ven&&x.ven.por||"Ventas")}</div></div>
+      <div class="al-pri-v">${x.fase?"":x.visto?`<span class="note">👀 Visto · ${esc(fmtHora(x.visto.ts))}</span>`:`<button type="button" class="btn small primary" data-al-visto="${esc(x.d+"_"+x.n)}">👀 Visto</button>`}</div></div>`};
   return `<article class="al-card prio" style="grid-column:1/-1"><div class="al-hd"><div><h3>Prioridad de Ventas</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge prio">${esc(i.badge)}</span></div><div class="al-pris">${i.pf.map(fila).join("")}</div></article>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alf]");if(!b)return;try{localStorage.setItem("despacho.alisto.filtro",b.dataset.alf)}catch(x){}renderAlisto()});
@@ -4981,16 +5064,23 @@ function renderAlisto(){
   const fFmt=f=>f?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
   const porCod={};Object.values(S.clientes).forEach(c=>{if(c.codigo)porCod[String(c.codigo)]=c});
   const hoyF=(d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()))(new Date(ahora)),atr=[],pri=[];
-  Object.values(IA.p).flat().filter(x=>x.e==="Proformado").forEach(x=>{
+  // Ya registradas en Recibir (entregadas a Logística): salen del panel
+  const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
+  Object.values(IA.p).flat().filter(x=>{
+    if(x.e==="Proformado")return true;
+    if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
+    const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
+  }).forEach(x=>{
     const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
-    const y={...x,esp:alEspecial(x),hab:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta"};
+    const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
+    const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta"};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     if(y.hab>3){atr.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
   let items=Object.keys(grupos).map(k=>{const r=k==="_"?null:rutaById(k);
     const retiro=!!(r&&r.tipo==="bodega"),px=r&&!retiro?alProxima(r,ahora):null;
-    return {k,r,retiro,px,pf:grupos[k].map(x=>({...x,viejo:!!x.f&&x.f<lim})).sort((a,b)=>(a.viejo-b.viejo)||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
+    return {k,r,retiro,px,pf:grupos[k].map(x=>({...x,viejo:!x.fase&&!!x.f&&x.f<lim})).sort((a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||(a.viejo-b.viejo)||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
   const conHora=items.filter(i=>i.px);const min=conHora.length?Math.min(...conHora.map(i=>i.px.falta)):null;
   if(pri.length)items.push({k:"_pri",prioridad:true,pf:pri.sort((a,b)=>(a.prio.tipo==="urg"?0:1)-(b.prio.tipo==="urg"?0:1)||(a.prio.tipo==="urg"?(a.prio.ts||0)-(b.prio.ts||0):a.lim-b.lim))});
   if(atr.length)items.push({k:"_atr",atraso:true,pf:atr.sort((a,b)=>b.hab-a.hab||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))});
@@ -5013,7 +5103,7 @@ function renderAlisto(){
   if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF);
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.atraso?"Días atrasados":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${i.pf.some(x=>x.viejo)?`<div class="note" style="margin:-4px 0 8px">${i.pf.filter(x=>x.viejo).length} con más de 7 días (borde punteado, al final)</div>`:""}<div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.viejo?" viejo":""}${x.esp?" "+x.esp.cls:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.viejo?" (más de 7 días)":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${i.atraso?`<span class="al-ruta">${esc(x.rutaN)}</span><b class="al-dias${x.hab>7?" d7":""}" title="${x.hab} días hábiles sin alistar">${x.hab} d</b>`:""}</span>`).join("")}</div></article>`).join("")
+    ${i.pf.some(x=>x.viejo)?`<div class="note" style="margin:-4px 0 8px">${i.pf.filter(x=>x.viejo).length} con más de 7 días (borde punteado, al final)</div>`:""}<div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.viejo?" viejo":""}${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.viejo?" (más de 7 días)":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${i.atraso?`<span class="al-ruta">${esc(x.rutaN)}</span><b class="al-dias${x.hab>7?" d7":""}" title="${x.hab} días hábiles sin alistar">${x.hab} d</b>`:""}${alFaseHtml(x,ahora)}</span>`).join("")}</div></article>`).join("")
     :`<div class="panel empty">No hay proformas en «Proformado» en este momento.</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
@@ -11913,7 +12003,8 @@ const GUIAS={
  alisto:{titulo:"Alisto",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta.",7.9],
   ["Van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día.",17.7],
-  ["Se actualiza sola cada minuto. Cuando una proforma pasa a «En Alisto» en Interakzion, sale de aquí.",28.7]]},
+  ["Se actualiza sola cada minuto. Cuando pasa a «En Alisto» se ve <b>punteada</b>; cuando pasa a «Listo», <b>verde</b>. Sale de aquí apenas un alistador la registra en Recibir.",28.7],
+  ["En la pestaña <b>⏱️ Reporte de tiempos de alisto</b> ve cuánto tardó cada pedido desde «En Alisto» hasta que se registró, y el promedio por alistador."]]},
  recibir:{titulo:"Recibir pedidos",para:"Alistadores",tab:"recibir",video:V(4,"04-recibir"),pasos:[
   ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",8.7],
   ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",17.9],
@@ -12002,7 +12093,8 @@ const FAQ={
   ["Me equivoqué en las cajas o en el timbrado","Avísele a Carlos de inmediato, antes de que la ruta salga."]],
  alisto:[
   ["Arriba dice «Interakzion sin actualizar»","La computadora que manda los datos de Interakzion no se ha comunicado. Avísele a Luis Emilio. Mientras tanto la lista puede estar atrasada."],
-  ["Ya se alistó una proforma y sigue en la lista","Sale sola cuando en Interakzion pasa a «En Alisto». Revise que allá le hayan cambiado el estado."]],
+  ["Ya se alistó una proforma y sigue en la lista","Sale sola cuando un alistador la registra en Recibir. Mientras tanto se ve punteada (alistando) o verde (lista, falta registrar)."],
+  ["El reporte dice «sin dato» en un pedido","Ese pedido se registró sin que la herramienta viera su paso por «En Alisto» (por ejemplo, si pasó y se registró en menos de un minuto)."]],
  ventas:[
   ["No encuentro al cliente o la proforma","Búsquelo por nombre, número de cliente o número de proforma. Si la proforma es recién hecha, espere un minuto. Usted solo ve los clientes de su departamento (Perfumería o Bodega)."],
   ["El cliente cambió el día de entrega","Toque <b>Editar detalle o proformas</b> y cambie «Sale desde». Con una fecha futura, Logística no lo puede sacar antes."],

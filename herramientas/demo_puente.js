@@ -67,6 +67,7 @@
       setNumberFormat: function(){ return this; }, sort: function(){ return this; },
       getValue: function(){ return this.getValues()[0][0]; }, setValue: function(x){ return this.setValues([[x]]); } }; },
     appendRow: function(r){ rows.push(r.slice()); }, deleteRow: function(i){ rows.splice(i-1, 1); },
+    clearContents: function(){ rows.length = 0; return this; }, clear: function(){ rows.length = 0; return this; },
     setFrozenRows: function(){}, sort: function(){}, hideSheet: function(){}, setTabColor: function(){} }; }
   var libro = { getSheetByName: function(n){ return D.hojas[n] ? hoja(n) : null; }, insertSheet: function(n){ D.hojas[n] = D.hojas[n] || []; return hoja(n); },
     getId: function(){ return "DEMO"; }, getUrl: function(){ return "#"; }, getName: function(){ return "Despacho y Rutas · DEMOSTRACIÓN"; } };
