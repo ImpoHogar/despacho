@@ -725,6 +725,9 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-pris{display:grid;gap:8px}.al-pri{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel)}
 .al-pri.a{border-color:#f59f00;background:rgba(245,159,0,.08)}.al-pri.n{border-color:#f76707;background:rgba(247,103,7,.10)}.al-pri.r{border-color:#e03131;background:rgba(224,49,49,.10)}
 .al-pri-n{display:flex;align-items:center;gap:8px;font-size:22px}.al-pri-c{font-weight:700;margin-top:2px}.al-pri.r .al-pri-c{color:#e03131}.al-pri.n .al-pri-c{color:#d9480f}
+.card-v{font-size:12.5px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(37,99,235,.08);border-left:3px solid #2563eb}
+.card-c{font-size:12px;margin-top:3px;color:var(--muted)}.card-c.ok{color:var(--ok)}.card-c.ret{color:var(--bad);font-weight:700}
+.card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
 .al-chip.rey,.al-card.rojo .al-chip.rey{background:#ffd43b;color:#e03131;border:2px solid #f59f00}.al-chip.rey .al-ic{font-size:20px;line-height:1}.al-logo{width:28px;height:28px;display:block;flex:none}.al-chip.walmart,.al-card.rojo .al-chip.walmart{background:#0053e2;color:#fff;border:2px solid #0053e2}.al-chip.walmart .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.automercado,.al-card.rojo .al-chip.automercado{background:#00a652;color:#fff;border:2px solid #00a652}.al-chip.automercado .al-dep{box-shadow:0 0 0 1.5px #fff}.al-logo.ancho{width:auto;height:22px}.al-chip.aliss,.al-card.rojo .al-chip.aliss{background:#e9082a;color:#fff;border:2px solid #e9082a}.al-chip.aliss .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.moi,.al-card.rojo .al-chip.moi{background:#fff;color:#a11e24;border:2px solid #a11e24}.al-chip.ekono,.al-card.rojo .al-chip.ekono{background:#000;color:#fff;border:2px solid #000}.al-chip.ekono .al-dep{box-shadow:0 0 0 1.5px #fff}
 .al-card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
@@ -1333,7 +1336,7 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar","mover","cerrar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar","cerrar"],estacion:["registrar"]};
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
@@ -2057,11 +2060,36 @@ function apBadges(o){
   const v=estV(o),c=estC(o),f=o.ventas&&o.ventas.fecha;
   return `<button type="button" class="apb ${v}" data-apr="${esc(o.id)}" title="Ventas: ${v==="ok"?"aprobado":v==="ret"?"detenido":"pendiente"}">V${v==="ok"?"✓":v==="ret"?"✕":"…"}</button><button type="button" class="apb ${c}" data-apr="${esc(o.id)}" title="Contabilidad: ${c==="ok"?"aprobado":c==="ret"?"retenido":"pendiente"}">C${c==="ok"?"✓":c==="ret"?"✕":"…"}</button>${f&&!fechaOk(o)?`<span class="apb pend" title="Cliente pidió entrega el ${esc(f)}">${esc(f.slice(8)+"/"+f.slice(5,7))}</span>`:""}`;
 }
+// Lo que puso Ventas (detalle, fecha, prioridad) y lo que dijo Contabilidad, completo, para quien monta la ruta.
+// Toma lo más reciente: si el vendedor lo escribe o cambia después de registrar, se ve aquí.
+function cardVC(o){
+  const ap=apDe(o)||{},av=ap.ventas,ov=o.ventas||{};
+  const v=av&&(av.nota||av.fecha||(av.prio&&av.prio.tipo))?av:(ov.nota||ov.fecha?ov:null);
+  const k=apKeyOrden(o),pe=k?Object.values(S.panel||{}).find(p=>p.tipo==="cli"&&(p.pf||[]).includes(k)):null;
+  const cb=pe&&pe.cobro?COBROS.filter(([c])=>pe.cobro[c]).map(([,t])=>t).join(" · ")+(pe.cobro.nota?(COBROS.some(([c])=>pe.cobro[c])?" · ":"")+pe.cobro.nota:""):"";
+  const c=conDe(o);
+  let h="";
+  if(v){const pr=v.prio&&v.prio.tipo?v.prio:null;
+    h+=`<div class="card-v"><b>📝 Ventas${v.por?" ("+esc(String(v.por).split(" (")[0])+")":""}:</b> ${esc(v.nota||"")}${v.fecha?` <span class="kc pend">Sale desde ${esc(fechaCorta(v.fecha))}</span>`:""}${pr?` <span class="kc ${pr.tipo==="urg"?"ret":"pend"}" style="font-weight:800">${esc(prioTxt(pr))}</span>`:""}</div>`}
+  if(c&&c.estado==="ok")h+=`<div class="card-c ok"><b>C ✓</b> Aprobado${cb?" · Cobro: "+esc(cb):""}${c.nota?" · "+esc(c.nota):""}</div>`;
+  else if(c&&c.estado==="retenido")h+=`<div class="card-c ret"><b>C ✕</b> Retenido${c.motivo?": "+esc(c.motivo):""}</div>`;
+  else if(c&&c.nota)h+=`<div class="card-c"><b>C:</b> ${esc(c.nota)}</div>`;
+  const pend=cardPendientes(o);
+  if(pend.n)h+=`<div class="card-pend">⚠️ <b>${esc(String(o.cliente||"Este cliente").split(" ")[0])} tiene ${pend.n} pedido${pend.n===1?"":"s"} más sin alistar</b> (${pend.txt}). Comuníquese con Dixon antes de cerrar la ruta.</div>`;
+  return h;
+}
+// Otras proformas del mismo cliente y departamento que siguen en «Proformado» o «En Alisto» en Interakzion
+function cardPendientes(o){
+  const d=depDe(o),cod=String(o.clienteCodigo||"").trim();if(!d||!cod||!IA.p)return {n:0};
+  const prop=String(o.proforma||"").replace(/^0+/,""),cuenta={};let n=0;
+  Object.values(IA.p).flat().forEach(x=>{if(x.d!==d||iaCod(x)!==cod||String(x.n)===prop)return;if(x.e!=="Proformado"&&x.e!=="En Alisto")return;n++;cuenta[x.e]=(cuenta[x.e]||0)+1});
+  return {n,txt:Object.entries(cuenta).map(([e,c])=>c+" en «"+e+"»").join(", ")};
+}
 function cardHtml(o,bod){
   const lt=listo(o);
   return `<div class="card" data-oid="${esc(o.id)}" style="--c:${rutaColor(o.ruta)}" tabindex="0">
     <div class="name">${esc(o.cliente)}</div>
-    <div class="sub"><span class="tag">${esc(o.ubic)}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${o.ventas&&o.ventas.nota?`<div class="note ell" style="font-size:12px" title="${esc(o.ventas.nota)}"><b>V:</b> ${esc(o.ventas.nota)}</div>`:""}${o.conta&&o.conta.nota?`<div class="note ell" style="font-size:12px" title="${esc(o.conta.nota)}"><b>C:</b> ${esc(o.conta.nota)}</div>`:""}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
+    <div class="sub"><span class="tag">${esc(o.ubic)}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${cardVC(o)}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
 }
 $("#board").addEventListener("click",async e=>{
   const c=e.target.closest("[data-close]");if(c){closing=c.dataset.close;renderBoard();return}
@@ -3824,7 +3852,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar","mover","cerrar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
