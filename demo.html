@@ -3862,6 +3862,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-c{font-size:12px;margin-top:3px;color:var(--muted)}.card-c.ok{color:var(--ok)}.card-c.ret{color:var(--bad);font-weight:700}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}
+.al-chip{position:relative}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
 .al-grid.uno{grid-template-columns:1fr}.al-grid.uno .al-chip{font-size:30px}
 .al-chip.f-en{opacity:.55;border-style:dashed;border-width:2px}.al-chip.f-listo{background:rgba(47,158,68,.14);border-color:#2f9e44;color:#1b6e2e}
 .al-fase{font:700 12px/1.1 system-ui;border-radius:6px;padding:3px 6px;white-space:nowrap}.al-fase.en{background:rgba(112,72,232,.12);color:#5f3dc4}.al-fase.listo{background:#2f9e44;color:#fff}
@@ -3876,7 +3877,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px}.al-hd h3{margin:0;font-size:20px}
 .al-badge{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:999px;white-space:nowrap;border:1px solid}
 .al-badge.rojo{color:#fff;border-color:#e03131;background:#e03131}.al-badge.amar{color:#3d2800;border-color:#f59f00;background:#fcc419}.al-badge.gris{color:var(--muted,#868e96);border-color:var(--line);background:transparent}
-.al-chips{display:flex;flex-wrap:wrap;gap:8px}.al-chip{font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--sunk,var(--panel));color:var(--ink);display:inline-flex;gap:7px;align-items:center}
+.al-chips{display:flex;flex-wrap:wrap;gap:12px 14px;padding-top:6px}.al-chip{font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--sunk,var(--panel));color:var(--ink);display:inline-flex;gap:7px;align-items:center}
 .al-card.rojo .al-chip{border-color:rgba(224,49,49,.45)}.al-dep{font:800 11px/1 system-ui;color:#fff;border-radius:5px;padding:3px 5px}.al-dep.p{background:#d6336c}.al-dep.b{background:#1c7ed6}
 .rx-ia{margin-top:6px;font-size:14px;min-height:1px}.rx-ia .ia-ok{color:var(--ok,#1a7f37);font-weight:600}.rx-ia .btn{margin:4px 4px 0 0}
 </style>
@@ -3951,7 +3952,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div class="al-secs" role="tablist" aria-label="Alisto"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
-      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Naranja: días atrasados (más de 3 días hábiles) · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
+      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-sab"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
@@ -5063,7 +5064,7 @@ function renderAlisto(){
   const lim=(d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()))(new Date(ahora-7*864e5));
   const fFmt=f=>f?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
   const porCod={};Object.values(S.clientes).forEach(c=>{if(c.codigo)porCod[String(c.codigo)]=c});
-  const hoyF=(d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()))(new Date(ahora)),atr=[],pri=[];
+  const hoyF=(d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()))(new Date(ahora)),pri=[];
   // Ya registradas en Recibir (entregadas a Logística): salen del panel
   const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
   Object.values(IA.p).flat().filter(x=>{
@@ -5076,17 +5077,14 @@ function renderAlisto(){
     const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta"};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
-    if(y.hab>3){atr.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
   let items=Object.keys(grupos).map(k=>{const r=k==="_"?null:rutaById(k);
     const retiro=!!(r&&r.tipo==="bodega"),px=r&&!retiro?alProxima(r,ahora):null;
-    return {k,r,retiro,px,pf:grupos[k].map(x=>({...x,viejo:!x.fase&&!!x.f&&x.f<lim})).sort((a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||(a.viejo-b.viejo)||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
+    return {k,r,retiro,px,pf:grupos[k].sort((a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
   const conHora=items.filter(i=>i.px);const min=conHora.length?Math.min(...conHora.map(i=>i.px.falta)):null;
   if(pri.length)items.push({k:"_pri",prioridad:true,pf:pri.sort((a,b)=>(a.prio.tipo==="urg"?0:1)-(b.prio.tipo==="urg"?0:1)||(a.prio.tipo==="urg"?(a.prio.ts||0)-(b.prio.ts||0):a.lim-b.lim))});
-  if(atr.length)items.push({k:"_atr",atraso:true,pf:atr.sort((a,b)=>b.hab-a.hab||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))});
   items.forEach(i=>{
     if(i.prioridad){i.cls="prio";i.badge=i.pf.length+(i.pf.length===1?" pedido":" pedidos");i.txt="Ventas los necesita antes. Toque «Visto» para que el vendedor sepa que ya lo vio.";i.ord=-3}
-    else if(i.atraso){i.cls="atraso";i.badge=i.pf.length+(i.pf.length===1?" pedido":" pedidos");i.txt="Más de 3 días hábiles en «Proformado» (lunes a sábado), del más viejo al más nuevo.";i.ord=-2}
     else if(i.retiro){i.cls="rojo";i.badge="Prioridad siempre";i.txt="Retiran en bodega: pueden llegar en cualquier momento";i.ord=-1}
     else if(!i.r){i.cls="gris";i.badge="Sin ruta";i.txt="Clientes sin ruta asignada (Ajustes → Clientes)";i.ord=1e9+1}
     else if(!i.px){i.cls="gris";i.badge="Sin día fijo";i.txt="Se alista cuando se programe la salida";i.ord=1e9}
@@ -5095,15 +5093,15 @@ function renderAlisto(){
       i.txt="Sale "+(p.k===0?"hoy "+alHM(h)+" · en "+(hr?hr+" h ":"")+mn+" min":(p.k===1?"mañana ":AL_DN[p.d]+" ")+alHM(h))+(p.sab?" · sábado: solo si sale":"");i.ord=p.falta}});
   items.sort((a,b)=>a.ord-b.ord);
   // Filtro: ver todos los cuadros o uno solo (se recuerda en esta pantalla)
-  const alNom=i=>i.prioridad?"Prioridad de Ventas":i.atraso?"Días atrasados":i.r?i.r.nombre:"Sin ruta";
+  const alNom=i=>i.prioridad?"Prioridad de Ventas":i.r?i.r.nombre:"Sin ruta";
   let alF="";try{alF=localStorage.getItem("despacho.alisto.filtro")||""}catch(e){}
   if(alF&&!items.some(i=>i.k===alF))alF="";
   const fb=$("#al-filtro");
-  if(fb)fb.innerHTML=items.length>1?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.atraso?"#f08c00":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join(""):"";
+  if(fb)fb.innerHTML=items.length>1?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join(""):"";
   if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF);
-  grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.atraso?"Días atrasados":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${i.pf.some(x=>x.viejo)?`<div class="note" style="margin:-4px 0 8px">${i.pf.filter(x=>x.viejo).length} con más de 7 días (borde punteado, al final)</div>`:""}<div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.viejo?" viejo":""}${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.viejo?" (más de 7 días)":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${i.atraso?`<span class="al-ruta">${esc(x.rutaN)}</span><b class="al-dias${x.hab>7?" d7":""}" title="${x.hab} días hábiles sin alistar">${x.hab} d</b>`:""}${alFaseHtml(x,ahora)}</span>`).join("")}</div></article>`).join("")
+  grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
+    <div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${alFaseHtml(x,ahora)}</span>`).join("")}</div></article>`).join("")
     :`<div class="panel empty">No hay proformas en «Proformado» en este momento.</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
