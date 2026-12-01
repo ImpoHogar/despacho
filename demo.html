@@ -3952,7 +3952,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div class="al-secs" role="tablist" aria-label="Alisto"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
-      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
+      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Los pedidos de un mismo cliente van seguidos · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-sab"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
@@ -4990,6 +4990,11 @@ const AL_FORD={"":0,en:1,listo:2};
 function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
   const t=m===null?"":m<60?` · hace ${m} min`:` · hace ${Math.floor(m/60)} h ${m%60} min`;
   return x.fase==="listo"?`<span class="al-fase listo">✓ Listo · falta registrar${t}</span>`:`<span class="al-fase en">🧺 Alistando${t}</span>`}
+/* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
+   Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
+function alOrdenCli(l){const cmp=(a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||String(a.n).localeCompare(String(b.n),"es",{numeric:true});
+  const cli=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n)),pri={};l.slice().sort(cmp).forEach((x,i)=>{const c=cli(x);if(!(c in pri))pri[c]=i});
+  return l.sort((a,b)=>(pri[cli(a)]-pri[cli(b)])||cmp(a,b))}
 /* ---- Reporte de tiempos de alisto: de «En Alisto» (Interakzion) a registrado en Recibir (entregado a Logística) ---- */
 const ALR={per:"hoy",dep:"",l:null,cargando:false};
 function alDur(ms){if(!(ms>0))return"—";const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"}
@@ -5080,7 +5085,7 @@ function renderAlisto(){
     (grupos[k]=grupos[k]||[]).push(y)});
   let items=Object.keys(grupos).map(k=>{const r=k==="_"?null:rutaById(k);
     const retiro=!!(r&&r.tipo==="bodega"),px=r&&!retiro?alProxima(r,ahora):null;
-    return {k,r,retiro,px,pf:grupos[k].sort((a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||String(a.n).localeCompare(String(b.n),"es",{numeric:true}))}});
+    return {k,r,retiro,px,pf:alOrdenCli(grupos[k])}});
   const conHora=items.filter(i=>i.px);const min=conHora.length?Math.min(...conHora.map(i=>i.px.falta)):null;
   if(pri.length)items.push({k:"_pri",prioridad:true,pf:pri.sort((a,b)=>(a.prio.tipo==="urg"?0:1)-(b.prio.tipo==="urg"?0:1)||(a.prio.tipo==="urg"?(a.prio.ts||0)-(b.prio.ts||0):a.lim-b.lim))});
   items.forEach(i=>{
