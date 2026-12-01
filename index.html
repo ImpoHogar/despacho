@@ -1828,7 +1828,7 @@ const alEspecial=x=>AL_ESPECIALES.find(e=>e.cods.includes(iaCod(x)))||null;
 function alHabiles(f,hoy){if(!/^\d{8}$/.test(f||"")||f>=hoy)return 0;let d=new Date(Date.UTC(+f.slice(0,4),+f.slice(4,6)-1,+f.slice(6,8))),n=0;
   const fin=new Date(Date.UTC(+hoy.slice(0,4),+hoy.slice(4,6)-1,+hoy.slice(6,8)));while(d<fin&&n<400){d=new Date(d.getTime()+864e5);if(d.getUTCDay()!==0)n++}return n}
 // Prioridad de Ventas (urgente o «para una hora»): hora límite en hora de Costa Rica
-const PRIO_ON=false; // «Prioridad de alisto» lista; se enciende cuando Gerencia apruebe publicarla
+const PRIO_ON=true; // «Prioridad de alisto» (urgente / para una hora) en Ruta → tarjeta de Alisto
 function prioLim(pr){if(!pr||pr.tipo!=="hora"||!/^\d{4}-\d{2}-\d{2}$/.test(pr.fecha||"")||!/^\d{2}:\d{2}$/.test(pr.hora||""))return 0;return Date.parse(pr.fecha+"T"+pr.hora+":00-06:00")||0}
 function prioTxt(pr){if(!pr||!pr.tipo)return"";if(pr.tipo==="urg")return"🚨 Urgente";const h=+pr.hora.slice(0,2),t=(h%12||12)+":"+pr.hora.slice(3,5)+(h<12?" a. m.":" p. m.");
   const hoy=ymd(Date.now());return "🕓 Antes de las "+t+(pr.fecha&&pr.fecha!==hoy?" del "+pr.fecha.slice(8,10)+"/"+pr.fecha.slice(5,7):"")}
