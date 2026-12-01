@@ -3863,6 +3863,16 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}
 .al-chip{position:relative;max-width:100%;box-sizing:border-box;flex-wrap:wrap}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
+.al-cli{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px;min-width:0}
+.al-cli-h{position:relative;width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;font:700 15px/1.2 system-ui;color:var(--ink);background:transparent;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;box-sizing:border-box}
+.al-cli-h:hover{background:rgba(0,0,0,.04)}.al-cli-n{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.al-cli-f{display:inline-block;transition:transform .15s;font-size:12px;opacity:.7}.al-cli.open .al-cli-f{transform:rotate(90deg)}
+.al-cli-c{font:800 13px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--ink);color:var(--panel,#fff);border-radius:999px;padding:4px 8px}
+.al-cli>.al-chips{display:none;padding:4px 10px 12px}.al-cli.open>.al-chips{display:flex}
+.al-cli-h .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}
+.al-cli-h.rey{background:#ffd43b;color:#e03131;box-shadow:inset 0 0 0 2px #f59f00}.al-cli-h.walmart{background:#0053e2;color:#fff}.al-cli-h.automercado{background:#00a652;color:#fff}.al-cli-h.aliss{background:#e9082a;color:#fff}.al-cli-h.moi{background:#fff;color:#a11e24;box-shadow:inset 0 0 0 2px #a11e24}.al-cli-h.ekono{background:#000;color:#fff}
+.al-cli-h.walmart .al-cli-c,.al-cli-h.automercado .al-cli-c,.al-cli-h.aliss .al-cli-c,.al-cli-h.ekono .al-cli-c{background:#fff;color:#000}.al-cli-h.walmart .al-dep,.al-cli-h.automercado .al-dep,.al-cli-h.aliss .al-dep,.al-cli-h.ekono .al-dep{box-shadow:0 0 0 1.5px #fff}
+.al-grid.uno .al-cli-h{font-size:22px;padding:12px 16px}
 .al-grid.uno{grid-template-columns:1fr}.al-grid.uno .al-chip{font-size:30px}
 .al-chip.f-en{opacity:.55;border-style:dashed;border-width:2px}.al-chip.f-listo{background:rgba(47,158,68,.14);border-color:#2f9e44;color:#1b6e2e}
 .al-fase{font:700 12px/1.1 system-ui;border-radius:6px;padding:3px 6px;white-space:nowrap}.al-fase.en{background:rgba(112,72,232,.12);color:#5f3dc4}.al-fase.listo{background:#2f9e44;color:#fff}
@@ -3952,7 +3962,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div class="al-secs" role="tablist" aria-label="Alisto"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
-      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Los pedidos de un mismo cliente van seguidos · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
+      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-sab"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
@@ -4993,9 +5003,26 @@ function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.t
   return x.fase==="listo"?`<span class="al-fase listo" title="Listo, falta registrar en Recibir${tt?" · "+tt:""}">✓ Listo${t}</span>`:`<span class="al-fase en" title="Alistando${tt?" · "+tt:""}">🧺 Alistando${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
+const alCliKey=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n));
 function alOrdenCli(l){const cmp=(a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||String(a.n).localeCompare(String(b.n),"es",{numeric:true});
-  const cli=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n)),pri={};l.slice().sort(cmp).forEach((x,i)=>{const c=cli(x);if(!(c in pri))pri[c]=i});
+  const cli=alCliKey,pri={};l.slice().sort(cmp).forEach((x,i)=>{const c=cli(x);if(!(c in pri))pri[c]=i});
   return l.sort((a,b)=>(pri[cli(a)]-pri[cli(b)])||cmp(a,b))}
+/* Panel de Alisto agrupado por cliente: se ve el nombre del cliente y, al tocarlo, se despliegan sus proformas.
+   Lo que está abierto se recuerda (no se cierra cuando la lista se actualiza sola cada minuto). */
+let AL_ABIERTOS=new Set();try{AL_ABIERTOS=new Set(JSON.parse(localStorage.getItem("despacho.alisto.abiertos")||"[]"))}catch(e){}
+function alGruposHtml(i,ahora,chip){
+  const gs=[];for(const x of i.pf){const k=alCliKey(x),u=gs[gs.length-1];if(u&&u.k===k)u.l.push(x);else gs.push({k,l:[x]})}
+  return gs.map(g=>{const x0=g.l[0],esp=x0.esp,id=i.k+"|"+g.k,ab=AL_ABIERTOS.has(id);
+    const nom=esp?esp.nombre:(x0.cliN||x0.nm||"Sin nombre"),n=g.l.length;
+    const ds=[...new Set(g.l.map(x=>x.d))].sort().map(d=>`<b class="al-dep ${d==="P"?"p":"b"}">${d}</b>`).join("");
+    const nen=g.l.filter(x=>x.fase==="en").length,nli=g.l.filter(x=>x.fase==="listo").length,atr=Math.max(0,...g.l.map(x=>x.hab||0));
+    return `<div class="al-cli${ab?" open":""}"><button type="button" class="al-cli-h${esp?" "+esp.cls:""}" data-alc="${esc(id)}" aria-expanded="${ab}">
+      <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
+      <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}</button>
+      <div class="al-chips">${g.l.map(chip).join("")}</div></div>`}).join("")}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
+  c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
+  try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
 /* ---- Reporte de tiempos de alisto: de «En Alisto» (Interakzion) a registrado en Recibir (entregado a Logística) ---- */
 const ALR={per:"hoy",dep:"",l:null,cargando:false};
 function alDur(ms){if(!(ms>0))return"—";const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"}
@@ -5080,7 +5107,7 @@ function renderAlisto(){
   }).forEach(x=>{
     const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
-    const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta"};
+    const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
@@ -5107,7 +5134,7 @@ function renderAlisto(){
   if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF);
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    <div class="al-chips">${i.pf.map(x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${alFaseHtml(x,ahora)}</span>`).join("")}</div></article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">No hay proformas en «Proformado» en este momento.</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
@@ -12006,7 +12033,7 @@ const GUIAS={
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Alisto",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
-  ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta.",7.9],
+  ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
   ["Van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día.",17.7],
   ["Se actualiza sola cada minuto. Cuando pasa a «En Alisto» se ve <b>punteada</b>; cuando pasa a «Listo», <b>verde</b>. Sale de aquí apenas un alistador la registra en Recibir.",28.7],
   ["En la pestaña <b>⏱️ Reporte de tiempos de alisto</b> ve cuánto tardó cada pedido desde «En Alisto» hasta que se registró, y el promedio por alistador."]]},
