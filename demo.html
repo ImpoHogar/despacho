@@ -3862,7 +3862,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-c{font-size:12px;margin-top:3px;color:var(--muted)}.card-c.ok{color:var(--ok)}.card-c.ret{color:var(--bad);font-weight:700}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}
-.al-chip{position:relative}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
+.al-chip{position:relative;max-width:100%;box-sizing:border-box;flex-wrap:wrap}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
 .al-grid.uno{grid-template-columns:1fr}.al-grid.uno .al-chip{font-size:30px}
 .al-chip.f-en{opacity:.55;border-style:dashed;border-width:2px}.al-chip.f-listo{background:rgba(47,158,68,.14);border-color:#2f9e44;color:#1b6e2e}
 .al-fase{font:700 12px/1.1 system-ui;border-radius:6px;padding:3px 6px;white-space:nowrap}.al-fase.en{background:rgba(112,72,232,.12);color:#5f3dc4}.al-fase.listo{background:#2f9e44;color:#fff}
@@ -3872,7 +3872,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-tab{width:100%;border-collapse:collapse;font-size:14px}.al-tab th,.al-tab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.al-tab .num{text-align:right;white-space:nowrap}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
 .al-chip.rey,.al-card.rojo .al-chip.rey{background:#ffd43b;color:#e03131;border:2px solid #f59f00}.al-chip.rey .al-ic{font-size:20px;line-height:1}.al-logo{width:28px;height:28px;display:block;flex:none}.al-chip.walmart,.al-card.rojo .al-chip.walmart{background:#0053e2;color:#fff;border:2px solid #0053e2}.al-chip.walmart .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.automercado,.al-card.rojo .al-chip.automercado{background:#00a652;color:#fff;border:2px solid #00a652}.al-chip.automercado .al-dep{box-shadow:0 0 0 1.5px #fff}.al-logo.ancho{width:auto;height:22px}.al-chip.aliss,.al-card.rojo .al-chip.aliss{background:#e9082a;color:#fff;border:2px solid #e9082a}.al-chip.aliss .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.moi,.al-card.rojo .al-chip.moi{background:#fff;color:#a11e24;border:2px solid #a11e24}.al-chip.ekono,.al-card.rojo .al-chip.ekono{background:#000;color:#fff;border:2px solid #000}.al-chip.ekono .al-dep{box-shadow:0 0 0 1.5px #fff}
-.al-card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
+.al-card{min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
 .al-card.rojo{border-left-color:#e03131;box-shadow:inset 0 0 0 999px rgba(224,49,49,.07)}.al-card.amar{border-left-color:#f59f00}.al-card.gris{border-left-color:#94a3b8}
 .al-hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px}.al-hd h3{margin:0;font-size:20px}
 .al-badge{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:999px;white-space:nowrap;border:1px solid}
@@ -4988,8 +4988,9 @@ function prioFalta(ms){const m=Math.round(Math.abs(ms)/60000),h=Math.floor(m/60)
 const AL_FORD={"":0,en:1,listo:2};
 // Etiqueta de avance: En Alisto (semitransparente) o Listo sin registrar (verde)
 function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
-  const t=m===null?"":m<60?` · hace ${m} min`:` · hace ${Math.floor(m/60)} h ${m%60} min`;
-  return x.fase==="listo"?`<span class="al-fase listo">✓ Listo · falta registrar${t}</span>`:`<span class="al-fase en">🧺 Alistando${t}</span>`}
+  const t=m===null?"":m<60?` · ${m} min`:m<1440?` · ${Math.floor(m/60)} h ${m%60} m`:` · ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`;
+  const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
+  return x.fase==="listo"?`<span class="al-fase listo" title="Listo, falta registrar en Recibir${tt?" · "+tt:""}">✓ Listo${t}</span>`:`<span class="al-fase en" title="Alistando${tt?" · "+tt:""}">🧺 Alistando${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
 function alOrdenCli(l){const cmp=(a,b)=>(AL_FORD[a.fase]-AL_FORD[b.fase])||String(a.n).localeCompare(String(b.n),"es",{numeric:true});
