@@ -3341,6 +3341,8 @@ section[data-view]{display:grid;gap:20px}
 .rt-pf{display:flex;gap:6px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .rt-pf.sale{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .rt-pf input,.rt-pfl input{width:20px;height:20px;flex:none}
+.fija-dias{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 6px 14px}.fija-dias .chip{padding:3px 9px;font-size:12px}
+.fijas-hoy{display:grid;gap:6px;margin:0 0 12px}
 .rt-fija{display:flex;gap:8px;align-items:center;border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:8px;padding:6px 8px}
 .rt-fija .rt-ftxt{flex:1;min-width:0;border:0;background:transparent;font-weight:700;font-size:15px;color:inherit;padding:4px}
 .rt-fija select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--sunk)}
@@ -4113,6 +4115,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn small" id="board-ret" hidden></button><div class="note mono" id="boardsum"></div></div>
     </div>
+    <div id="board-fijas"></div>
     <div class="board" id="board"></div>
   </section>
 
@@ -5312,6 +5315,7 @@ function renderBoard(){
   const cols=[{id:null,nombre:"Pendientes",estante:"P"},...S.rutas];
   const valid=new Set(S.rutas.map(r=>r.id));
   const tot=ords.reduce((s,o)=>s+o.bultos,0);
+  {const bf=$("#board-fijas");if(bf)bf.innerHTML=fijasHoyHtml();}
   boardIA=iaMapaClaves();const gh=[];   // el tablero muestra solo lo registrado en Recibir (sin vista previa de Interakzion)
   $("#boardsum").textContent=`${ords.length} órdenes en bodega · ${tot} cajas${gh.length?` · ${gh.length} listas en Interakzion sin registrar`:""}`;
   $("#board-help").textContent=puedeMover()?"Solo se mueven y se despachan pedidos con V✓ y C✓. Arrastre o toque la tarjeta para moverla; toque V o C para ver las aprobaciones.":"Toque la tarjeta, o la V / C, para aprobar, detener o dejar un comentario. Mover y cerrar rutas es del jefe.";
@@ -10961,6 +10965,15 @@ const puedeFijas=()=>verConta()||esLogR();
 const verCobro=()=>verConta()||esLogR();
 const rtMontos=()=>verConta()||yo("aprobarV")||yo("ventasB")||yo("mover")||yo("cerrar")||verMontosUI();
 const hoyYmd=()=>ymd(Date.now());
+/* Días en que una nota fija le sale a Logística en Rutas: lista de días (0 domingo … 6 sábado). Vacía = siempre. */
+const DIAS_C=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"],DIAS_L=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const fijaDias=x=>Array.isArray(x&&x.dias)?x.dias.filter(d=>d>=0&&d<=6):[];
+const fijaHoy=(x,d)=>{const ds=fijaDias(x);return !ds.length||ds.includes(d)};
+const fijaDiasTxt=x=>{const ds=fijaDias(x).slice().sort((a,b)=>((a+6)%7)-((b+6)%7));return !ds.length?"Siempre":ds.length===7?"Todos los días":ds.map(d=>DIAS_C[d]).join(" · ")};
+function fijasHoyHtml(){const d=new Date().getDay();
+  const fj=Object.values(S.panel||{}).filter(x=>x.tipo==="fija"&&x.texto&&fijaHoy(x,d)).sort((a,b)=>(a.orden||0)-(b.orden||0)||(a.ts||0)-(b.ts||0));
+  if(!fj.length)return "";
+  return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}</div>`}
 const RT_COLORES={rojo:["Rojo","var(--bad)"],naranja:["Naranja","#f97316"],amarillo:["Amarillo","#eab308"],verde:["Verde","var(--ok)"],azul:["Azul","#3b82f6"],gris:["Gris","var(--muted)"]};
 const COBROS=[["efectivo","Efectivo"],["datafono","Llevar datáfono"],["sinpe","SINPE"],["transferencia","Transferencia"]];
 let rtFiltro=null,rtSel=null,rtSugQ="";
@@ -11097,7 +11110,8 @@ function renderRuta(){
     $("#rt-fijas").innerHTML=fj.length?fj.map(([id,x])=>{const c=(RT_COLORES[x.color]||RT_COLORES.gris)[1];
       return `<div class="rt-fija" style="--c:${c}"><input class="rt-ftxt" data-fid="${esc(id)}" value="${esc(x.texto||"")}" maxlength="200" aria-label="Nota fija">
         <select class="rt-fcol" data-fid="${esc(id)}" aria-label="Color">${Object.entries(RT_COLORES).map(([k,[t]])=>`<option value="${k}" ${x.color===k?"selected":""}>${t}</option>`).join("")}</select>
-        <button type="button" class="linkbtn" data-fdel="${esc(id)}" aria-label="Quitar nota">✕</button></div>`}).join("")
+        <button type="button" class="linkbtn" data-fdel="${esc(id)}" aria-label="Quitar nota">✕</button></div>
+        <div class="fija-dias" role="group" aria-label="Días en que le sale a Logística"><span class="note">Le sale a Logística:</span>${[1,2,3,4,5,6,0].map(d=>`<button type="button" class="chip" style="--c:${c}" data-fdia="${esc(id)}|${d}" aria-pressed="${fijaDias(x).includes(d)}">${DIAS_C[d]}</button>`).join("")}<button type="button" class="chip" style="--c:${c}" data-fdia="${esc(id)}|*" aria-pressed="${!fijaDias(x).length}">Siempre</button></div>`}).join("")
       :`<div class="note">No hay notas fijas. Aquí van los cobros y tareas que se repiten (por ejemplo «Cobro a un cliente todos los viernes»).</div>`;
   }
   // Agregar cliente (solo Ventas)
@@ -11271,6 +11285,9 @@ async function rtMarcar(keys,sale){
       if((b=t.closest("[data-rtnone]"))){const ks=rtVisibles().flatMap(en=>en.salen).map(it=>it.k);
         if(!ks.length||!confirm(`¿Quitar las ${ks.length} proformas marcadas para hoy?`))return;
         b.disabled=true;await rtMarcar(ks,false);toast("Quitadas de hoy");return}
+      if((b=t.closest("[data-fdia]"))){const [fid,d]=b.dataset.fdia.split("|");const x=(S.panel||{})[fid];if(!x)return;
+        let ds=fijaDias(x);if(d==="*")ds=[];else{const n=Number(d);ds=ds.includes(n)?ds.filter(z=>z!==n):[...ds,n]}
+        await patch("panel",fid,{dias:ds});toast(ds.length?"Le sale a Logística: "+fijaDiasTxt({dias:ds}):"Le sale a Logística siempre");return}
       if((b=t.closest("[data-fdel]"))){const x=(S.panel||{})[b.dataset.fdel];if(!confirm(`¿Quitar la nota fija «${x?x.texto:""}»?`))return;await del("panel",b.dataset.fdel);toast("Nota quitada");return}
       if(t.closest("[data-fadd]")){const tx=$("#rt-fnew").value.trim();if(!tx){toast("Escriba la nota");return}
         const n=Object.values(S.panel||{}).filter(x=>x.tipo==="fija").length;
@@ -12075,13 +12092,13 @@ const GUIAS={
   ["Si el pedido puede salir, toque <b>Aprobar</b>. Sin su aprobación no sale en ninguna ruta.",22.2],
   ["Debajo indique cómo se cobra: efectivo, datáfono, SINPE o transferencia. El monto se llena solo con lo que dice Interakzion de las proformas que salen hoy; si es crédito, dice «no se cobra».",30.4],
   ["Si falta un pago, toque <b>Retener</b> y escoja el motivo. Puede retener solo ese pedido o todos los del cliente.",40.0],
-  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). Siempre se ven.",50.0],
+  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). En cada una escoja los días en que le sale a Logística en Rutas, o «Siempre».",50.0],
   ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",60.0],
   ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",68.4]]},
  rutaLog:{titulo:"Ruta: lo que sale hoy",para:"Logística y Despacho",tab:"aprobar",video:V(5,"05-rutas"),desde:39.1,pasos:[
   ["Aquí ve todo lo que Ventas mandó a Ruta: <b>tenue</b> = esperando Contabilidad · <b>verde</b> = aprobado, con el cobro que indicó · <b>rojo</b> = retenido.",39.1],
   ["Marque lo que sale hoy: una por una, o todo junto con <b>Seleccionar todo</b>. Si Ventas puso «sale desde» otro día, la casilla queda bloqueada con candado.",39.1],
-  ["Lea las <b>notas fijas</b> de arriba antes de armar las rutas."],
+  ["Arriba del tablero le salen las <b>notas fijas</b> que tocan hoy (cobros, garantías, clientes sin autorización). Léalas antes de armar las rutas."],
   ["Después vaya a la pestaña <b>Rutas</b> para cerrar cada ruta.",50.6]]},
  rutas:{titulo:"Tablero de Rutas",para:"Logística y Despacho",tab:"rutas",video:V(5,"05-rutas"),pasos:[
   ["Cada pedido cae solo en la columna de la ruta de su cliente, con su ubicación y sus cajas.",11.6],
