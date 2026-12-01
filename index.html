@@ -2751,7 +2751,8 @@ function renderFact(){renderDevFact();renderBodFact();renderAutFact();
   const av=$("#fx-ia");if(av)av.innerHTML=iaAvisoFact();
   const ae=document.activeElement;
   if(ae&&$("#fact").contains(ae)&&/^(INPUT|SELECT)$/.test(ae.tagName)&&!ae.classList.contains("chk"))return;
-  const act=Object.values(S.cierres).filter(c=>c.estado!=="despachado"&&!esCobroB(c)&&c.tipo!=="bodega").sort((a,b)=>a.fecha-b.fecha);
+  const fxF=fxFiltro(),act0=Object.values(S.cierres).filter(c=>c.estado!=="despachado"&&!esCobroB(c)&&c.tipo!=="bodega").sort((a,b)=>a.fecha-b.fecha);
+  const act=fxF&&rutaById(fxF)?act0.filter(c=>c.ruta===fxF):act0;
   $("#fact").innerHTML=act.length?act.map(cierreHtml).join(""):`<div class="panel empty" style="padding:28px">No hay rutas por facturar. Cuando se cierre una ruta en el tablero, aparece aquí con sus proformas.</div>`;
   const hist=Object.values(S.cierres).filter(c=>c.estado==="despachado").sort((a,b)=>b.fecha-a.fecha).slice(0,15);
   $("#hist").innerHTML=hist.length?`<div class="note" style="margin-bottom:8px">Si un pedido regresó en el camión, abra la ruta y toque «Regresó a bodega». Vuelve al tablero para la ruta del día siguiente.</div>`+hist.map(c=>`<details style="border-top:1px solid var(--line);padding:6px 0"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center"><span class="dot" style="--c:${rutaColor(c.ruta)}"></span>
@@ -2862,6 +2863,8 @@ function avisarAutorizados(){
   try{const A=window.AudioContext||window.webkitAudioContext;if(A){const ac=autAudio||(autAudio=new A()),t=ac.currentTime;[0,0.18].forEach((d,k)=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=k?1046:784;g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.25,t+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.16);os.connect(g);g.connect(ac.destination);os.start(t+d);os.stop(t+d+0.17)})}}catch(x){}
 }
 let autAudio=null,autVerFact=false;
+const fxFiltro=()=>{try{return localStorage.getItem("despacho.fact.filtro")||""}catch(e){return ""}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fxf]");if(!b)return;try{localStorage.setItem("despacho.fact.filtro",b.dataset.fxf)}catch(er){}renderFact()});
 function renderAutFact(){
   const box=$("#faut");if(!box)return;
   if(!yo("facturar")&&!yo("ajustes")){box.hidden=true;box.innerHTML="";return}
@@ -2873,7 +2876,11 @@ function renderAutFact(){
   const orden=S.rutas.map(r=>r.id);
   const gs=new Map();
   lista.forEach(o=>{const k=rutaById(o.ruta)?o.ruta:"_";if(!gs.has(k))gs.set(k,[]);gs.get(k).push(o)});
-  const keys=[...gs.keys()].sort((a,b)=>(a==="_"?999:orden.indexOf(a))-(b==="_"?999:orden.indexOf(b)));
+  const keysT=[...gs.keys()].sort((a,b)=>(a==="_"?999:orden.indexOf(a))-(b==="_"?999:orden.indexOf(b)));
+  // Filtro: ver todas las rutas o una sola (se recuerda en este aparato)
+  let fxF=fxFiltro();if(fxF&&!keysT.includes(fxF))fxF="";
+  const keys=fxF?keysT.filter(k=>k===fxF):keysT;
+  const filtroH=keysT.length>1?`<div class="al-filtro fx-filtro" role="group" aria-label="Ver rutas"><span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-fxf="" aria-pressed="${!fxF}">Todas las rutas <b>${lista.length}</b></button>${keysT.map(k=>{const r=rutaById(k);return `<button type="button" class="chip" style="--c:${r?rutaColor(r.id):"var(--muted)"}" data-fxf="${esc(k)}" aria-pressed="${fxF===k}">${esc(r?r.nombre:"Sin ruta")} <b>${gs.get(k).length}</b></button>`}).join("")}</div>`:"";
   const fila=o=>{const f=String(o.factura||"").trim(),nuevo=!f&&Date.now()-autTs(o)<2*3600*1000,fe=o.ventas&&o.ventas.fecha&&o.ventas.fecha>hoyS?o.ventas.fecha:"";
     return `<tr class="${f?"done":""}"><td class="mono pf">${esc(o.proforma)} ${nuevo?'<span class="nuevo">Nuevo</span>':""} ${timbTag(o)}</td>
       ${fxFacTd(o,o.id,o.proforma,f)}
@@ -2886,7 +2893,7 @@ function renderAutFact(){
   box.innerHTML=`<div class="kph"><h3>Autorizados para facturar ${pend.length?`<span class="count" style="background:var(--ok);color:#fff;border-radius:999px;padding:0 9px;font-size:16px;vertical-align:middle">${pend.length}</span>`:""}</h3>
       ${hechas?`<label class="note" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="faut-ver" ${autVerFact?"checked":""}> Ver también las ya facturadas (${hechas})</label>`:""}</div>
     <div class="note">Apenas Ventas y Contabilidad autorizan un pedido, aparece aquí para facturarlo, sin esperar a que se cierre la ruta. Al facturarlo en Interakzion, el número de factura, el monto y la forma de pago llegan solos y queda marcada; cuando cierren la ruta, ya llega facturada.</div>
-    ${grupos||`<div class="note fdg-vacio">${hechas?"Todo lo autorizado ya está facturado.":"No hay pedidos autorizados por facturar. Cuando Ventas y Contabilidad den los dos checks, salen aquí al instante."}</div>`}`;
+    ${filtroH}${grupos||`<div class="note fdg-vacio">${hechas?"Todo lo autorizado ya está facturado.":"No hay pedidos autorizados por facturar. Cuando Ventas y Contabilidad den los dos checks, salen aquí al instante."}</div>`}`;
   const cb=$("#faut-ver");if(cb)cb.onchange=()=>{autVerFact=cb.checked;renderAutFact()};
 }
 
@@ -8946,7 +8953,7 @@ const GUIAS={
   ["Toque <b>Registrar</b>. Le sale en grande el lugar de acomodo del cliente: deje ahí el pedido y toque <b>Ya lo dejé</b>. Hasta confirmarlo no puede registrar otro.",27.1],
   ["Abajo ve lo registrado hoy. Al registrar, el pedido deja de verse oscuro en Rutas.",36.4]]},
  facturar:{titulo:"Facturación",para:"Facturación",tab:"facturar",video:V(6,"06-facturacion"),pasos:[
-  ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta.",10.2],
+  ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta. Con «Ver» puede mirar todas las rutas o una sola.",10.2],
   ["Al facturar en Interakzion, en un minuto llegan solos el número de factura, el monto y si es contado o crédito.",18.9],
   ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",29.0],
   ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5]]},
