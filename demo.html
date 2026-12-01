@@ -12268,6 +12268,25 @@ window.AYUDA={abrir,guiaDe,GUIAS};
 setTimeout(pintar,1200);  // la guía ya no se abre sola: solo con el botón «?» o «¿Cómo se usa?»
 })();
 /* /AYUDA-JS */
+/* Versión nueva: cada 2 minutos revisa si se publicó otra versión de la página. Si nadie está escribiendo
+   (formulario de Recibir vacío, ninguna ventana abierta), recarga sola; si no, muestra un aviso para tocar. */
+(function(){
+  if(location.protocol==="file:"||/demo/i.test(location.pathname))return;
+  const url=location.origin+location.pathname,hsh=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h};
+  let base=null,avisado=false;
+  const libre=()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
+    const sh=document.getElementById("sheet");if(sh&&!sh.hidden)return false;
+    return !["rx-prof","rx-cli","rx-pin","rx-ubic"].some(i=>{const el=document.getElementById(i);return el&&el.value.trim()})};
+  async function revisar(){try{const t=await (await fetch(url+"?v="+Date.now(),{cache:"no-store"})).text();if(!/<html/i.test(t))return;const h=hsh(t);
+      if(base===null){base=h;return}
+      if(h===base)return;
+      if(libre()){location.reload();return}
+      if(!avisado){avisado=true;const b=document.createElement("button");b.type="button";b.textContent="🔄 Hay una versión nueva de la herramienta · toque aquí para actualizar";
+        b.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;padding:12px 18px;border-radius:999px;border:0;background:#1c7ed6;color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer";
+        b.onclick=()=>location.reload();document.body.appendChild(b)}
+    }catch(e){}}
+  revisar();setInterval(revisar,120000);
+})();
 })();
 </script>
 <!-- AYUDA: «¿Cómo se usa?» por puesto (insertado por herramientas/poner_ayuda.py) -->
