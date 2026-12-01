@@ -5234,7 +5234,7 @@ function renderBoard(){
   const cols=[{id:null,nombre:"Pendientes",estante:"P"},...S.rutas];
   const valid=new Set(S.rutas.map(r=>r.id));
   const tot=ords.reduce((s,o)=>s+o.bultos,0);
-  boardIA=iaMapaClaves();const gh=sombras();
+  boardIA=iaMapaClaves();const gh=yo("ajustes")?sombras():[];   // la vista previa de Interakzion (🔒) solo la ve Gerencia; los demás ven solo lo registrado en Recibir
   $("#boardsum").textContent=`${ords.length} órdenes en bodega · ${tot} cajas${gh.length?` · ${gh.length} listas en Interakzion sin registrar`:""}`;
   $("#board-help").textContent=puedeMover()?"Solo se mueven y se despachan pedidos con V✓ y C✓. Arrastre o toque la tarjeta para moverla; toque V o C para ver las aprobaciones.":"Toque la tarjeta, o la V / C, para aprobar, detener o dejar un comentario. Mover y cerrar rutas es del jefe.";
   const nret=Object.values(S.clientes).filter(c=>c.retenido).length;const br=$("#board-ret");br.hidden=!nret;br.textContent=`${nret} cliente${nret==1?"":"s"} retenido${nret==1?"":"s"}`;
@@ -5290,6 +5290,7 @@ function cardVC(o){
   let h="";
   if(v){const pr=v.prio&&v.prio.tipo?v.prio:null;
     h+=`<div class="card-v"><b>📝 Ventas${v.por?" ("+esc(String(v.por).split(" (")[0])+")":""}:</b> ${esc(v.nota||"")}${v.fecha?` <span class="kc pend">Sale desde ${esc(fechaCorta(v.fecha))}</span>`:""}${pr?` <span class="kc ${pr.tipo==="urg"?"ret":"pend"}" style="font-weight:800">${esc(prioTxt(pr))}</span>`:""}</div>`}
+  else if(!o.ejemplo)h+=`<div class="card-v" style="color:#e67700;font-weight:800">✍️ Pedir al vendedor que agregue el detalle</div>`;
   if(c&&c.estado==="ok")h+=`<div class="card-c ok"><b>C ✓</b> Aprobado${cb?" · Cobro: "+esc(cb):""}${c.nota?" · "+esc(c.nota):""}</div>`;
   else if(c&&c.estado==="retenido")h+=`<div class="card-c ret"><b>C ✕</b> Retenido${c.motivo?": "+esc(c.motivo):""}</div>`;
   else if(c&&c.nota)h+=`<div class="card-c"><b>C:</b> ${esc(c.nota)}</div>`;
@@ -11998,7 +11999,7 @@ const GUIAS={
   ["Después vaya a la pestaña <b>Rutas</b> para cerrar cada ruta.",50.6]]},
  rutas:{titulo:"Tablero de Rutas",para:"Logística y Despacho",tab:"rutas",video:V(5,"05-rutas"),pasos:[
   ["Cada pedido cae solo en la columna de la ruta de su cliente, con su ubicación y sus cajas.",11.6],
-  ["Las tarjetas <b>oscuras con candado</b> ya están listas en Interakzion, pero Alisto no las ha registrado. No se mueven hasta que las registren.",19.2],
+  ["En el tablero solo aparecen los pedidos que los alistadores ya registraron en Recibir. (Gerencia ve además, oscuras y con candado, las que están listas en Interakzion y falta registrar.)",19.2],
   ["Las tarjetas normales ya están registradas. La <b>C con check</b> dice que Contabilidad aprobó.",29.4],
   ["Para cambiar un pedido de ruta, arrastre la tarjeta o tóquela."],
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
