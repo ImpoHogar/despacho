@@ -165,6 +165,8 @@
     } }
     // Vendedor asignado (para los avisos de «Días atrasados») y dos proformas viejas, para enseñar ese aviso
     clientes.forEach(function(c){ if (!c.iaVend) c.iaVend = String(c.codigo).charAt(0) === "P" ? "MARICELA" : "JENNY"; });
+    var ZONAS = ["A5", "A6", "A15-A16", "B5", "B6", "B11-B12", "C7", "C8"];   // zonas de acomodo de ejemplo; el último cliente queda sin zona
+    clientes.forEach(function(c, i){ if (!c.acomodo && i < clientes.length - 1) c.acomodo = ZONAS[i % ZONAS.length]; });
     var atrasF = function(n){ var x = new Date(Date.now() - 6*3600e3 - n*864e5); return "" + x.getUTCFullYear() + String(x.getUTCMonth()+1).padStart(2, "0") + String(x.getUTCDate()).padStart(2, "0"); };
     var pend = prof.filter(function(x){ return x.e === "Proformado"; });
     if (pend.length > 3) { pend[pend.length - 1].f = atrasF(6); pend[pend.length - 2].f = atrasF(11); }

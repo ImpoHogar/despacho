@@ -884,8 +884,8 @@ html:has(.kliq),.kliq{overflow-anchor:none}
           </div>
           <div id="prn" class="prn"></div>
           <div class="field">
-            <label for="rx-ubic">Ubicación <span class="note">(opcional: si la deja vacía, el sistema la asigna)</span></label>
-            <input id="rx-ubic" class="code" autocomplete="off" placeholder="Automática · ej. A-07" style="text-transform:uppercase">
+            <label for="rx-ubic">Ubicación <span class="note">(opcional: si la deja vacía, se usa la del cliente)</span></label>
+            <input id="rx-ubic" class="code" autocomplete="off" placeholder="Automática según el cliente · ej. C7" style="text-transform:uppercase">
           </div>
           <div id="rx-err" class="err" role="alert"></div>
           <button class="btn primary" type="submit" style="min-height:58px;font-size:19px">Registrar y ver ubicación</button>
@@ -1318,13 +1318,20 @@ function normUbic(v){
   v=String(v||"").trim().toUpperCase().replace(/\s+/g,"");
   if(!v)return "";
   const m=v.match(/^([A-Z]{1,3})-?(\d{1,3})$/);
-  return m?m[1]+"-"+pad(parseInt(m[2],10)):v;
+  if(m)return m[1]+parseInt(m[2],10);
+  const m2=v.match(/^([A-Z]{1,3})-?(\d{1,3})-([A-Z]{1,3})?-?(\d{1,3})$/);   // rango: A15-A16, A16-A15, B11-B12
+  if(m2){const a=m2[1]+parseInt(m2[2],10),b=(m2[3]||m2[1])+parseInt(m2[4],10);return a===b?a:[a,b].sort((x,y)=>x.localeCompare(y,"es",{numeric:true})).join("-")}
+  return v;
 }
+/* Ubicación de acomodo: cada cliente tiene la suya (Ajustes → Clientes, cargada del Excel de clientes activos).
+   Varios clientes comparten la misma zona, así que una ubicación no se «ocupa». Si el cliente no tiene, se pregunta a Carlos. */
+const ubicCliente=c=>c&&c.acomodo?normUbic(c.acomodo):"";
+const ubicTxt=o=>o&&o.ubic?o.ubic:"Sin ubicación";
 const cliKey=o=>o&&o.cliente?("n:"+norm(o.cliente)):"";
-function ocupante(u,exceptId,key){return activas().find(o=>o.ubic===u&&o.id!==exceptId&&!(key&&cliKey(o)===key))||null}
+function ocupante(){return null}   // las zonas de acomodo se comparten entre clientes
 function ubicDelCliente(key,ruta,exceptId){
   if(!key)return null;
-  const o=enBodega().find(x=>x.id!==exceptId&&cliKey(x)===key&&(x.ruta||null)===(ruta||null)&&x.ubic&&!String(x.ubic).startsWith("Z-"));
+  const o=enBodega().find(x=>x.id!==exceptId&&cliKey(x)===key&&x.ubic&&!String(x.ubic).startsWith("Z-"));   // mismo cliente: mismo lugar, aunque vaya en otra ruta
   return o||null;
 }
 function siguienteUbic(letra){
@@ -1764,7 +1771,7 @@ let rxRuta=null, rxJunto=null, rxRutaMan=false;
 function renderRecibir(){
   const hoy=Object.values(S.ordenes).filter(o=>isToday(o.recibido)).sort((a,b)=>b.recibido-a.recibido).slice(0,10);
   $("#rx-recent").innerHTML=hoy.length?hoy.map(o=>{const r=rutaById(o.ruta);return `<div class="li">
-    <span class="tag">${esc(o.ubic)}</span>
+    <span class="tag">${esc(ubicTxt(o))}</span>
     <div style="min-width:0"><div class="ell"><b>${esc(o.cliente)}</b> ${o.ejemplo?'<span class="ex">Ejemplo</span>':""}</div>
     <div class="note ell"><span class="mono">${esc(o.proforma)}</span> · ${esc(o.alistador||"")} · ${r?esc(r.nombre):"Sin ruta"}</div></div>
     <span class="note mono">${fmtHora(o.recibido)}</span></div>`}).join(""):`<div class="empty">Todavía no se ha recibido nada hoy. La primera orden registrada aparecerá aquí.</div>`;
@@ -2046,7 +2053,7 @@ $("#rxform").addEventListener("submit",async e=>{
     const ruta=rxRuta&&rutaById(rxRuta)?rxRuta:null;
     const letra=ruta?(rutaById(ruta).estante||"X"):"P";
     const junto=ubicManual?null:ubicDelCliente("n:"+norm(cli?cli.nombre:nombre),ruta,id);
-    const ubic=ubicManual||(junto?junto.ubic:siguienteUbic(letra));
+    const ubic=ubicManual||(junto?junto.ubic:ubicCliente(cli));
     rxJunto=junto?{ubic:junto.ubic,proforma:junto.proforma}:null;
     const o={proforma,cliente:cli?cli.nombre:nombre,clienteId:cli?cli.id:null,clienteCodigo:cliCod(cli)||($("#rx-newcod").value.trim()),bultos,alistador,timbrado:rxTimb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,...(rxIA&&String(rxIA.n)===proforma.replace(/^0+/,"")?{depto:rxIA.d,iaTa:rxIA.ta||0,iaTc:rxIA.tc||0,iaTl:rxIA.tl||0}:{})};
     await put("ordenes",id,o);
@@ -2064,7 +2071,7 @@ function showResult(o){
   const r=rutaById(o.ruta);
   const el=$("#rx-result");el.classList.add("on");el.style.setProperty("--rc",rutaColor(o.ruta));
   el.innerHTML=`<div class="eyebrow">Deje la mercancía en</div>
-    <span class="tag big">${esc(o.ubic)}</span>
+    <span class="tag big">${esc(o.ubic||"Preguntar a Carlos")}</span>${o.ubic?"":`<div class="note" style="font-weight:700">Este cliente no tiene ubicación de acomodo. Pregúntele a Carlos dónde dejarlo (se agrega en Ajustes → Clientes).</div>`}
     <span class="routeline" style="--c:${rutaColor(o.ruta)}"><span class="dot"></span>${r?esc(r.nombre):"Pendiente de ruta"}</span>
     <div class="who"><b>${esc(o.cliente)}</b> · proforma <span class="mono">${esc(o.proforma)}</span> ${timbTag(o)}<span id="rx-cj"> · ${o.bultos} caja${o.bultos==1?'':'s'}</span></div>
     ${bloqueo(o)?`<div class="err">Bloqueado por ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}. Queda en «Pendientes», bloqueado, hasta que lo liberen.</div>`:""}
@@ -2202,7 +2209,7 @@ function cardHtml(o,bod){
   const lt=listo(o);
   return `<div class="card" data-oid="${esc(o.id)}" style="--c:${rutaColor(o.ruta)}" tabindex="0">
     <div class="name">${esc(o.cliente)}</div>
-    <div class="sub"><span class="tag">${esc(o.ubic)}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${cardVC(o)}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
+    <div class="sub"><span class="tag">${esc(ubicTxt(o))}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${cardVC(o)}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
 }
 $("#board").addEventListener("click",async e=>{
   const c=e.target.closest("[data-close]");if(c){closing=c.dataset.close;renderBoard();return}
@@ -2282,7 +2289,7 @@ function openMove(id){
   const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Mover orden">
     <div><div class="eyebrow">Mover de ruta o cambiar ubicación</div><h3 style="font-size:26px">${esc(o.cliente)}</h3>
-    <div class="note"><span class="tag">${esc(o.ubic)}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · ${o.bultos} caja${o.bultos==1?'':'s'} · ${esc(o.alistador||"")}</div></div>
+    <div class="note"><span class="tag">${esc(ubicTxt(o))}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · ${o.bultos} caja${o.bultos==1?'':'s'} · ${esc(o.alistador||"")}</div></div>
     ${o.devuelto?`<div style="display:grid;gap:8px;border:1px solid var(--r6);border-radius:10px;padding:10px 12px">
       <div class="eyebrow" style="color:var(--r6)">Devolución${(o.devoluciones||[]).length>1?` · ${(o.devoluciones||[]).length} veces`:""}</div>
       ${(o.devoluciones||[]).map(d=>`<div class="note">${fmtFecha(d.fecha)} · salió en ${esc(d.ruta||"")}${d.motivo?" · <b>"+esc(d.motivo)+"</b>":""}${d.notas?"<br>"+esc(d.notas):""}</div>`).join("")||`<div class="note">${esc(notaDev(o))}</div>`}
@@ -2310,7 +2317,7 @@ function openMove(id){
     }
     if(e.target.closest("[data-setubic]")){
       const u=normUbic($("#mv-ubic").value);
-      if(!u){toast("Escriba la ubicación, por ejemplo A-07");return}
+      if(!u){toast("Escriba la ubicación, por ejemplo C7");return}
       if(u===o.ubic){sh.hidden=true;return}
       const occ=ocupante(u,id,cliKey(o));if(occ){toast(`${u} está ocupada por ${occ.cliente}`);return}
       sh.hidden=true;try{await patch("ordenes",id,{ubic:u});toast(`${o.cliente} ahora está en ${u}`)}catch(x){fail(x)}
@@ -2362,7 +2369,7 @@ function openRetiro(id){
   const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Entrega en bodega" style="border-top:8px solid var(--r6)">
     <div><div class="eyebrow">Entrega en bodega</div><h3 style="font-size:26px">${esc(o.cliente)}</h3>
-    <div class="note"><span class="tag">${esc(o.ubic)}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · <b>${cj(o.bultos)}</b></div></div>
+    <div class="note"><span class="tag">${esc(ubicTxt(o))}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · <b>${cj(o.bultos)}</b></div></div>
     <div class="field"><label for="ret-nombre">Nombre y cédula de quien retira</label><input id="ret-nombre" autocomplete="off" placeholder="Ej. Carlos Rojas · 1-1234-5678"></div>
     <div class="field"><label for="ret-clave">Clave de quien entrega</label><input id="ret-clave" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><div class="note">Queda como responsable de esta entrega y de entregar el cobro a Contabilidad.</div></div>
     <div id="ret-err" class="err" role="alert"></div>
@@ -2415,7 +2422,7 @@ function openDevolucion(cid,oid){
   const r=rutaById(c.ruta);const letra=r?(r.estante||"X"):"P";
   const ordPrev=S.ordenes[oid]||{clienteId:null,cliente:it.cliente};
   const junto=ubicDelCliente(cliKey(ordPrev),c.ruta,oid);
-  const sug=junto?junto.ubic:siguienteUbic(letra);
+  const sug=junto?junto.ubic:ubicCliente(ordPrev.clienteId&&S.clientes[ordPrev.clienteId]);
   const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Pedido devuelto" style="border-top:8px solid var(--r6)">
     <div><div class="eyebrow">Pedido que regresó</div><h3 style="font-size:26px">${esc(it.cliente)}</h3>
@@ -2504,7 +2511,7 @@ function etiquetaHTML(o,modo){
   let h="";
   for(let p=1;p<=n;p++){
     h+=`<div class="lbl">
-      <div class="lb-band"><span class="lb-ruta"${r&&r.nombre.length>12?' style="font-size:20px"':""}>${esc(r?r.nombre:"Sin ruta")}</span><span class="lb-ubic">${esc(o.ubic)}</span></div>
+      <div class="lb-band"><span class="lb-ruta"${r&&r.nombre.length>12?' style="font-size:20px"':""}>${esc(r?r.nombre:"Sin ruta")}</span><span class="lb-ubic">${esc(ubicTxt(o))}</span></div>
       <div class="lb-cli"><div style="min-width:0"><div class="lb-k">CLIENTE</div><div class="lb-nom">${esc(o.cliente)}</div></div>${cod?`<div class="lb-cod"><div class="lb-k">N.º CLIENTE</div><div class="lb-codn">${esc(cod)}</div></div>`:""}</div>
       <div class="lb-k">PROFORMA</div><svg class="lb-bc" data-bc="${esc(o.proforma)}"></svg><div class="lb-prof">${esc(o.proforma)}</div>
       <div class="lb-bottom"><div><div class="lb-k">RECIBIDO</div><div class="lb-rec">${esc(fd)}</div><div class="lb-rec-h">${esc(fh)}</div></div>
@@ -3325,7 +3332,7 @@ function kaOrdHtml(o,cli,pc){
     :c==="ok"?`<span class="kc ok">✓ Autorizado</span> <span class="note">${esc((o.conta&&o.conta.por)||"")}</span>${canC()?` <button type="button" class="linkbtn note" data-ka-c="pend|${esc(o.id)}">quitar</button>`:""}`
     :c==="ret"?(cliRet(o)?`<span class="kc bad">✕ Cliente retenido</span>`:`<span class="kc bad">✕ Retenido: ${esc((o.conta&&o.conta.motivo)||"")}</span>${canC()?` <button type="button" class="btn small" data-ka-c="pend|${esc(o.id)}">Liberar</button>`:""}`)
     :canC()?`<button type="button" class="btn small primary" data-ka-c="ok|${esc(o.id)}">✓ Autorizar</button><button type="button" class="btn small danger" data-ka-c="ret|${esc(o.id)}">Retener</button>`:`<span class="kc pend">Falta Contabilidad</span>`;
-  return `<div class="kord" data-oid="${esc(o.id)}"><div class="ell"><span class="tag">${esc(o.ubic)}</span> <span class="mono">${esc(o.proforma)}</span> · ${cj(o.bultos)} <span class="kc ${v==="ok"?"ok":v==="ret"?"bad":"pend"}" title="Ventas">V${v==="ok"?"✓":v==="ret"?"✕":"…"}</span>${o.devuelto?' <span class="ex" style="color:var(--r6)">Devuelto</span>':""}${o.ejemplo?' <span class="ex">Ejemplo</span>':""}</div>
+  return `<div class="kord" data-oid="${esc(o.id)}"><div class="ell"><span class="tag">${esc(ubicTxt(o))}</span> <span class="mono">${esc(o.proforma)}</span> · ${cj(o.bultos)} <span class="kc ${v==="ok"?"ok":v==="ret"?"bad":"pend"}" title="Ventas">V${v==="ok"?"✓":v==="ret"?"✕":"…"}</span>${o.devuelto?' <span class="ex" style="color:var(--r6)">Devuelto</span>':""}${o.ejemplo?' <span class="ex">Ejemplo</span>':""}</div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${cC}</div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${pc?segHtml("ka-co",o.id,co):`<span class="kc mut">${condTxt(co)}</span>`}${propia?`<span class="note">solo este pedido</span>`:""}${pagHtml(o)}</div></div>`;
 }
@@ -3497,7 +3504,7 @@ function planDevoluciones(c,L){
     const prev=S.ordenes[i.id]||{cliente:i.cliente};
     if(prev.estado==="bodega"){out.push({oid:i.id,ubic:prev.ubic,cliente:i.cliente,proforma:i.proforma,bultos:i.bultos,motivo:x.motivo,ya:true});continue}
     const junto=ubicDelCliente(cliKey(prev),c.ruta,i.id);const mismo=out.find(d=>norm(d.cliente)===norm(i.cliente));
-    const u=junto?junto.ubic:mismo?mismo.ubic:siguienteUbicX(letra,usadas);
+    const u=junto?junto.ubic:mismo?mismo.ubic:ubicCliente(prev.clienteId&&S.clientes[prev.clienteId]);
     usadas.add(u);out.push({oid:i.id,ubic:u,cliente:i.cliente,proforma:i.proforma,bultos:i.bultos,motivo:x.motivo});
   }
   return out;
@@ -6549,7 +6556,7 @@ function mxRevisar(sec){
       if(!ent){const ec=errCli(cod,nom);if(ec)e.push(ec);else if(!nom)e.push(cod?`no encontré el cliente N.º ${cod}`:"falta el cliente")}
       const cj=mxNum(v.cajas);if(!(Number.isInteger(cj)&&cj>=1&&cj<=9999))e.push("escriba cuántas cajas son");
       const rTxt=mxTx(v.ruta);let rid;if(rTxt){const r=rutaTxt(rTxt);if(r===false)e.push(`no existe la ruta «${rTxt}»`);else rid=r?r.id:null}
-      const ubTxt=mxTx(v.ubic),ub=normUbic(ubTxt);if(ubTxt&&!/^[A-Z]{1,3}-\d{2,3}$/.test(ub))e.push("la ubicación se escribe como A-07");
+      const ubTxt=mxTx(v.ubic),ub=normUbic(ubTxt);if(ubTxt&&!/^[A-Z]{1,3}\d{1,3}(-[A-Z]{1,3}\d{1,3})?$|^[A-Z]+$/.test(ub))e.push("la ubicación se escribe como C7 o B11-B12");
       let f0=fechaCelda(v.fecha);if(mxTx(v.fecha)&&!f0)e.push("no entiendo la fecha de recibo (use día/mes/año)");if(f0>ts+DIA_MS)e.push("la fecha de recibo es del futuro");
       const prev=S.ordenes[id];const nomCli=ent?ent.nombre:nom;
       const cols=()=>[prof,(cod||(ent&&ent.codigo)?(cod||ent.codigo)+" · ":"")+nomCli,String(Number.isInteger(cj)?cj:mxTx(v.cajas)),rid!==undefined?(rid?rutaN(rid):"Pendientes"):(ent&&ent.ruta?rutaN(ent.ruta):"Pendientes"),ub||"—"];
@@ -6687,7 +6694,7 @@ async function mxExportar(){
   hoja("Talonarios",["Rutero (como en Personas)","Del N.º","Al N.º","Tipo de talonario"],Object.values(S.talonarios||{}).filter(t=>t&&!t.borrado).sort((a,b)=>(tipoTal(a)==="dev")-(tipoTal(b)==="dev")||a.desde-b.desde).map(t=>[nomPer(t.ruteroId)||t.rutero||"",t.desde,t.hasta,tipoTal(t)==="dev"?"Devoluciones y garantías":"Dinero"]),[28,12,12,26]);
   hoja("Saldos de clientes",["N.º cliente","Nombre del cliente","Factura","Fecha de la factura","Vence","Monto de la factura","Saldo pendiente"],
     cxcLista().filter(d=>!d.anulada&&cxcSaldo(d)>0).sort((a,b)=>(a.vence||0)-(b.vence||0)).map(d=>{const c=S.clientes[d.clienteId];return [d.codigo||(c&&c.codigo)||"",c?c.nombre:d.cliente||"",d.factura||"",mxFechaTxt(d.fecha),mxFechaTxt(d.vence),Math.round(Number(d.monto)||0),cxcSaldo(d)]}),[12,34,14,13,13,15,15]);
-  hoja("Mercadería en bodega",["Proforma","N.º cliente","Nombre del cliente","Cajas","Ruta (N.º o nombre)","Ubicación (opcional, ej. A-07)","Fecha de recibo","Alistador"],
+  hoja("Mercadería en bodega",["Proforma","N.º cliente","Nombre del cliente","Cajas","Ruta (N.º o nombre)","Ubicación (opcional, ej. C7)","Fecha de recibo","Alistador"],
     enBodega().sort((a,b)=>String(a.ubic).localeCompare(String(b.ubic),"es",{numeric:true})).map(o=>[o.proforma,o.clienteCodigo||"",o.cliente,o.bultos,rutaById(o.ruta)?rutaById(o.ruta).nombre:"Pendientes",o.ubic||"",mxFechaTxt(o.recibido),o.alistador||""]),[14,12,32,8,16,14,13,18]);
   const u=XLSX.write(wb,{type:"array",bookType:"xlsx"}),d=new Date();
   await guardarArchivo(`Datos cargados - Despacho y Rutas ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.xlsx`,new Blob([u],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
@@ -7408,9 +7415,10 @@ function abrirFicha(cid){
   const filaDir=(d,k)=>`<div class="dirrow" data-dir="${k}"><input placeholder="Local" value="${esc(d.local||"")}" data-k="local"><input placeholder="Dirección (señas)" value="${esc(d.direccion||"")}" data-k="direccion"><input placeholder="Link de Google Maps" value="${esc(d.link||"")}" data-k="link" type="url"><button type="button" class="iconbtn" data-qdir="${k}" aria-label="Quitar dirección">✕</button></div>`;
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Ficha del cliente" style="max-width:680px;max-height:92vh;overflow:auto">
     <div><div class="eyebrow">Ficha del cliente</div><h3 style="font-size:24px">${esc(c.nombre)}</h3></div>
-    <div class="row2" style="grid-template-columns:110px minmax(0,1fr);gap:10px">
+    <div class="row2" style="grid-template-columns:110px minmax(0,1fr) 150px;gap:10px">
       <div class="field"><label for="fc-cod">N.º cliente</label><input id="fc-cod" class="mono" value="${esc(c.codigo||"")}"></div>
-      <div class="field"><label for="fc-nom">Nombre</label><input id="fc-nom" value="${esc(c.nombre)}"></div></div>
+      <div class="field"><label for="fc-nom">Nombre</label><input id="fc-nom" value="${esc(c.nombre)}"></div>
+      <div class="field"><label for="fc-acom">Ubicación de acomodo</label><input id="fc-acom" class="mono" value="${esc(c.acomodo||"")}" placeholder="ej. C7" style="text-transform:uppercase"></div></div>
     <div class="row2" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
       <div class="field"><label for="fc-tel">Teléfono / WhatsApp</label><input id="fc-tel" inputmode="tel" value="${esc(c.telefono||"")}" placeholder="8888-8888"></div>
       <div class="field"><label for="fc-cond">Forma de pago</label><select id="fc-cond"><option value="contado" ${c.condicion!=="credito"?"selected":""}>Contado (cobra el chofer)</option><option value="credito" ${c.condicion==="credito"?"selected":""}>Crédito</option></select></div>
@@ -7436,7 +7444,7 @@ function abrirFicha(cid){
     if(gtx&&!geo){$("#fc-err").textContent="No entiendo esa ubicación. Pegue el link de Google Maps (el largo) o escriba latitud, longitud.";return}
     const geoD=geo?(c.geo&&c.geo.lat===geo.lat&&c.geo.lng===geo.lng?c.geo:{lat:geo.lat,lng:geo.lng,ts:Date.now(),fuente:"ficha"}):null;
     b.disabled=true;
-    try{await patch("clientes",cid,{nombre:nom,codigo:cod,telefono:$("#fc-tel").value.trim(),condicion:$("#fc-cond").value,plazo:Math.max(0,parseInt($("#fc-plazo").value,10)||0),direcciones,geo:geoD});sh.hidden=true;toast("Ficha guardada")}
+    try{await patch("clientes",cid,{nombre:nom,codigo:cod,acomodo:normUbic($("#fc-acom").value),telefono:$("#fc-tel").value.trim(),condicion:$("#fc-cond").value,plazo:Math.max(0,parseInt($("#fc-plazo").value,10)||0),direcciones,geo:geoD});sh.hidden=true;toast("Ficha guardada")}
     catch(x){fail(x);b.disabled=false}
   };
 }
@@ -8173,7 +8181,7 @@ function openAprob(id){
   const st=(x,txtOk,txtRet)=>x==="ok"?`<b style="color:var(--ok)">✓ ${txtOk}</b>`:x==="ret"?`<b style="color:var(--bad)">✕ ${txtRet}</b>`:`<b style="color:var(--warn)">Pendiente</b>`;
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Aprobaciones" style="max-height:92vh;overflow:auto">
     <div><div class="eyebrow">Aprobaciones · ${esc(r?r.nombre:"Sin ruta")}</div><h3 style="font-size:24px">${esc(o.cliente)}</h3>
-    <div class="note"><span class="tag">${esc(o.ubic)}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · ${cj(o.bultos)}</div></div>
+    <div class="note"><span class="tag">${esc(ubicTxt(o))}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · ${cj(o.bultos)}</div></div>
     <div class="apcell ${v==="ok"?"ok":v==="ret"?"ret":""}"><div class="aph">Ventas</div><div>${reqV()||v==="ret"?st(v,"Aprobado","Envío detenido"):'<span class="note">No se exige</span>'}</div>${vInfo}
       ${canV()?`<label class="note">Fecha de entrega pedida por el cliente (opcional)<br><input type="date" id="ap-vf" value="${esc((o.ventas&&o.ventas.fecha)||"")}"></label>
       <textarea id="ap-vn" rows="2" placeholder="Comentario de Ventas (opcional)" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);font-size:15px">${esc((o.ventas&&o.ventas.nota)||"")}</textarea>
@@ -8552,7 +8560,7 @@ function renderSearch(){
   const seen=new Set(hits.map(o=>o.id));
   const desp=[];
   for(const c of Object.values(S.cierres)){if(c.estado!=="despachado")continue;for(const i of c.items){if((c.devueltos||{})[i.id]||seen.has(i.id)&&S.ordenes[i.id].estado!=="despachada")continue;if(norm(i.proforma).includes(q)||norm(i.cliente).includes(q)){desp.push({c,i});seen.add(i.id)}}}
-  const rows=hits.filter(o=>o.estado!=="despachada").map(o=>`<div class="row"><span class="tag">${esc(o.ubic)}</span><div style="min-width:0;flex:1"><div class="ell"><b>${esc(o.cliente)}</b>${o.devuelto?' <span class="ex" style="color:var(--r6)">Devuelto</span>':""}</div><div class="note ell"><span class="mono">${esc(o.proforma)}</span>${o.factura?` · Fact. <span class="mono">${esc(o.factura)}</span>`:""} · ${est(o)}</div></div><button class="btn small" data-hist="${esc(o.id)}">Historia</button></div>`)
+  const rows=hits.filter(o=>o.estado!=="despachada").map(o=>`<div class="row"><span class="tag">${esc(ubicTxt(o))}</span><div style="min-width:0;flex:1"><div class="ell"><b>${esc(o.cliente)}</b>${o.devuelto?' <span class="ex" style="color:var(--r6)">Devuelto</span>':""}</div><div class="note ell"><span class="mono">${esc(o.proforma)}</span>${o.factura?` · Fact. <span class="mono">${esc(o.factura)}</span>`:""} · ${est(o)}</div></div><button class="btn small" data-hist="${esc(o.id)}">Historia</button></div>`)
     .concat(desp.slice(0,8).map(({c,i})=>`<div class="row"><span class="tag" style="opacity:.5">${esc(i.ubic)}</span><div style="min-width:0;flex:1"><div class="ell"><b>${esc(i.cliente)}</b></div><div class="note ell"><span class="mono">${esc(i.proforma)}</span> · Despachada en ${esc(c.rutaNombre)}</div></div><button class="btn small" data-hist="${esc(i.id)}">Historia</button><button class="btn small" data-dev="${esc(c.id)}|${esc(i.id)}">Regresó</button></div>`));
   box.innerHTML=rows.length?rows.join(""):`<div class="row note">Nada coincide con «${esc($("#q").value)}».</div>`;
   box.hidden=false;
