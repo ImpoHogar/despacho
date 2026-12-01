@@ -3196,7 +3196,7 @@ section[data-view]{display:grid;gap:20px}
 .chip.hab{border-style:dashed}
 .note{font-size:14px;color:var(--muted)}
 .ap2 .ap-vnota{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:15px}
-.rt-row.ret{background:color-mix(in srgb,#eab308 10%,transparent)}
+.rt-row.ret{background:color-mix(in srgb,var(--bad) 9%,transparent)}.rt-row.ok{background:color-mix(in srgb,var(--ok) 10%,transparent)}.rt-row.tenue{background:color-mix(in srgb,var(--muted) 8%,transparent)}.rt-row.tenue>*{opacity:.6}.rt-row.tenue:hover>*{opacity:.85}
 .rt-row{padding-left:10px;border-left:4px solid transparent}.rt-row.ret{border-left-color:var(--bad)}.rt-row.ok{border-left-color:var(--ok)}.rt-row.pend{border-left-color:var(--line)}
 .rt-est{font-weight:700}.rt-est.ok{color:var(--ok)}.rt-est.ret{color:var(--bad)}.rt-est.pend{color:var(--muted)}
 .rt-acc{display:flex;gap:6px;flex-wrap:wrap}
@@ -4967,10 +4967,11 @@ function sombras(){
 }
 function sombraHtml(g){
   const x=g.x,v=g.ap&&g.ap.ventas&&g.ap.ventas.nota;
+  const enRuta=!!(g.ap&&g.ap.ventas&&(g.ap.ventas.nota||g.ap.ventas.fecha))||Object.values(S.panel||{}).some(p=>p.tipo==="cli"&&(p.pf||[]).includes(g.k));
   return `<div class="card sombra" style="--c:${g.ruta?rutaColor(g.ruta):"var(--r0)"}" title="Falta que el alistador la registre en Recibir. No se puede mover hasta entonces.">
     <div class="name">🔒 ${esc(g.cli?g.cli.nombre:x.nm||"")}</div>
     <div class="sub"><span class="mono">${esc(x.n)}</span><span>${x.d==="P"?"Perfumería":"Bodega"}</span>${g.fact?`<span class="kc ok">Ya facturada${x.fa&&x.fa!=="0"?" · FA "+esc(x.fa):""}</span>`:`<span class="kc pend">Listo</span>`}${g.cli&&g.cli.retenido?`<span class="ex" style="color:var(--bad)">Cliente retenido</span>`:""}</div>
-    <div class="note" style="font-size:12px;font-weight:700">Falta registrar en Recibir</div>${v?`<div class="note ell" style="font-size:12px">${esc(v)}</div>`:""}</div>`;
+    <div class="note" style="font-size:12px;font-weight:700">Falta registrar en Recibir</div>${enRuta?"":`<div style="font-size:12px;font-weight:800;color:#f59f00">✍️ Pedir al vendedor que agregue el detalle</div>`}${v?`<div class="note ell" style="font-size:12px">${esc(v)}</div>`:""}</div>`;
 }
 function iaChip(o){
   const n=String(o.proforma||"").trim().replace(/^0+/,""),d=bDep(o);
@@ -10456,7 +10457,7 @@ function renderAprobar(){
   const cs=$('section[data-view="contab"]');if(cs)cs.hidden=!(vc&&apVista==="conta"&&tab==="aprobar");
   if(apVista==="ruta"){
     $("#ap-nota").innerHTML=vs?"Busque el cliente, marque sus proformas y escriba el detalle para despacho. Contabilidad lo revisa y Logística lo despacha."
-      :esLogR()&&!vc?"Clientes que Ventas mandó a Ruta. Marque las proformas autorizadas que salen hoy, una por una o todas."
+      :esLogR()&&!vc?"Clientes que Ventas mandó a Ruta. Tenue: esperando Contabilidad · Verde: aprobado · Rojo: retenido. Marque las aprobadas que salen hoy, una por una o todas."
       :"El panel de despacho por cliente: Ventas pone el detalle, Contabilidad aprueba o retiene e indica el cobro, y Logística marca lo que sale hoy.";
     renderRuta();return;
   }
@@ -10638,7 +10639,7 @@ function rtEntradas(){
   return out;
 }
 const rtActiva=(dep,cod)=>rtEntradas().find(e=>e.x.dep===dep&&String(e.x.codigo)===String(cod))||null;
-function rtFiltroDef(){return esLogR()&&!verConta()?"ok":"todos"}
+function rtFiltroDef(){return "todos"}
 function rtVisibles(){
   const f=rtFiltro||rtFiltroDef(),q=norm(($("#rt-q")||{}).value||""),dp=($("#rt-dep")||{}).value||"";
   return rtEntradas().filter(e=>{
@@ -10727,7 +10728,7 @@ function renderRuta(){
   // Filtros
   const f=rtFiltro||rtFiltroDef();
   const chips=vc?[["todos","Todos"],["pend","Por aprobar"],["ret","Retenidos"],["ok","Aprobados"],["hoy","Salen hoy"]]
-    :lg?[["ok","Autorizados"],["hoy","Salen hoy"],["todos","Todos"]]:[];
+    :lg?[["todos","Todos"],["ok","Autorizados"],["hoy","Salen hoy"]]:[];
   $("#rt-filtros").innerHTML=chips.map(([v,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-rtf="${v}" aria-pressed="${f===v}">${t}</button>`).join("");
   $("#rt-dep").hidden=misDeps().length<2;
   const vis=rtVisibles(),todas=rtEntradas(),hoy=hoyYmd();
@@ -10763,7 +10764,7 @@ function rtFila(e){
     const estado=e.cr?`<div class="rt-est ret">✕ Cliente retenido</div>${vc?`<div class="note">${esc(e.cr.motivo||"")}</div>`:""}${pa?`<button class="btn small" data-libcli="${esc(e.cli.id)}">Liberar cliente</button>`:""}`
       :e.est==="ret"?`<div class="rt-est ret">✕ ${vc?esc((e.live.find(it=>it.est==="ret").con||{}).motivo||"Retenido"):"Retenido por Contabilidad"}</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">✓ Aprobar</button></div>`:""}`
       :e.est==="ok"?`<div class="rt-est ok">✓ Aprobado</div>${pa?`<button class="linkbtn note" data-rta="pend|${esc(e.id)}">quitar aprobación</button>`:""}`
-      :`<div class="rt-est pend">Por aprobar</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">✓ Aprobar</button><button class="btn small danger" data-rtr="${esc(e.id)}">Retener</button></div>`:""}`;
+      :`<div class="rt-est pend">${vc?"Por aprobar":"⏳ Esperando Contabilidad"}</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">✓ Aprobar</button><button class="btn small danger" data-rtr="${esc(e.id)}">Retener</button></div>`:""}`;
     const mA=rtMontoAuto(e);
     const cobro=pa?`<div class="aph" style="margin-top:6px">Cobro</div>${rtMontoHtml(e)}${mA.todoCredito?"":`<div class="chips">${COBROS.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-rtcob="${k}|${esc(e.id)}" aria-pressed="${!!cob[k]}">${t}</button>`).join("")}</div>`}
         <div style="display:flex;gap:6px;flex-wrap:wrap"><input class="rt-cnota" data-eid="${esc(e.id)}" maxlength="160" placeholder="Indicación (ej.: pagan en efectivo)" value="${esc(cob.nota||"")}"></div>`
@@ -10781,7 +10782,7 @@ function rtFila(e){
   const espAv=pm&&esp?`<div class="note" style="color:var(--bad);font-weight:600">🔒 Ventas dice: sale desde ${esc(fechaCorta(esp))}. No se puede marcar para hoy.</div>`:"";
   const todasHoy=pm&&nOk>0&&!(esp&&!e.salen.length)?`<label class="rt-pf" style="border-style:dashed"><input type="checkbox" class="rt-hoyall" data-eid="${esc(e.id)}" ${e.salen.length===nOk?"checked":""}> <b>Todas salen hoy</b></label>`:"";
   const extra=e.extra.length&&puedeDet(x.dep)?`<div class="note">+ ${e.extra.length} proforma${e.extra.length==1?"":"s"} nueva${e.extra.length==1?"":"s"} sin incluir (${e.extra.map(it=>esc(it.n)).join(", ")}) · <button class="linkbtn" data-rtc="${esc(x.dep)}|${esc(x.codigo)}">agregar</button></div>`:"";
-  return `<div class="aprow rt-row ${e.est}" style="${verCobro()?"":"grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"}">
+  return `<div class="aprow rt-row ${e.est}${e.est==="pend"&&!vc?" tenue":""}" style="${verCobro()?"":"grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"}">
     <div style="min-width:0;display:grid;gap:4px">
       <div><b style="font-size:17px">${esc(e.nombre)}</b> <span class="note mono">N.º ${esc(x.codigo||"")}</span> <span class="kc ${x.dep==="P"?"pend":"mut"}">${DEP_TXT[x.dep]||""}</span></div>
       <div class="note"><span class="dot" style="--c:${r?rutaColor(r.id):"var(--muted)"};display:inline-block;margin-right:4px"></span>${r?esc(r.nombre):"Sin ruta"}</div>
@@ -11690,7 +11691,7 @@ const GUIAS={
   ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",60.0],
   ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",68.4]]},
  rutaLog:{titulo:"Ruta: lo que sale hoy",para:"Logística y Despacho",tab:"aprobar",video:V(5,"05-rutas"),desde:39.1,pasos:[
-  ["Aquí ve solo lo que Contabilidad ya autorizó, con el cobro que indicó.",39.1],
+  ["Aquí ve todo lo que Ventas mandó a Ruta: <b>tenue</b> = esperando Contabilidad · <b>verde</b> = aprobado, con el cobro que indicó · <b>rojo</b> = retenido.",39.1],
   ["Marque lo que sale hoy: una por una, o todo junto con <b>Seleccionar todo</b>. Si Ventas puso «sale desde» otro día, la casilla queda bloqueada con candado.",39.1],
   ["Lea las <b>notas fijas</b> de arriba antes de armar las rutas."],
   ["Después vaya a la pestaña <b>Rutas</b> para cerrar cada ruta.",50.6]]},
