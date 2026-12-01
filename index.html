@@ -280,6 +280,8 @@ section[data-view]{display:grid;gap:20px}
 
 /* Hoja de mover */
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.rx-conf .rx-conf-ubic{font:800 64px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;padding:14px;border-radius:14px;background:#fff3bf;color:#1b1b1b;border:3px solid #f59f00}
+.rx-conf .rx-conf-ok{font-size:20px;padding:16px}
 .sheet .box{background:var(--panel);border-radius:14px;padding:18px;width:min(520px,100%);display:grid;gap:14px;margin-bottom:env(safe-area-inset-bottom,0px)}
 .sheet .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .sheet .mv{border:2px solid var(--c);border-radius:10px;padding:12px;background:transparent;font-weight:700;font-family:var(--display);font-size:20px;text-transform:uppercase;cursor:pointer;min-height:52px}
@@ -2022,6 +2024,7 @@ $("#rx-timb").addEventListener("click",e=>{const b=e.target.closest("[data-timb]
 const timbTag=o=>o&&o.timbrado===true?'<span class="tg-timb">Timbrado</span>':o&&o.timbrado===false?'<span class="tg-notimb">No timbrado</span>':"";
 $("#rxform").addEventListener("submit",async e=>{
   e.preventDefault();
+  if(rxPorConfirmar){const sh=$("#sheet");if(sh&&!sh.hidden)return;rxPorConfirmar=null}   // primero confirmar dónde dejó el anterior
   const err=$("#rx-err");err.textContent="";
   const proforma=$("#rx-prof").value.trim();
   const nombre=$("#rx-cli").value.trim();
@@ -2061,11 +2064,38 @@ $("#rxform").addEventListener("submit",async e=>{
 
     showResult(ultimaOrden);
     $("#rx-prof").value="";$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=1;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
-    renderNuevoCliente();$("#rx-prof").focus();
+    renderNuevoCliente();
     await mandarImprimir(ultimaOrden);
+    confirmarAcomodo(ultimaOrden);
   }catch(x){fail(x)}
 });
 let ultimaOrden=null;
+/* Después de registrar: el alistador ve en grande dónde acomodar el pedido y confirma con un toque que lo dejó ahí.
+   Hasta que confirme no puede registrar otro. Si el cliente no tiene ubicación, escribe dónde lo dejó. */
+let rxPorConfirmar=null;
+function confirmarAcomodo(o){
+  rxPorConfirmar=o.id;const sh=$("#sheet"),r=rutaById(o.ruta),sin=!o.ubic;
+  sh.innerHTML=`<div class="box rx-conf" role="dialog" aria-modal="true" aria-label="Confirmar acomodo" style="border-top:10px solid ${rutaColor(o.ruta)};text-align:center">
+    <div class="eyebrow">Proforma <span class="mono">${esc(o.proforma)}</span> registrada · ${esc(o.cliente)}</div>
+    <div style="font-size:20px;font-weight:700">${sin?"Este cliente no tiene ubicación de acomodo":"Deje el pedido en"}</div>
+    ${sin?`<div class="note" style="font-weight:700">Pregúntele a Carlos dónde dejarlo y escríbalo aquí:</div><input id="rxc-ubic" class="code" autocomplete="off" placeholder="ej. C7" style="text-transform:uppercase;font-size:28px;text-align:center">`
+      :`<div class="rx-conf-ubic">${esc(o.ubic)}</div>`}
+    <div class="note">${r?esc(r.nombre):"Pendiente de ruta"} · ${o.bultos} caja${o.bultos==1?"":"s"}</div>
+    <div id="rxc-err" class="err" role="alert"></div>
+    <button type="button" class="btn primary rx-conf-ok" data-rxconf>✓ Ya lo dejé${sin?" ahí":" en "+esc(o.ubic)}</button></div>`;
+  sh.hidden=false;
+  sh.onclick=async e=>{
+    const b=e.target.closest("[data-rxconf]");if(!b)return;   // tocar afuera no cierra: hay que confirmar
+    let ubic=o.ubic;
+    if(sin){ubic=normUbic($("#rxc-ubic").value);if(!ubic){$("#rxc-err").textContent="Escriba dónde dejó el pedido.";$("#rxc-ubic").focus();return}}
+    b.disabled=true;
+    try{await patch("ordenes",o.id,{...(sin?{ubic}:{}),acomodoOk:Date.now(),acomodoPor:o.alistador||""});
+      if(ultimaOrden&&ultimaOrden.id===o.id){ultimaOrden={...ultimaOrden,ubic};showResult(ultimaOrden)}
+      rxPorConfirmar=null;sh.hidden=true;sh.onclick=null;toast(`Acomodado en ${ubic}`);$("#rx-prof").focus()}
+    catch(x){b.disabled=false;fail(x)}
+  };
+  setTimeout(()=>{const i=$("#rxc-ubic")||sh.querySelector("[data-rxconf]");if(i)i.focus()},50);
+}
 let rxCjT=null;
 function showResult(o){
   const r=rutaById(o.ruta);
@@ -2331,7 +2361,7 @@ function openMove(id){
   };
   sh.querySelector("[data-x]").focus();
 }
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("#sheet").hidden=true;$("#qres").hidden=true}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!rxPorConfirmar)$("#sheet").hidden=true;$("#qres").hidden=true}});
 
 const closeRut={};
 function ruteroCierre(rid){
@@ -8913,7 +8943,7 @@ const GUIAS={
  recibir:{titulo:"Recibir pedidos",para:"Alistadores",tab:"recibir",video:V(4,"04-recibir"),pasos:[
   ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",8.7],
   ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",17.9],
-  ["Toque <b>Registrar</b>. Le dice en qué estante (lugar de acomodo) dejarlo. Las etiquetas están apagadas mientras no haya impresora.",27.1],
+  ["Toque <b>Registrar</b>. Le sale en grande el lugar de acomodo del cliente: deje ahí el pedido y toque <b>Ya lo dejé</b>. Hasta confirmarlo no puede registrar otro.",27.1],
   ["Abajo ve lo registrado hoy. Al registrar, el pedido deja de verse oscuro en Rutas.",36.4]]},
  facturar:{titulo:"Facturación",para:"Facturación",tab:"facturar",video:V(6,"06-facturacion"),pasos:[
   ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta.",10.2],
