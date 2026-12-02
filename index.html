@@ -200,6 +200,7 @@ section[data-view]{display:grid;gap:20px}
 .ap2 .ap-vnota{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:15px}
 .rt-row.ret{background:color-mix(in srgb,var(--bad) 9%,transparent)}.rt-row.ok{background:color-mix(in srgb,var(--ok) 10%,transparent)}.rt-row.tenue{background:color-mix(in srgb,var(--muted) 8%,transparent)}.rt-row.tenue>*{opacity:.6}.rt-row.tenue:hover>*{opacity:.85}
 .rt-row{padding-left:10px;border-left:4px solid transparent}
+.nf-permiso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:900;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:min(760px,94vw);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-weight:600}
 .rc-card{display:grid;gap:12px;border-top:8px solid var(--ok);margin-bottom:14px}.rc-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .rc-cli{font-size:26px;margin:2px 0 0}.rc-monto{display:grid;text-align:right;font:700 38px/1.05 "JetBrains Mono",ui-monospace,monospace;color:var(--ok)}.rc-monto .note{font:600 13px/1.2 inherit;font-family:Barlow,system-ui,sans-serif}
 .rc-formas button{font-size:17px;padding:10px 16px}.rc-btn-ok{font-size:19px;padding:14px 22px;justify-self:start}.rc-hoy summary{cursor:pointer}
@@ -1775,7 +1776,7 @@ function render(){
   if(tab==="facturar")renderFact();
   if(tab==="recepcion")renderRecep();
   {const tr=$("#t-recepcion");if(tr){const n=recepGrupos().length;tr.innerHTML="Recepción"+(n?`<span class="count">${n}</span>`:"")}}
-  avisarRecep();
+  avisarRecep();avisarCobrados();notifBarra();rcVigiaOculta();
   if(tab==="carga")renderCarga();
   if(tab==="aprobar"&&apVista==="conta"&&verConta())renderContab();
   if(tab==="ajustes"){renderAjustes();renderAjustesCalle();renderRespaldo()}
@@ -7416,15 +7417,68 @@ async function quitarRecepAviso(oid){const o=S.ordenes[oid];if(!o||!recepAviso(o
   os.forEach(z=>{z.recep=null});render();rev=null;refrescar();toast("Aviso quitado")}
 /* Pantalla de Recepción */
 const RC_ST={};let rcVistos=null,rcAudio=null;
+/* Avisos que se notan aunque la herramienta esté minimizada:
+   1) aviso de Windows (globito en la esquina), 2) el sonido se repite cada 30 s y el nombre de la pestaña parpadea
+   hasta que Nicole mire la pestaña Recepción, 3) Recepción revisa el servidor cada 15 s aunque esté minimizada. */
+const esRecepSolo=()=>!!sesion&&yo("recepcion")&&!yo("ajustes");
+const esFactSolo=()=>!!sesion&&yo("facturar")&&!yo("ajustes");
+function notifPuede(){return "Notification" in window&&Notification.permission==="granted"}
+function notificar(titulo,cuerpo,tag,irA){
+  if(!notifPuede())return;
+  try{const n=new Notification(titulo,{body:cuerpo,tag:tag||undefined,renotify:!!tag,requireInteraction:true});
+    n.onclick=()=>{try{window.focus()}catch(e){}if(irA&&permitido(irA))setTab(irA);n.close()}}catch(e){}
+}
+function rcSonido(){
+  try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const ac=rcAudio||(rcAudio=new A());if(ac.state==="suspended")ac.resume().catch(()=>{});const t=ac.currentTime;
+    [0,0.2,0.4].forEach((d,k)=>{const os=ac.createOscillator(),gn=ac.createGain();os.frequency.value=[784,988,1175][k];gn.gain.setValueAtTime(0.0001,t+d);gn.gain.exponentialRampToValueAtTime(0.3,t+d+0.02);gn.gain.exponentialRampToValueAtTime(0.0001,t+d+0.18);os.connect(gn);gn.connect(ac.destination);os.start(t+d);os.stop(t+d+0.2)})}catch(e){}
+}
+const RC_MIRADOS=new Set();let rcUltSon=0,rcTitT=null,rcTitBase=null;
+const rcMirando=()=>tab==="recepcion"&&document.visibilityState==="visible";
+function rcSinMirar(){return recepGrupos().filter(g=>!RC_MIRADOS.has(g.g))}
+function rcTitulo(n){
+  if(!n){if(rcTitT){clearInterval(rcTitT);rcTitT=null}if(rcTitBase!==null){document.title=rcTitBase;rcTitBase=null}return}
+  if(rcTitBase===null)rcTitBase=document.title;
+  const txt=`🔔 (${n}) Cobro pendiente`;
+  if(!rcTitT){let on=false;rcTitT=setInterval(()=>{on=!on;document.title=on?txt:(rcTitBase||"Despacho y Rutas")},1000)}
+}
 function avisarRecep(){
-  if(!sesion||!yo("recepcion")||yo("ajustes")){rcVistos=null;return}
-  const gs=recepGrupos().map(g=>g.g);
-  if(rcVistos===null){rcVistos=new Set(gs);return}
-  const nuevos=gs.filter(g=>!rcVistos.has(g));gs.forEach(g=>rcVistos.add(g));
-  if(!nuevos.length)return;
-  const g=recepGrupos().find(x=>x.g===nuevos[0]);
-  toast(nuevos.length===1&&g?`🔔 Llegó ${sinEj(g.cliente)}: cobrar ${colon(g.total)}`:`🔔 ${nuevos.length} clientes nuevos por cobrar`);
-  try{const A=window.AudioContext||window.webkitAudioContext;if(A){const ac=rcAudio||(rcAudio=new A()),t=ac.currentTime;[0,0.2,0.4].forEach((d,k)=>{const os=ac.createOscillator(),gn=ac.createGain();os.frequency.value=[784,988,1175][k];gn.gain.setValueAtTime(0.0001,t+d);gn.gain.exponentialRampToValueAtTime(0.3,t+d+0.02);gn.gain.exponentialRampToValueAtTime(0.0001,t+d+0.18);os.connect(gn);gn.connect(ac.destination);os.start(t+d);os.stop(t+d+0.2)})}}catch(e){}
+  if(!esRecepSolo()){rcVistos=null;rcTitulo(0);return}
+  const gs=recepGrupos();
+  if(rcMirando())gs.forEach(g=>RC_MIRADOS.add(g.g));
+  if(rcVistos===null)rcVistos=new Set();
+  const nuevos=gs.filter(g=>!rcVistos.has(g.g));gs.forEach(g=>rcVistos.add(g.g));
+  if(nuevos.length){
+    const g=nuevos[0];
+    toast(nuevos.length===1?`🔔 Llegó ${sinEj(g.cliente)}: cobrar ${colon(g.total)}`:`🔔 ${nuevos.length} clientes nuevos por cobrar`);
+    nuevos.forEach(x=>notificar(`🔔 Cobrar ${colon(x.total)}`,`Llegó ${sinEj(x.cliente)}. Facturas: ${x.os.map(o=>o.recep.factura||o.proforma).join(", ")}. Avisó ${x.por||"Facturación"}.`,"rc_"+x.g,"recepcion"));
+    rcSonido();rcUltSon=Date.now();
+  }
+  const pend=rcSinMirar().length;rcTitulo(pend);
+  if(pend&&!nuevos.length&&Date.now()-rcUltSon>=30000){rcSonido();rcUltSon=Date.now()}
+}
+setInterval(()=>{if(esRecepSolo())avisarRecep()},5000);
+document.addEventListener("visibilitychange",()=>{if(esRecepSolo())avisarRecep()});
+// Facturación: aviso cuando Recepción cobró
+let rcCobVistos=null;
+function avisarCobrados(){
+  if(!esFactSolo()){rcCobVistos=null;return}
+  const pag=Object.values(S.ordenes).filter(o=>o.recep&&o.recep.estado==="pagado"&&Date.now()-(Number(o.recep.pagoTs)||0)<15*60000);
+  const ids=[...new Set(pag.map(o=>o.recep.grupo||o.id))];
+  if(rcCobVistos===null){rcCobVistos=new Set(ids);return}
+  ids.filter(g=>!rcCobVistos.has(g)).forEach(g=>{rcCobVistos.add(g);const os=pag.filter(o=>(o.recep.grupo||o.id)===g),r=os[0].recep,tot=os.reduce((s,o)=>s+(Number(o.recep.monto)||0),0);
+    const quien=String(r.pagoPor||"Recepción").split(/[\s(]+/)[0];
+    toast(`✓ ${quien} ya cobró ${colon(tot)} a ${sinEj(os[0].cliente)}`);
+    notificar(`✓ ${quien} ya cobró ${colon(tot)}`,`${sinEj(os[0].cliente)} · ${RC_FORMAS_N[r.forma]||""}${r.retira?" · retiró "+r.retira:""}`,"rcp_"+g,"facturar")});
+}
+// Permiso para los avisos de Windows: se pide una sola vez por computadora, con un botón (el navegador lo exige)
+function notifBarra(){
+  let el=$("#nf-permiso");const quiere=(esRecepSolo()||esFactSolo())&&"Notification" in window&&Notification.permission==="default";
+  if(!quiere){if(el)el.remove();return}
+  if(el)return;
+  el=document.createElement("div");el.id="nf-permiso";el.className="nf-permiso";
+  el.innerHTML=`<span>🔔 Para que le lleguen los avisos aunque la herramienta esté minimizada, actívelos una sola vez en esta computadora.</span><button type="button" class="btn small primary" data-nfperm>Activar avisos de Windows</button>`;
+  document.body.appendChild(el);
+  el.querySelector("[data-nfperm]").onclick=async()=>{try{const p=await Notification.requestPermission();if(p==="granted"){toast("Listo: los avisos le van a salir en la esquina de la pantalla.");notificar("🔔 Avisos activados","Así le van a llegar los avisos de la herramienta.","prueba")}else toast("El navegador no dio permiso. Puede activarlo en el candado de la barra de dirección.")}catch(e){}rcSonido();notifBarra()};
 }
 function renderRecep(){
   const box=$("#recep");if(!box)return;
@@ -8973,6 +9027,13 @@ async function gasArrancar(){
   let info=null;try{info=await gcall("apiInicio")}catch(e){}
   gasPantalla(info&&info.hayAdmin===false?"primera":"login",info?"":"Sin conexión. Revise el internet y recargue la página.");
 }
+/* Recepción minimizada: el navegador frena los temporizadores de las pestañas ocultas; un «worker» no se frena */
+let rcWorker=null;
+function rcVigiaOculta(){
+  if(rcWorker||!esRecepSolo())return;
+  try{rcWorker=new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(1),15000)"],{type:"text/javascript"})));
+    rcWorker.onmessage=()=>{if(document.hidden&&esRecepSolo()&&gasToken)refrescar()}}catch(e){}
+}
 /* Cada cuánto pregunta cada pantalla al servidor (cuenta gmail: menos llamadas = más margen con los límites de Google). */
 const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=["alisto","recibir"];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
@@ -8980,7 +9041,7 @@ function gasEntrar(p){
   gasUsuario=p;gasActor=null;sesion=gasSesionBase();actorRecuperar();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
-  if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?SONDEO_OCULTA:(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
+  if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?(esRecepSolo()?SONDEO_MS:SONDEO_OCULTA):(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refrescar()})}
 }
 function gasSalir(msg){
@@ -9245,7 +9306,8 @@ const GUIAS={
   ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5],
   ["Si el cliente que retira <b>paga de una vez</b> (contado), facture y toque <b>Facturado · avisar a Nicole</b>: revise la factura y el monto, y a Recepción le llega el aviso para cobrarle. Cuando Nicole cobra, a usted le sale en verde un minuto y se quita.",null]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
-  ["Cuando Facturación le avisa que llegó un cliente, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido."],
+  ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
+  ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],
   ["Cobre y escoja cómo pagó: <b>Efectivo</b>, <b>Tarjeta</b> o <b>SINPE</b>."],
   ["Anote el <b>nombre de quien retira</b> y toque <b>Listo, ya pagó</b>. A Facturación le sale que usted ya cobró."],
   ["Abajo, en <b>Cobrados hoy</b>, ve todo lo que cobró y cuánto por forma de pago. El efectivo se entrega a Contabilidad en el cierre de entregas en bodega."]]},
