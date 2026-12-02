@@ -1203,7 +1203,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
             <div><button class="btn" id="cl-import">Importar lista</button></div>
           </div>
         </details>
-        <div class="improw"><label class="btn small" style="position:relative;overflow:hidden">Importar clientes (Excel)<input type="file" id="cl-file" accept=".xlsx,.xls,.csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><button type="button" class="btn small" data-formato>Descargar formato de Excel</button><span class="note">Número, nombre, ruta, contado o crédito y plazo.</span></div>
+        <div class="improw"><label class="btn small" style="position:relative;overflow:hidden">Importar clientes (Excel)<input type="file" id="cl-file" accept=".xlsx,.xls,.csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><button type="button" class="btn small" data-formato>Descargar formato de Excel</button><button type="button" class="btn small" data-cliubic>Descargar clientes y ubicaciones (Excel)</button><span class="note">Número, nombre, ruta, contado o crédito y plazo.</span></div>
         <input id="cl-filter" type="search" placeholder="Filtrar clientes" style="padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)">
         <div class="clilist" id="cl-list"></div>
       </div>
@@ -2932,6 +2932,19 @@ function renderAutFact(){
 
  
 let xlsxCompleto=false;
+/* Listado completo de clientes con su ubicación de acomodo (tenga o no), para Gerencia. */
+async function descargarClientesUbic(){
+  if(!await cargarXLSX()){toast("Para hacer el Excel hace falta internet");return}
+  const orden=S.rutas.map(r=>r.id);
+  const l=Object.values(S.clientes).filter(c=>!c.ejemplo&&c.codigo).map(c=>{const r=rutaById(c.ruta);return {c,r,dep:/^P/.test(String(c.codigo))?"Perfumería":"Bodega"}})
+    .sort((a,b)=>a.dep.localeCompare(b.dep)||((a.r?orden.indexOf(a.r.id):999)-(b.r?orden.indexOf(b.r.id):999))||String(a.c.nombre).localeCompare(String(b.c.nombre),"es"));
+  const filas=l.map(x=>[String(x.c.codigo),x.c.nombre||"",x.dep,x.r?x.r.nombre:"Sin ruta",x.c.acomodo||"",x.c.acomodo?"":"Sin ubicación"]);
+  const ws=XLSX.utils.aoa_to_sheet([["N.º cliente","Cliente","Sistema","Ruta","Ubicación de acomodo","Nota"],...filas]);
+  ws["!cols"]=[{wch:12},{wch:44},{wch:12},{wch:30},{wch:22},{wch:14}];ws["!autofilter"]={ref:"A1:F"+(filas.length+1)};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Clientes");
+  XLSX.writeFile(wb,`Clientes y ubicaciones de acomodo ${ymd(Date.now())}.xlsx`);
+  toast(`${filas.length} clientes · ${filas.filter(f=>!f[4]).length} sin ubicación`)}
+document.addEventListener("click",e=>{if(e.target.closest("[data-cliubic]"))descargarClientesUbic()});
 async function cargarXLSX(completo){if(window.XLSX&&(!completo||xlsxCompleto))return true;return await new Promise(res=>{const sc=document.createElement("script");sc.src="https:/\/cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";sc.onload=()=>{xlsxCompleto=true;res(!!window.XLSX)};sc.onerror=()=>res(false);document.head.appendChild(sc)})}
  
 async function leerExcel(file){
