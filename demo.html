@@ -10979,6 +10979,12 @@ function fijasHoyHtml(){const d=new Date().getDay();
   const fj=Object.values(S.panel||{}).filter(x=>x.tipo==="fija"&&x.texto&&fijaHoy(x,d)).sort((a,b)=>(a.orden||0)-(b.orden||0)||(a.ts||0)-(b.ts||0));
   if(!fj.length)return "";
   return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}</div>`}
+/* Reloj de 12 horas (a. m. / p. m.) para Ventas: tres listas que guardan la hora como «16:30». */
+function hora12Html(id,v){const [H,M]=String(v||"16:00").split(":").map(Number),pm=H>=12,h12=H%12||12,m=Math.round((M||0)/5)*5%60;
+  const sel=(k,ops,cur,lab)=>`<select id="${id}-${k}" aria-label="${lab}" style="padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:16px">${ops.map(([val,t])=>`<option value="${val}" ${String(val)===String(cur)?"selected":""}>${t}</option>`).join("")}</select>`;
+  return `<span id="${id}" class="hora12" style="display:inline-flex;gap:4px;align-items:center">${sel("h",[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[n,n]),h12,"Hora")}<b>:</b>${sel("m",Array.from({length:12},(_,i)=>[i*5,pad(i*5)]),m,"Minutos")}${sel("ap",[["am","a. m."],["pm","p. m."]],pm?"pm":"am","a. m. o p. m.").replace('style="','style="min-width:84px;')}</span>`}
+function hora12Val(id){const h=Number(($("#"+id+"-h")||{}).value),m=Number(($("#"+id+"-m")||{}).value)||0,ap=($("#"+id+"-ap")||{}).value;if(!h)return "";
+  const H=(h%12)+(ap==="pm"?12:0);return pad(H)+":"+pad(m)}
 const RT_COLORES={rojo:["Rojo","var(--bad)"],naranja:["Naranja","#f97316"],amarillo:["Amarillo","#eab308"],verde:["Verde","var(--ok)"],azul:["Azul","#3b82f6"],gris:["Gris","var(--muted)"]};
 const COBROS=[["efectivo","Efectivo"],["datafono","Llevar datáfono"],["sinpe","SINPE"],["transferencia","Transferencia"]];
 let rtFiltro=null,rtSel=null,rtSugQ="";
@@ -11102,7 +11108,7 @@ function rtPintarSel(){
     </div>
     <div class="field rt-prio" ${PRIO_ON?"":"hidden"}><label>Prioridad de alisto</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${[["","Normal"],["hora","🕓 Para una hora"],["urg","🚨 Urgente"]].map(([t,l])=>`<button type="button" class="chip" style="--c:${t==="urg"?"var(--bad)":t==="hora"?"#f59f00":"var(--ink)"}" data-rtp="${t}" aria-pressed="${((v.prio&&v.prio.tipo)||"")===t}">${l}</button>`).join("")}
-      <span id="rt-ph" ${v.prio&&v.prio.tipo==="hora"?"":"hidden"}><input id="rt-phora" type="time" value="${esc(v.prio&&v.prio.hora||"16:00")}" aria-label="Hora en que lo necesitan"> <input id="rt-pfecha" type="date" value="${esc(v.prio&&v.prio.fecha||ymd(Date.now()))}" aria-label="Día en que lo necesitan"></span>
+      <span id="rt-ph" ${v.prio&&v.prio.tipo==="hora"?"":"hidden"}>${hora12Html("rt-phora",v.prio&&v.prio.hora||"16:00")} <input id="rt-pfecha" type="date" value="${esc(v.prio&&v.prio.fecha||ymd(Date.now()))}" aria-label="Día en que lo necesitan"></span>
       <span class="note">Le sale de primero a Alisto.</span></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;justify-content:flex-end">
@@ -11205,7 +11211,7 @@ async function rtGuardarSel(){
   const pb=$("#rt-sel [data-rtp][aria-pressed=true]"),pt=pb?pb.dataset.rtp:"",vAnt=(act&&act.x.ventas&&act.x.ventas.prio)||null;
   let prio=null;
   if(pt==="urg")prio={tipo:"urg"};
-  if(pt==="hora"){const h=$("#rt-phora").value,f=$("#rt-pfecha").value||ymd(Date.now());if(!h){toast("Escoja la hora en que lo necesitan");$("#rt-phora").focus();return}prio={tipo:"hora",hora:h,fecha:f}}
+  if(pt==="hora"){const h=hora12Val("rt-phora"),f=$("#rt-pfecha").value||ymd(Date.now());if(!h){toast("Escoja la hora en que lo necesitan");$("#rt-phora").focus();return}prio={tipo:"hora",hora:h,fecha:f}}
   if(prio)prio.ts=vAnt&&vAnt.tipo===prio.tipo&&(vAnt.hora||"")===(prio.hora||"")&&(vAnt.fecha||"")===(prio.fecha||"")?vAnt.ts:Date.now();
   const prioNueva=!!(prio&&(!vAnt||vAnt.ts!==prio.ts));
   if(!pf.length){toast("Marque al menos una proforma");return}
