@@ -45,14 +45,14 @@ const GUIAS={
   ["En <b>Hoja de ruta</b> ve todo lo anotado, por ruta, para imprimir o guardar en PDF. El día de su fecha cada línea sale de la hoja y le aparece a Logística en Rutas. Si deja algo sin fecha más de 2 días, le llega un aviso para ponérsela."],
   ["Abajo queda su lista, como en la hoja del Drive: se queda hasta que usted la quite o la cambie, o hasta que la ruta en que salió se cierre con el chofer en Contabilidad. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
   nota:()=>(yo("ventasB")&&!yo("aprobarV")?"Usted solo ve clientes de <b>Bodega</b>. ":yo("aprobarV")&&!yo("ventasB")?"Usted solo ve clientes de <b>Perfumería</b>. ":"")+"Puede poner el detalle cuando tenga tiempo durante el día: no tiene que ser apenas crea la proforma."},
- conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(2,"02-contabilidad"),pasos:[
-  ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",12.0],
-  ["Si el pedido puede salir, toque <b>Aprobar</b>. Sin su aprobación no sale en ninguna ruta.",22.2],
-  ["Debajo indique cómo se cobra: efectivo, datáfono, SINPE o transferencia. El monto se llena solo con lo que dice Interakzion de las proformas que salen hoy; si es crédito, dice «no se cobra».",30.4],
-  ["Si falta un pago, toque <b>Retener</b> y escoja el motivo. Puede retener solo ese pedido o todos los del cliente.",40.0],
-  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). En cada una escoja los días en que le sale a Logística en Rutas, o «Siempre».",50.0],
-  ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",60.0],
-  ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",68.4]]},
+ conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(14,"14-contabilidad"),pasos:[
+  ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",43.3],
+  ["Si el pedido puede salir, toque <b>Aprobar</b>. Sin su aprobación no sale en ninguna ruta.",58.1],
+  ["Debajo indique cómo se cobra: efectivo, datáfono, SINPE o transferencia. El monto se llena solo con lo que dice Interakzion de las proformas que salen hoy; si es crédito, dice «no se cobra».",64.0],
+  ["Si falta un pago, toque <b>Retener</b> y escoja el motivo. Puede retener solo ese pedido o todos los del cliente.",74.2],
+  ["Arriba están las <b>notas fijas</b> (cobros de los viernes, garantías, clientes sin autorización). En cada una escoja los días en que le sale a Logística en Rutas, o «Siempre».",91.2],
+  ["En <b>Proformas por autorizar</b> ve todas las proformas de Interakzion, aunque Ventas no haya puesto el detalle.",114.8],
+  ["Cuando el chofer regresa, en <b>Rutas, choferes y cobros</b> toque <b>Cerrar con el chofer</b> y revise lo cobrado.",147.0]]},
  rutaLog:{titulo:"Ruta: lo que sale hoy",para:"Logística y Despacho",tab:"aprobar",video:V(5,"05-rutas"),desde:39.1,pasos:[
   ["Aquí ve todo lo que Ventas mandó a Ruta: <b>tenue</b> = esperando Contabilidad · <b>verde</b> = aprobado, con el cobro que indicó · <b>rojo</b> = retenido.",39.1],
   ["Marque lo que sale hoy: una por una, o todo junto con <b>Seleccionar todo</b>. Si Ventas puso «sale desde» otro día, la casilla queda bloqueada con candado.",39.1],
