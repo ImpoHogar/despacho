@@ -737,6 +737,19 @@ function nfAlisto_(lista) {
         texto: cli + ' fue aprobado' + fe + ' (pedido ' + (a.proforma || f.id.slice(2)) + '), pero tiene ' + n + ' pedido' + (n === 1 ? '' : 's') + ' esperando ser alistado' + (n === 1 ? '' : 's') + ' (' + det + '). Comuníquese con Dixon.' });
     });
   });
+  // Hoja de ruta: lo que Ventas anotó sin fecha y lleva más de 2 días sin cambiarse → aviso al vendedor que lo anotó
+  filas.forEach(function (f) {
+    if (f.col !== 'panel' || !f.data || f.data.tipo !== 'cli') return;
+    var v = f.data.ventas || {}, ts = Number(v.ts) || 0;
+    if (v.fecha || !(v.nota) || !ts || ahora - ts < 2 * 864e5 || ahora - ts > 30 * 864e5) return;
+    var vivo = (f.data.pf || []).some(function (k) { var x = porK[k]; return x && !(x.fa && x.fa !== '0') && !/factur/i.test(String(x.e || '')); });
+    if (!vivo) return;
+    var quien = personas.filter(function (p) { return String(p.id) === String(v.porId || ''); })[0];
+    if (!quien) return;
+    var cli = f.data.cliente || ('cliente ' + (f.data.codigo || ''));
+    avisos.push({ para: nfClave_(quien), tipo: 'hojaSinFecha', clave: 'hsf|' + f.id + '|' + ts, tab: 'aprobar',
+      titulo: 'Pedido sin fecha de salida', texto: 'Lo que anotó para ' + cli + ' en la Hoja de ruta lleva más de 2 días sin fecha. Póngale la fecha en que sale (Ventas y Contabilidad → Ruta → Editar detalle o proformas).' });
+  });
   PropertiesService.getScriptProperties().setProperty('NF_SIN', JSON.stringify({ ts: Date.now(), sin: sin }));
   if (!avisos.length) return;
   var lock = bloquear_();
@@ -3343,6 +3356,7 @@ section[data-view]{display:grid;gap:20px}
 .rt-pf input,.rt-pfl input{width:20px;height:20px;flex:none}
 .fija-dias{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 6px 14px}.fija-dias .chip{padding:3px 9px;font-size:12px}
 .fijas-hoy{display:grid;gap:6px;margin:0 0 12px}
+.hoja-t{width:100%;border-collapse:collapse;font-size:14px}.hoja-t th,.hoja-t td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}.hoja-t th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.hoja-g{margin-top:6px;overflow-x:auto}.hoja-g h3{font-size:18px;margin:8px 0 4px}
 .rt-fija{display:flex;gap:8px;align-items:center;border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:8px;padding:6px 8px}
 .rt-fija .rt-ftxt{flex:1;min-width:0;border:0;background:transparent;font-weight:700;font-size:15px;color:inherit;padding:4px}
 .rt-fija select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--sunk)}
@@ -4062,6 +4076,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
       <div><h2 style="font-size:30px">Aprobación de Ventas y Contabilidad</h2><div class="note" id="ap-nota"></div></div>
       <div class="chips" id="ap-vista" hidden>
         <button type="button" class="chip" style="--c:var(--ink)" data-av="ruta">Ruta</button>
+        <button type="button" class="chip" style="--c:var(--ink)" data-av="hoja">Hoja de ruta</button>
         <button type="button" class="chip" style="--c:var(--ink)" data-av="prof">Proformas por autorizar</button>
         <button type="button" class="chip" style="--c:var(--ink)" data-av="conta">Rutas, choferes y cobros</button>
       </div>
@@ -4089,6 +4104,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
         <div id="rt-list"></div>
       </div>
     </div>
+    <div id="ap-hojav" class="panel" style="display:grid;gap:12px" hidden></div>
     <div id="ap-prof" style="display:grid;gap:16px">
       <div class="panel" style="display:grid;gap:12px">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -10824,16 +10840,51 @@ function apVisibles(){
     return true;
   }).sort((a,b)=>(a.f+a.h).localeCompare(b.f+b.h)||a.n.localeCompare(b.n,"es",{numeric:true}));
 }
+/* Hoja de ruta (como la hoja del Drive): solo lo que anota Ventas. Ven: Ventas (su departamento) y Gerencia.
+   Una línea se queda aquí hasta el día de su fecha («sale desde»); ese día sale de la hoja y a Logística le aparece en Rutas.
+   Las que no tienen fecha se quedan; con más de 2 días sin fecha se le avisa al vendedor. */
+const hojaPuede=()=>yo("ajustes")||misDeps().some(puedeDet);
+const HOJA_SIN_FECHA=2*864e5;
+function hojaLineas(){const hoy=hoyYmd(),out=[];
+  for(const en of rtEntradas()){const v=en.x.ventas||{};if(!(v.nota||v.fecha))continue;
+    const r=en.cli?rutaById(en.cli.ruta):null;out.push({en,v,r,paraHoy:!!v.fecha&&v.fecha<=hoy,viejaSinFecha:!v.fecha&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
+  return out}
+const fechaLarga=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS_L[d.getDay()]+" "+f.slice(8,10)+"/"+f.slice(5,7)};
+function hojaFilaHtml(l,imp){const v=l.v,en=l.en;
+  return `<tr><td><b>${esc(en.nombre)}</b> <span class="note">N.º ${esc(en.x.codigo)} · ${en.x.dep==="P"?"Perfumería":"Bodega"}</span></td>
+    <td class="mono">${en.live.map(it=>esc(it.n)).join(", ")}</td>
+    <td>${esc(v.nota||"")}${l.viejaSinFecha&&!imp?` <span class="kc warn" title="Más de 2 días sin fecha: se le avisa al vendedor">⚠ sin fecha</span>`:""}</td>
+    <td>${v.fecha?esc(fechaLarga(v.fecha)):"<span class=\"note\">Sin fecha</span>"}</td>
+    <td class="note">${esc(v.por||"")}${v.ts?" · "+esc(fechaCorta(ymd(v.ts))):""}</td></tr>`}
+function hojaTablaHtml(ls,imp){
+  const gs=new Map();ls.forEach(l=>{const k=l.r?l.r.id:"_";if(!gs.has(k))gs.set(k,[]);gs.get(k).push(l)});
+  const orden=S.rutas.map(r=>r.id),keys=[...gs.keys()].sort((a,b)=>(a==="_"?999:orden.indexOf(a))-(b==="_"?999:orden.indexOf(b)));
+  return keys.map(k=>{const r=rutaById(k),l=gs.get(k).sort((a,b)=>(a.v.fecha||"9999").localeCompare(b.v.fecha||"9999")||String(a.en.nombre).localeCompare(b.en.nombre,"es"));
+    return `<div class="hoja-g"><h3 style="${imp?"":`border-left:8px solid ${r?rutaColor(r.id):"var(--muted)"};padding-left:8px`}">${esc(r?r.nombre:"Sin ruta")} <span class="note">· ${l.length} cliente${l.length==1?"":"s"}</span></h3>
+      <table class="hoja-t"><thead><tr><th>Cliente</th><th>Proformas</th><th>Detalle de Ventas</th><th>Sale desde</th><th>Anotó</th></tr></thead><tbody>${l.map(x=>hojaFilaHtml(x,imp)).join("")}</tbody></table></div>`}).join("")}
+function renderHoja(){const box=$("#ap-hojav");if(!box)return;
+  const ls=hojaLineas().filter(l=>!l.paraHoy),sinF=ls.filter(l=>l.viejaSinFecha).length;
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <div><div class="eyebrow">Hoja de ruta · ${ls.length} cliente${ls.length==1?"":"s"}</div><div class="note">Se llena sola con lo que anota Ventas en Ruta. El día de su fecha cada línea sale de aquí y le aparece a Logística en Rutas.${sinF?` <b style="color:var(--warn)">${sinF} con más de 2 días sin fecha.</b>`:""}</div></div>
+      <button type="button" class="btn small" data-hojaimp>🖨 Imprimir o guardar PDF</button></div>
+    ${ls.length?hojaTablaHtml(ls,false):`<div class="note">No hay nada anotado para otro día. Cuando Ventas agregue un cliente a Ruta con su detalle, aparece aquí.</div>`}`}
+function hojaImprimir(){const ls=hojaLineas().filter(l=>!l.paraHoy);const w=window.open("","_blank");if(!w){toast("Permita las ventanas emergentes para imprimir");return}
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Hoja de ruta · ${esc(fechaLarga(hoyYmd()))}</title><style>body{font:13px/1.35 system-ui,Arial,sans-serif;margin:18px;color:#111}h1{font-size:20px;margin:0 0 4px}h3{font-size:15px;margin:16px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:12px}.note{color:#555;font-size:12px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}@media print{.hoja-g{break-inside:avoid}}</style></head><body>
+    <h1>ImpoHogar · Hoja de ruta</h1><div class="note">Impresa el ${esc(fechaLarga(hoyYmd()))} · solo lo que anotó Ventas · ${ls.length} clientes</div>${hojaTablaHtml(ls,true)||"<p>No hay nada anotado.</p>"}
+    <script>onload=()=>{print()}<\/script></body></html>`);w.document.close()}
+document.addEventListener("click",e=>{if(e.target.closest("[data-hojaimp]"))hojaImprimir()});
 function renderAprobar(){
   const box=$("#ap-list");if(!box)return;
   const ae=document.activeElement;if(ae&&box.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))return;
   const vc=verConta(),vs=esVentasSolo();
-  const vistas={ruta:true,prof:vc||yo("aprobarV"),conta:vc};
+  const vistas={ruta:true,hoja:hojaPuede(),prof:vc||yo("aprobarV"),conta:vc};
   if(!vistas[apVista])apVista="ruta";
   $("#ap-vista").hidden=Object.values(vistas).filter(Boolean).length<2;
   document.querySelectorAll("#ap-vista [data-av]").forEach(b=>{b.hidden=!vistas[b.dataset.av];b.setAttribute("aria-pressed",String(b.dataset.av===apVista))});
   $("#ap-prof").hidden=apVista!=="prof";
   $("#ap-rutav").hidden=apVista!=="ruta";
+  $("#ap-hojav").hidden=apVista!=="hoja";
+  if(apVista==="hoja"){$("#ap-nota").innerHTML="Lo que Ventas anotó para despacho, por ruta. Cada línea sale de aquí el día de su fecha y le aparece a Logística en Rutas.";renderHoja();return}
   const cs=$('section[data-view="contab"]');if(cs)cs.hidden=!(vc&&apVista==="conta"&&tab==="aprobar");
   if(apVista==="ruta"){
     $("#ap-nota").innerHTML=vs?"Busque el cliente, marque sus proformas y escriba el detalle para despacho. Contabilidad lo revisa y Logística lo despacha."
@@ -10977,8 +11028,10 @@ const fijaHoy=(x,d)=>{const ds=fijaDias(x);return !ds.length||ds.includes(d)};
 const fijaDiasTxt=x=>{const ds=fijaDias(x).slice().sort((a,b)=>((a+6)%7)-((b+6)%7));return !ds.length?"Siempre":ds.length===7?"Todos los días":ds.map(d=>DIAS_C[d]).join(" · ")};
 function fijasHoyHtml(){const d=new Date().getDay();
   const fj=Object.values(S.panel||{}).filter(x=>x.tipo==="fija"&&x.texto&&fijaHoy(x,d)).sort((a,b)=>(a.orden||0)-(b.orden||0)||(a.ts||0)-(b.ts||0));
-  if(!fj.length)return "";
-  return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}</div>`}
+  let vh=[];try{if(Object.keys(IA.p||{}).length)vh=hojaLineas().filter(l=>l.paraHoy)}catch(e){vh=[]}
+  if(!fj.length&&!vh.length)return "";
+  return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}
+    ${vh.length?`<div class="eyebrow" style="margin-top:6px">Anotado por Ventas para hoy</div>${vh.map(l=>`<div class="rt-fija" style="--c:${l.r?rutaColor(l.r.id):"var(--muted)"}"><span class="rt-ftxt" style="padding:4px">${esc(l.en.nombre)} <span class="note">· ${esc(l.r?l.r.nombre:"Sin ruta")} · ${l.en.live.map(it=>esc(it.n)).join(", ")}</span> — ${esc(l.v.nota||"")}${l.v.fecha<hoyYmd()?` <span class="note">(desde el ${esc(fechaLarga(l.v.fecha))})</span>`:""} <span class="note">· ${esc(l.v.por||"")}</span></span></div>`).join("")}`:""}</div>`}
 /* Reloj de 12 horas (a. m. / p. m.) para Ventas: tres listas que guardan la hora como «16:30». */
 function hora12Html(id,v){const [H,M]=String(v||"16:00").split(":").map(Number),pm=H>=12,h12=H%12||12,m=Math.round((M||0)/5)*5%60;
   const sel=(k,ops,cur,lab)=>`<select id="${id}-${k}" aria-label="${lab}" style="padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:16px">${ops.map(([val,t])=>`<option value="${val}" ${String(val)===String(cur)?"selected":""}>${t}</option>`).join("")}</select>`;
@@ -12103,6 +12156,7 @@ const GUIAS={
   ["Escriba el nombre del cliente, su número o el número de proforma, y toque al cliente.",20.7],
   ["Aparecen solas sus proformas de Interakzion. Deje marcadas las que van y escriba el detalle. Ejemplo: «sale el jueves, entregar en la tienda».",29.5],
   ["Si quiere, ponga desde qué fecha puede salir y toque <b>Agregar a Ruta</b>.",40.9],
+  ["En <b>Hoja de ruta</b> ve todo lo anotado, por ruta, para imprimir o guardar en PDF. El día de su fecha cada línea sale de la hoja y le aparece a Logística en Rutas. Si deja algo sin fecha más de 2 días, le llega un aviso para ponérsela."],
   ["Abajo queda su lista, como en la hoja del Drive: se queda hasta que usted la quite o la cambie, o hasta que la ruta en que salió se cierre con el chofer en Contabilidad. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
   nota:()=>(yo("ventasB")&&!yo("aprobarV")?"Usted solo ve clientes de <b>Bodega</b>. ":yo("aprobarV")&&!yo("ventasB")?"Usted solo ve clientes de <b>Perfumería</b>. ":"")+"Puede poner el detalle cuando tenga tiempo durante el día: no tiene que ser apenas crea la proforma."},
  conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(2,"02-contabilidad"),pasos:[
