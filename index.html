@@ -8308,16 +8308,19 @@ function rtMontoHtml(e){
   return `<div class="rt-auto">Cobrar <b style="font-size:1.1em">${colon(m.monto)}</b><div class="note">Según Interakzion: ${de}.${m.cred?` ${m.cred} a crédito no se cobra${m.cred==1?"":"n"}.`:""}${m.sinMo?` <span style="color:var(--bad)">${m.sinMo} sin monto en Interakzion.</span>`:""}</div></div>`;
 }
 const rtDesde=e=>{const f=(e&&e.x&&e.x.ventas&&e.x.ventas.fecha)||"";return f>hoyYmd()?f:""};
+const RT_CSEL=new Set();   // proformas que Contabilidad marcó para autorizar (solo en esta pantalla)
 function rtFila(e){
   const x=e.x,v=x.ventas||{},vc=verConta(),pa=puedeAutorizar(),pm=puedeMarcar(),vm=rtMontos(),hoy=hoyYmd(),esp=rtDesde(e);
+  const pendC=e.live.filter(it=>it.est!=="ok"),selC=pendC.filter(it=>RT_CSEL.has(it.k)).length,okC=e.live.length-pendC.length;
+  const btnAp=`✓ Aprobar${selC?` ${selC} marcada${selC==1?"":"s"}`:pendC.length>1?` las ${pendC.length}`:""}`;
   const r=rutaById(e.cli&&e.cli.ruta);
   const cob=x.cobro||{},cobTxt=COBROS.filter(([k])=>cob[k]).map(([,t])=>t);
   let colA="";
   if(verCobro()){
     const estado=e.cr?`<div class="rt-est ret">✕ Cliente retenido</div>${vc?`<div class="note">${esc(e.cr.motivo||"")}</div>`:""}${pa?`<button class="btn small" data-libcli="${esc(e.cli.id)}">Liberar cliente</button>`:""}`
-      :e.est==="ret"?`<div class="rt-est ret">✕ ${vc?esc((e.live.find(it=>it.est==="ret").con||{}).motivo||"Retenido"):"Retenido por Contabilidad"}</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">✓ Aprobar</button></div>`:""}`
+      :e.est==="ret"?`<div class="rt-est ret">✕ ${vc?esc((e.live.find(it=>it.est==="ret").con||{}).motivo||"Retenido"):"Retenido por Contabilidad"}</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">${btnAp}</button></div>`:""}`
       :e.est==="ok"?`<div class="rt-est ok">✓ Aprobado</div>${pa?`<button class="linkbtn note" data-rta="pend|${esc(e.id)}">quitar aprobación</button>`:""}`
-      :`<div class="rt-est pend">${vc?"Por aprobar":"⏳ Esperando Contabilidad"}</div>${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">✓ Aprobar</button><button class="btn small danger" data-rtr="${esc(e.id)}">Retener</button></div>`:""}`;
+      :`<div class="rt-est pend">${vc?"Por aprobar":"⏳ Esperando Contabilidad"}</div>${okC?`<div class="note" style="color:var(--ok);font-weight:600">✓ ${okC} de ${e.live.length} ya aprobada${okC==1?"":"s"}</div>`:""}${pa&&pendC.length>1?`<div class="note">Marque a la izquierda las que autoriza, o apruebe todas.</div>`:""}${pa?`<div class="rt-acc"><button class="btn small primary" data-rta="ok|${esc(e.id)}">${btnAp}</button><button class="btn small danger" data-rtr="${esc(e.id)}">Retener</button></div>`:""}`;
     const mA=rtMontoAuto(e);
     const cobro=pa?`<div class="aph" style="margin-top:6px">Cobro</div>${rtMontoHtml(e)}${mA.todoCredito?"":`<div class="chips">${COBROS.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-rtcob="${k}|${esc(e.id)}" aria-pressed="${!!cob[k]}">${t}</button>`).join("")}</div>`}
         <div style="display:flex;gap:6px;flex-wrap:wrap"><input class="rt-cnota" data-eid="${esc(e.id)}" maxlength="160" placeholder="Indicación (ej.: pagan en efectivo)" value="${esc(cob.nota||"")}"></div>`
@@ -8330,8 +8333,11 @@ function rtFila(e){
   const pfs=e.live.map(it=>{
     const sale=it.ap&&it.ap.despacho&&it.ap.despacho.fecha===hoy;
     const ic=verCobro()?(it.est==="ok"?`<span style="color:var(--ok)" title="Autorizada">✓</span>`:it.est==="ret"?`<span style="color:var(--bad)" title="Retenida">✕</span>`:`<span class="note" title="Por aprobar">…</span>`):"";
-    const chk=pm?`<input type="checkbox" class="rt-hoy" data-k="${esc(it.k)}" ${sale?"checked":""} ${it.est==="ok"&&!(esp&&!sale)?"":"disabled"} aria-label="Sale hoy la proforma ${esc(it.n)}">`:"";
-    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span></label>`;
+    // Contabilidad marca las que autoriza; Logística marca las que salen hoy (solo las ya autorizadas)
+    const chk=pa&&it.est!=="ok"?`<input type="checkbox" class="rt-csel" data-k="${esc(it.k)}" ${RT_CSEL.has(it.k)?"checked":""} aria-label="Autorizar la proforma ${esc(it.n)}">`
+      :pm?`<input type="checkbox" class="rt-hoy" data-k="${esc(it.k)}" ${sale?"checked":""} ${it.est==="ok"&&!(esp&&!sale)?"":"disabled"} aria-label="Sale hoy la proforma ${esc(it.n)}">`:"";
+    const quitar=pa&&it.est==="ok"&&pendC.length&&!(it.con&&it.con.auto)?` <button type="button" class="linkbtn note" data-rtcq="${esc(it.k)}" title="Quitar la aprobación de esta proforma">quitar</button>`:"";
+    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span>${quitar}</label>`;
   }).join("");
   const nOk=e.live.filter(it=>it.est==="ok").length;
   const espAv=pm&&esp?`<div class="note" style="color:var(--bad);font-weight:600">🔒 Ventas dice: sale desde ${esc(fechaCorta(esp))}. No se puede marcar para hoy.</div>`:"";
@@ -8344,7 +8350,7 @@ function rtFila(e){
       ${det}
       ${puedeDet(x.dep)?`<div><button class="linkbtn" data-rtc="${esc(x.dep)}|${esc(x.codigo)}">Editar detalle o proformas</button></div>`:""}
     </div>
-    <div class="apcell"><div class="aph">Proformas${pm?" · marque las que salen hoy":""}</div>${espAv}${todasHoy}${pfs}${extra}</div>
+    <div class="apcell"><div class="aph">Proformas${pa&&pendC.length?" · marque las que autoriza":pm?" · marque las que salen hoy":""}</div>${espAv}${todasHoy}${pfs}${extra}</div>
     ${colA}</div>`;
 }
 async function rtGuardarSel(){
@@ -8415,6 +8421,7 @@ async function rtMarcar(keys,sale){
     const t=e.target;
     try{
       if(t.id==="rt-dep"){renderRuta();return}
+      if(t.matches(".rt-csel")){if(t.checked)RT_CSEL.add(t.dataset.k);else RT_CSEL.delete(t.dataset.k);renderRuta();return}
       if(t.matches(".rt-hoy")){await rtMarcar([t.dataset.k],t.checked);toast(t.checked?"Marcada: sale hoy":"Quitada de hoy");return}
       if(t.matches(".rt-hoyall")){const en=rtEntradas().find(z=>z.id===t.dataset.eid);if(!en)return;const hoy=hoyYmd();
         if(t.checked&&rtDesde(en)){t.checked=false;toast(`Ventas dice que sale desde ${fechaCorta(rtDesde(en))}`);return}
@@ -8436,9 +8443,11 @@ async function rtMarcar(keys,sale){
     if((b=t.closest("[data-rtr]"))){rtRetener(b.dataset.rtr);return}
     try{
       if((b=t.closest("[data-rta]"))){const [est,eid]=b.dataset.rta.split("|");const en=rtEntradas().find(z=>z.id===eid);if(!en)return;b.disabled=true;
-        const ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto)).map(it=>it.k);
-        for(const k of ks)await apGuardar(k,"conta",{estado:est,motivo:"",...apFirma()});
-        toast(est==="ok"?"Aprobado para despacho":"Queda por aprobar");return}
+        let ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto)).map(it=>it.k);
+        if(est==="ok"&&ks.some(k=>RT_CSEL.has(k)))ks=ks.filter(k=>RT_CSEL.has(k));   // solo las marcadas
+        for(const k of ks){await apGuardar(k,"conta",{estado:est,motivo:"",...apFirma()});RT_CSEL.delete(k)}
+        toast(est==="ok"?(ks.length===1?"Proforma aprobada para despacho":`${ks.length} proformas aprobadas para despacho`):"Queda por aprobar");return}
+      if((b=t.closest("[data-rtcq]"))){e.preventDefault();b.disabled=true;await apGuardar(b.dataset.rtcq,"conta",{estado:"pend",motivo:"",...apFirma()});toast("Se quitó la aprobación de esa proforma");return}
       if((b=t.closest("[data-rtcob]"))){const [k,eid]=b.dataset.rtcob.split("|");const x=(S.panel||{})[eid];await rtCobro(eid,{[k]:!(x&&x.cobro&&x.cobro[k])});return}
       if((b=t.closest("[data-rtall]"))){const hoy=hoyYmd();const ks=rtVisibles().filter(en=>!rtDesde(en)).flatMap(en=>en.live.filter(it=>it.est==="ok"&&!(it.ap&&it.ap.despacho&&it.ap.despacho.fecha===hoy))).map(it=>it.k);
         if(!ks.length||!confirm(`¿Marcar que salen hoy las ${ks.length} proformas autorizadas que se ven en la lista?`))return;
