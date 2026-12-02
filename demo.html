@@ -952,7 +952,7 @@ var ESCRIBEN = {
 var VEN_TODO = ['registrar', 'rutas', 'mover', 'cerrar', 'facturar', 'ajustes', 'reportes', 'aprobarV', 'ventasB', 'aprobarC', 'liquidar', 'entregar', 'devoluciones', 'alisto'];
 var SECRETOS = ['claveHash', 'passHash', 'passSalt', 'clave', 'password'];
 var DIA = 864e5;
-var SES_DIAS = 30;
+var SES_DIAS = 90;   // la sesión de cada aparato dura 90 días desde el último uso (se renueva sola)
 var ACTOR_SEG = 15 * 60;
 var TROZO = 45000;
 var MAX_FALLOS = 5;
@@ -2429,6 +2429,8 @@ function contexto_(token, actorTok) {
   if (!s) throw err_('SESION');
   var per = personaCacheada_(s.col, s.uid);
   if (!per || per.activo === false) { borrarSes_('s_' + token); throw err_('SESION'); }
+  // Sesión que se usa no vence: se renueva como máximo una vez al día
+  if (s.exp - Date.now() < (SES_DIAS - 1) * DIA) { try { s.exp = Date.now() + SES_DIAS * DIA; guardarSes_('s_' + token, s); } catch (e) { } }
   var ctx = { token: token, usuario: per, actor: null };
   if (actorTok) {
     var a = leerActor_(actorTok, token);
@@ -4724,11 +4726,17 @@ function renderSesion(){
   const sb=document.querySelector(".search");if(sb)sb.hidden=!sesion||soloChofer();
 }
 document.addEventListener("click",e=>{if(e.target.closest("#lockbtn"))bloquear();else if(e.target.closest("#loginbtn"))pedirClave(null);else if(e.target.closest("#logoutbtn"))gasSalir()});
+const ACTOR_SS="despacho.gas.actor";
+function actorGuardar(){try{if(gasActor&&sesion&&!sesion.base)sessionStorage.setItem(ACTOR_SS,JSON.stringify({a:gasActor,s:sesion,t:ultimaAct,tok:gasToken}));else sessionStorage.removeItem(ACTOR_SS)}catch(e){}}
+function actorRecuperar(){try{const x=JSON.parse(sessionStorage.getItem(ACTOR_SS)||"null");
+  if(x&&x.a&&x.s&&x.tok===gasToken&&Date.now()-Number(x.t||0)<10*60*1000){gasActor=x.a;sesion=x.s;ultimaAct=Date.now();return true}
+  sessionStorage.removeItem(ACTOR_SS)}catch(e){}return false}
 function bloquear(msg){
+  try{sessionStorage.removeItem(ACTOR_SS)}catch(e){}
   if(gas){gasActor=null;sesion=gasSesionBase();salirCarga();renderSesion();if(!permitido(tab))setTab(primeraTab());else render();rev=null;refrescar();toast(msg||"Volvió a la cuenta de "+(sesion?sesion.nombre:"este aparato"));return}
   sesion=null;salirCarga();renderSesion();pantallaEntrada(msg||"")}
 ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ultimaAct=Date.now()},true));
-setInterval(()=>{if(sesion&&(!gas||(gasActor&&!sesion.base))&&tab!=="estacion"&&!soloRecibir()&&Date.now()-ultimaAct>10*60*1000)bloquear("Se cerró por 10 minutos sin uso.");
+setInterval(()=>{if(sesion&&(!gas||(gasActor&&!sesion.base))&&tab!=="estacion"&&!soloRecibir()&&Date.now()-ultimaAct>10*60*1000)bloquear("Se cerró por 10 minutos sin uso.");else if(gasActor)actorGuardar();
   if(cargaQuien&&Date.now()-ultimaAct>5*60*1000){salirCarga();if(tab==="carga")renderCarga()}},30000);
 function pedirClave(target){
   const sh=$("#sheet");
@@ -4766,7 +4774,7 @@ function pedirClave(target){
       const r=await gcall("apiClave",gasToken,$("#lg-pin").value,null,true,gasActor).catch(()=>({ok:false,error:"RED"}));
       if(!r.ok){$("#lg-err").textContent=(ERR_TXT[r.error]||"No se pudo verificar")+".";$("#lg-pin").value="";$("#lg-pin").focus();return}
       const u=r.persona,pm=u.permisos||{};
-      gasActor=r.actor;sesion={id:u.id,nombre:u.nombre,permisos:pm};ultimaAct=Date.now();sh.hidden=true;renderSesion();
+      gasActor=r.actor;sesion={id:u.id,nombre:u.nombre,permisos:pm};ultimaAct=Date.now();actorGuardar();sh.hidden=true;renderSesion();
       setTab(target&&permitido(target)?target:(permitido(tab)?tab:primeraTab()));toast(`Bienvenido, ${u.nombre}`);rev=null;refrescar();return;
     }
     const u=usPorClave($("#lg-pin").value);
@@ -12204,9 +12212,20 @@ async function refrescar0(){
   }finally{sondeando=false}
 }
 async function gasArrancar(){
-  if(gasToken){try{const r=await gcall("apiSesion",gasToken);if(r&&r.ok){gasEntrar(r.persona);return}}
-    catch(e){if(e&&e.code==="RED"){let p=null;try{p=JSON.parse(lsGet("despacho.gas.persona")||"null")}catch(x){}
-      if(p&&p.id){cargarCacheGas(p.id);gasEntrar(p);banner("Sin señal: está viendo lo último que se cargó. Lo que registre se envía solo cuando vuelva la señal.");return}}}}
+  // La sesión del aparato se mantiene abierta: solo se pide entrar de nuevo si el servidor dice que ya no sirve
+  // (venció, la cerraron o la persona está desactivada). Si el servidor está ocupado o no hay señal, se reintenta.
+  if(gasToken){
+    const espera=ms=>new Promise(r=>setTimeout(r,ms));let vencida=false;
+    for(let i=0;i<4&&!vencida;i++){
+      try{const r=await gcall("apiSesion",gasToken);if(r&&r.ok){gasEntrar(r.persona);return}
+        if(r&&r.ok===false&&(r.error==="SESION"||r.error==="INACTIVO"))vencida=true}
+      catch(e){if(e&&e.code==="SESION")vencida=true}
+      if(!vencida&&i<3)await espera(1500*(i+1));
+    }
+    if(!vencida){let p=null;try{p=JSON.parse(lsGet("despacho.gas.persona")||"null")}catch(x){}
+      if(p&&p.id){cargarCacheGas(p.id);gasEntrar(p);banner("Reconectando con el servidor… Lo que registre se envía solo en cuanto conecte.");return}
+      gasPantalla("login","No se pudo conectar con el servidor. Recargue la página en un momento: su sesión sigue abierta.");return}
+  }
   gasToken=null;lsSet("despacho.gas.token","");
   let info=null;try{info=await gcall("apiInicio")}catch(e){}
   gasPantalla(info&&info.hayAdmin===false?"primera":"login",info?"":"Sin conexión. Revise el internet y recargue la página.");
@@ -12215,13 +12234,14 @@ async function gasArrancar(){
 const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=["alisto","recibir"];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
 function gasEntrar(p){
-  gasUsuario=p;gasActor=null;sesion=gasSesionBase();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
+  gasUsuario=p;gasActor=null;sesion=gasSesionBase();actorRecuperar();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
   if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?SONDEO_OCULTA:(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refrescar()})}
 }
 function gasSalir(msg){
+  try{sessionStorage.removeItem(ACTOR_SS)}catch(e){}
   const t=gasToken;gasToken=null;lsSet("despacho.gas.token","");lsSet("despacho.gas.persona","");gasCola.length=0;gasEnVuelo=[];colaDe=null;gasActor=null;gasUsuario=null;sesion=null;salirCarga();
   if(t)google.script.run.apiLogout(t);
   gasPantalla("login",msg||"");
