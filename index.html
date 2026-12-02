@@ -1995,6 +1995,7 @@ function renderAlisto(){
   }).forEach(x=>{
     const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
+    if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
     const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
@@ -2572,6 +2573,10 @@ function pintarBarras(root){
 }
 // Etiquetas apagadas mientras no haya impresora: al registrar solo se da el lugar de acomodo (Ajustes → Etiquetas lo enciende).
 const etiqOn=()=>S.opciones&&S.opciones.etiquetasOn===true;
+/* Arranque en 0 (Gerencia): lo que en Interakzion ya iba en alisto, listo o facturado antes de este momento y nunca se
+   registró en la herramienta se da por pasado: no sale en Alisto, en Ruta ni en Pedidos atascados. */
+const corteTs=()=>Number(S.opciones&&S.opciones.corte)||0;
+const iaAntesCorte=x=>{const c=corteTs();return !!c&&(Number(x.te)||Number(x.tl)||Number(x.ta)||0)<c};
 async function mandarImprimir(o,aMano){
   if(!o)return;
   if(!etiqOn()){if(aMano)toast("Las etiquetas están apagadas (todavía no hay impresora). Se encienden en Ajustes → Etiquetas.");return}
@@ -7862,6 +7867,7 @@ function rtItem(k,ix,dias){
     enRuta=c}
   const ap=(S.aprob||{})[k]||null;
   if(!o&&String(x.f||"")<ymdC(Date.now()-dias*864e5))return null;
+  if(!o&&iaAntesCorte(x))return null;   // ya pasó (arranque en 0)
   const cod=iaCod(x),cli=Object.values(S.clientes).find(c=>String(c.codigo)===cod)||null;
   const con=(o&&o.conta&&o.conta.estado==="retenido")?o.conta:(ap&&ap.conta&&ap.conta.estado==="retenido")?ap.conta:(ap&&ap.conta)||(o&&o.conta)||null;
   const cr=cli&&cli.retenido;
@@ -8797,6 +8803,7 @@ function atascos(){
     if(o&&/^(entregado|devuelto)$/.test(o.estado||"")&&!c)continue;
     const fact=(x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""));
     if(!o&&!IA_VIVOS.test(String(x.e||""))&&!fact)continue;   // anulada u otro estado
+    if(!o&&!/^proformad/i.test(String(x.e||""))&&iaAntesCorte(x))continue;   // ya pasó (arranque en 0)
     const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===iaCod(x));
     const base={k,n:x.n,dep:x.d,cli:cli?cli.nombre:(x.nm||""),mo:Number(x.mo)||0,e:x.e||""};
     const et=[];                                                // etapas abiertas de este pedido
