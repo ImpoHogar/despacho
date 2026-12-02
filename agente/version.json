@@ -1,9 +1,9 @@
 {
- "version": "4.7",
+ "version": "4.8",
  "archivos": [
   {
    "nombre": "agente.ps1",
-   "sha256": "9CD622FF6C36C3E931496D054DA639E9EAE39C83FA28768724C6B71BFE587D00"
+   "sha256": "D4E139DDA84BF15AAB57F888B2D43950F904044C61BD5F0F3C5857C49CF3443E"
   },
   {
    "nombre": "tiempos.ps1",
@@ -46,7 +46,5 @@
    "sha256": "971B8CCA663E4B97BBB52AF6490AD8017970FFD30D9C09479BE72E14C81EB8D5"
   }
  ],
- "reiniciarMarcas": [
-  "clientes.marca"
- ]
+ "reiniciarMarcas": []
 }

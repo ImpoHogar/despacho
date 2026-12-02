@@ -66,6 +66,8 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       }
       $num = (& $get 'FACTURA'); if (-not $num) { continue }
       $num = ($num -replace '\.0+$', '').TrimStart('0'); if (-not $num) { continue }
+      # Proformas anuladas en Interakzion (SERIE2 = NUL): Interakzion les deja el último estado de bodega, pero ya no existen
+      if ($campos.ContainsKey('SERIE2') -and (& $get 'SERIE2') -eq 'NUL') { continue }
       $est = (& $get 'EST_BODEGA')
       $fec = (& $get 'FECHACREA')
       $vivo = @('Proformado', 'En Alisto', 'Chequeo', 'En Chequeo', 'Listo') -contains $est
