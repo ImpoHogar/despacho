@@ -203,6 +203,8 @@ section[data-view]{display:grid;gap:20px}
 .nf-permiso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:900;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:min(760px,94vw);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-weight:600}
 .rc-card{display:grid;gap:12px;border-top:8px solid var(--ok);margin-bottom:14px}.rc-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .rc-cli{font-size:26px;margin:2px 0 0}.rc-monto{display:grid;text-align:right;font:700 38px/1.05 "JetBrains Mono",ui-monospace,monospace;color:var(--ok)}.rc-monto .note{font:600 13px/1.2 inherit;font-family:Barlow,system-ui,sans-serif}
+.rc-con{display:grid;gap:12px;margin-bottom:14px}.rc-con-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rc-filtro{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.rc-filtro .field{margin:0}.rc-tot{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rc-formas button{font-size:17px;padding:10px 16px}.rc-ref{font-size:22px;letter-spacing:.12em;max-width:240px}.rc-btn-ok{font-size:19px;padding:14px 22px;justify-self:start}.rc-hoy summary{cursor:pointer}
 .fbod-g.rc-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);border:2px solid var(--ok);border-radius:10px;animation:rcPulso 1.2s ease 2}.rc-cobrar{font-size:18px}.rc-cobrar b{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;color:var(--ok)}
 @keyframes rcPulso{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 25%,transparent)}}.rt-row.ret{border-left-color:var(--bad)}.rt-row.ok{border-left-color:var(--ok)}.rt-row.pend{border-left-color:var(--line)}
@@ -1392,7 +1394,7 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
@@ -1775,7 +1777,7 @@ function render(){
   if(tab==="rutas")renderBoard();
   if(tab==="facturar")renderFact();
   if(tab==="recepcion")renderRecep();
-  {const tr=$("#t-recepcion");if(tr){const n=recepGrupos().length;tr.innerHTML="Recepción"+(n?`<span class="count">${n}</span>`:"")}}
+  {const tr=$("#t-recepcion");if(tr){const n=yo("recepcion")?recepGrupos().length:0;tr.innerHTML="Recepción"+(n?`<span class="count">${n}</span>`:"")}}
   avisarRecep();avisarCobrados();notifBarra();rcVigiaOculta();
   if(tab==="carga")renderCarga();
   if(tab==="aprobar"&&apVista==="conta"&&verConta())renderContab();
@@ -4086,7 +4088,7 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.p
 
  
 const TAB_LOCAL={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
-  facturar:["facturar"],recepcion:["recepcion"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
+  facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
   if(!sesion)return false;
@@ -7488,8 +7490,48 @@ function notifBarra(){
   document.body.appendChild(el);
   el.querySelector("[data-nfperm]").onclick=async()=>{try{const p=await Notification.requestPermission();if(p==="granted"){toast("Listo: los avisos le van a salir en la esquina de la pantalla.");notificar("🔔 Avisos activados","Así le van a llegar los avisos de la herramienta.","prueba")}else toast("El navegador no dio permiso. Puede activarlo en el candado de la barra de dirección.")}catch(e){}rcSonido();notifBarra()};
 }
+/* Contabilidad: consulta de los cobros de Recepción (sin cobrar ni ver avisos). Hoy + historial por fechas. */
+const RC_CON={desde:"",hasta:"",filas:null,cargando:false,err:""};
+const rcVeConsulta=()=>!!sesion&&(yo("aprobarC")||yo("liquidar")||yo("ajustes"));
+function rcTablaCobros(lista,conFecha){
+  const tots=RC_FORMAS.map(([v,t])=>[t.replace(/^\S+\s/,""),lista.filter(o=>o.recep.forma===v).reduce((s,o)=>s+(Number(o.recep.monto)||0),0)]).filter(x=>x[1]>0);
+  const total=lista.reduce((s,o)=>s+(Number(o.recep.monto)||0),0);
+  if(!lista.length)return `<div class="panel empty" style="padding:22px">No hay cobros${conFecha?" en esas fechas":" hoy"}.</div>`;
+  return `<div class="rc-tot"><b>${lista.length} cobro${lista.length==1?"":"s"} · ${colon(total)}</b> ${tots.map(([t,m])=>`<span class="tag">${esc(t)} ${colon(m)}</span>`).join(" ")}</div>
+    <div class="tablewrap"><table><thead><tr>${conFecha?"<th>Fecha</th>":""}<th>Cliente</th><th>Proforma</th><th>Factura</th><th class="num">Canceló</th><th>Cómo canceló</th><th>N.º de referencia</th></tr></thead>
+    <tbody>${lista.map(o=>`<tr>${conFecha?`<td>${esc(new Date(Number(o.recep.pagoTs)||0).toLocaleDateString("es-CR",{day:"2-digit",month:"2-digit",year:"numeric"}))} · ${fmtHora(o.recep.pagoTs)}</td>`:""}<td>${esc(sinEj(o.cliente))}</td><td class="mono">${esc(o.proforma||"")}</td><td class="mono">${esc(o.recep.factura||o.factura||"")}</td><td class="num mono">${colon(o.recep.monto)}</td><td>${esc(RC_FORMAS_N[o.recep.forma]||"")}</td><td class="mono">${esc(o.recep.ref||"")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function rcConsultaHtml(){
+  const hoyS=hoyYmd();
+  const hoy=Object.values(S.ordenes).filter(o=>o.recep&&o.recep.estado==="pagado"&&ymd(Number(o.recep.pagoTs)||0)===hoyS).sort((a,b)=>b.recep.pagoTs-a.recep.pagoTs);
+  const h=RC_CON;
+  return `<div class="panel rc-con"><div class="rc-con-h"><h3 style="margin:0">Cobros de hoy</h3><button type="button" class="btn small" data-rc-hist aria-expanded="${h.abierto?"true":"false"}">📅 Historial</button></div>${rcTablaCobros(hoy,false)}</div>
+    ${h.abierto?`<div class="panel rc-con"><div class="rc-con-h"><h3 style="margin:0">Historial de cobros</h3></div>
+      <div class="rc-filtro"><div class="field"><label for="rc-desde">Desde</label><input type="date" id="rc-desde" class="kin" value="${esc(h.desde)}" max="${hoyS}"></div>
+        <div class="field"><label for="rc-hasta">Hasta</label><input type="date" id="rc-hasta" class="kin" value="${esc(h.hasta)}" max="${hoyS}"></div>
+        <span class="seg" role="group" aria-label="Fechas rápidas">${[["hoy","Hoy"],["ayer","Ayer"],["sem","Esta semana"],["mes","Este mes"]].map(([k,t])=>`<button type="button" data-rc-rap="${k}">${t}</button>`).join("")}</span>
+        <button type="button" class="btn primary" data-rc-buscar ${h.cargando?"disabled":""}>${h.cargando?"Buscando…":"Buscar"}</button></div>
+      ${h.err?`<div class="err" role="alert">${esc(h.err)}</div>`:""}
+      ${h.filas?rcTablaCobros(h.filas,true):`<div class="note">Escoja las fechas y toque «Buscar».</div>`}</div>`:""}`;
+}
+async function rcBuscarHist(){
+  const h=RC_CON,d=h.desde,a=h.hasta||h.desde;
+  if(!d){h.err="Escoja la fecha «Desde».";renderRecep();return}
+  if(a<d){h.err="La fecha «Hasta» no puede ser antes de «Desde».";renderRecep();return}
+  const t0=new Date(d+"T00:00:00").getTime(),t1=new Date(a+"T00:00:00").getTime()+864e5;
+  h.cargando=true;h.err="";renderRecep();
+  try{let ords=Object.values(S.ordenes);
+    if(gas){const r=await gcall("apiReporte",gasToken,t0-60*864e5,gasActor);if(r&&r.ok!==false&&r.ordenes)ords=Object.values(r.ordenes)}
+    const vistos=new Set();
+    h.filas=ords.filter(o=>{const p=Number(o.recep&&o.recep.pagoTs)||0;if(!(o.recep&&o.recep.estado==="pagado"&&p>=t0&&p<t1)||vistos.has(o.id))return false;vistos.add(o.id);return true}).sort((x,y)=>y.recep.pagoTs-x.recep.pagoTs);
+  }catch(e){h.err="No se pudo traer el historial. Revise la conexión e intente de nuevo."}
+  h.cargando=false;renderRecep();
+}
 function renderRecep(){
   const box=$("#recep");if(!box)return;
+  {const sec=box.closest("section"),nt=sec&&sec.querySelector(".note");
+    if(nt)nt.textContent=yo("recepcion")?"Cuando Facturación le avisa que llegó un cliente, aparece aquí con el monto a cobrar. Cobre, escoja cómo pagó, anote quién retira y toque «Listo, ya pagó».":"Consulta de los cobros que hace Recepción a los clientes que retiran en bodega.";}
+  if(!yo("recepcion")){const ae0=document.activeElement;if(ae0&&box.contains(ae0)&&ae0.tagName==="INPUT")return;box.innerHTML=rcConsultaHtml();return}
   const ae=document.activeElement;if(ae&&box.contains(ae)&&ae.tagName==="INPUT")return;
   const gs=recepGrupos(),hoyS=hoyYmd();
   const hechos=Object.values(S.ordenes).filter(o=>o.recep&&o.recep.estado==="pagado"&&ymd(Number(o.recep.pagoTs)||0)===hoyS).sort((a,b)=>b.recep.pagoTs-a.recep.pagoTs);
@@ -7508,14 +7550,24 @@ function renderRecep(){
   box.innerHTML=(gs.length?gs.map(tarjeta).join(""):`<div class="panel empty" style="padding:28px">No hay clientes por cobrar. Cuando Facturación le avise que llegó un cliente, aparece aquí con el monto.</div>`)+
     (hechos.length?`<details class="panel rc-hoy"><summary><b>Cobrados hoy · ${hechos.length}</b> <span class="note">${tots.map(([t,m])=>esc(t.replace(/^\S+\s/,""))+" "+colon(m)).join(" · ")}</span></summary>
       <div class="tablewrap"><table><thead><tr><th>Hora</th><th>Cliente</th><th>Factura</th><th class="num">Monto</th><th>Pago</th><th>Referencia</th><th>Retiró</th></tr></thead><tbody>${hechos.map(o=>`<tr><td>${fmtHora(o.recep.pagoTs)}</td><td>${esc(sinEj(o.cliente))}</td><td class="mono">${esc(o.recep.factura||o.factura||"")}</td><td class="num mono">${colon(o.recep.monto)}</td><td>${esc(RC_FORMAS_N[o.recep.forma]||"")}</td><td class="mono">${esc(o.recep.ref||"")}</td><td>${esc(o.recep.retira||"")}</td></tr>`).join("")}</tbody></table></div>
-      <div class="note">El dinero en efectivo se entrega a Contabilidad en el cierre de entregas en bodega.</div></details>`:"");
+      <div class="note">El dinero en efectivo se entrega a Contabilidad en el cierre de entregas en bodega.</div></details>`:"")+
+    (rcVeConsulta()?rcConsultaHtml():"");
 }
 {const rb=$("#recep");if(rb){
   rb.addEventListener("input",e=>{const t=e.target;if(t.dataset.rcRet!==undefined){(RC_ST[t.dataset.rcRet]||(RC_ST[t.dataset.rcRet]={forma:"",retira:"",ref:""})).retira=t.value}
     if(t.dataset.rcRef!==undefined){const g=t.dataset.rcRef,st=RC_ST[g]||(RC_ST[g]={forma:"",retira:"",ref:""}),rf=RC_REF[st.forma];
       const v=t.value.replace(/\D/g,"").slice(0,rf?rf.n:8);if(v!==t.value)t.value=v;st.ref=v;
       const n=rb.querySelector(`[data-rc-refn="${CSS.escape(g)}"]`);if(n&&rf){n.textContent=`${v.length} de ${rf.n} dígitos`;n.style.color=v.length===rf.n?"var(--ok)":""}}});
+  rb.addEventListener("change",e=>{const t=e.target;if(t.id==="rc-desde")RC_CON.desde=t.value;if(t.id==="rc-hasta")RC_CON.hasta=t.value});
   rb.addEventListener("click",async e=>{let b;
+    if((b=e.target.closest("[data-rc-hist]"))){RC_CON.abierto=!RC_CON.abierto;if(RC_CON.abierto&&!RC_CON.desde){RC_CON.desde=RC_CON.hasta=hoyYmd()}renderRecep();return}
+    if((b=e.target.closest("[data-rc-rap]"))){const k=b.dataset.rcRap,hoy=new Date(hoyYmd()+"T00:00:00"),f=x=>ymd(x.getTime());
+      let d=new Date(hoy),a=new Date(hoy);
+      if(k==="ayer"){d.setDate(d.getDate()-1);a=new Date(d)}
+      if(k==="sem"){d.setDate(d.getDate()-((d.getDay()+6)%7))}
+      if(k==="mes"){d.setDate(1)}
+      RC_CON.desde=f(d);RC_CON.hasta=f(a);rcBuscarHist();return}
+    if((b=e.target.closest("[data-rc-buscar]"))){const di=$("#rc-desde"),hi=$("#rc-hasta");if(di)RC_CON.desde=di.value;if(hi)RC_CON.hasta=hi.value;rcBuscarHist();return}
     if((b=e.target.closest("[data-rc-forma]"))){const [g,v]=b.dataset.rcForma.split("|"),st=RC_ST[g]||(RC_ST[g]={forma:"",retira:"",ref:""});st.forma=v;
       b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
       {const rf=RC_REF[v],i=rb.querySelector(`[data-rc-ref="${CSS.escape(g)}"]`),l=rb.querySelector(`[data-rc-reflbl="${CSS.escape(g)}"]`),n=rb.querySelector(`[data-rc-refn="${CSS.escape(g)}"]`);
@@ -9339,7 +9391,8 @@ const GUIAS={
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],
   ["Cobre y escoja cómo pagó: <b>Efectivo</b>, <b>Tarjeta</b> o <b>SINPE</b>. Después escriba el <b>número de referencia</b>: tarjeta y SINPE llevan <b>8 dígitos</b>; efectivo, el número de recibo de <b>5 dígitos</b>. Si le faltan números o ya se usó en otro cobro, no la deja seguir."],
   ["Anote el <b>nombre de quien retira</b> y toque <b>Listo, ya pagó</b>. A Facturación le sale que usted ya cobró."],
-  ["Abajo, en <b>Cobrados hoy</b>, ve todo lo que cobró y cuánto por forma de pago. El efectivo se entrega a Contabilidad en el cierre de entregas en bodega."]]},
+  ["Abajo, en <b>Cobrados hoy</b>, ve todo lo que cobró y cuánto por forma de pago. El efectivo se entrega a Contabilidad en el cierre de entregas en bodega."],
+  ["<b>Contabilidad</b> ve esta pestaña solo para consultar: los cobros de hoy con cliente, proforma, factura, cuánto canceló, cómo canceló y el número de referencia. Con el botón <b>📅 Historial</b> escoge las fechas (o Hoy, Ayer, Esta semana, Este mes) y toca <b>Buscar</b>."]]},
  chofer:{titulo:"Mi ruta",para:"Choferes y ruteros",tab:"carga",video:V(7,"07-choferes"),pasos:[
   ["Antes de salir, cuente las cajas de cada pedido y escriba el número. Si algo no coincide, le avisa qué revisar.",10.0],
   ["Luego ve sus paradas en orden, con lo que debe cobrar en cada una.",20.5],
