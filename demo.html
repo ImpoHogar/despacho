@@ -1528,6 +1528,7 @@ function apiRecepAvisar(token, d, actor) {
  * Recepción · paso 2: Recepción cobró. Queda facturado y entregado como una entrega en bodega,
  * con Recepción como responsable del dinero para el cierre con Contabilidad. d = {oids, forma, retira}
  */
+var RECEP_REF_LARGO = { efectivo: 5, tarjeta: 8, sinpe: 8 };
 function apiRecepCobrar(token, d, actor) {
   return envolver_(function () {
     var ctx = contexto_(token, actor);
@@ -1539,7 +1540,12 @@ function apiRecepCobrar(token, d, actor) {
     if (!forma) throw err_('FALTA_FORMA');
     var retira = String(d.retira || '').trim().slice(0, 160);
     if (!retira) throw err_('FALTA_RETIRA');
+    // Número de referencia del pago: tarjeta y SINPE 8 dígitos, efectivo 5 dígitos
+    var largo = RECEP_REF_LARGO[forma], ref = String(d.ref || '').trim();
+    if (!/^\d+$/.test(ref) || ref.length !== largo) throw err_('FALTA_REF', forma + '|' + largo);
     var filas = leerFilas_(HOJA), items = {}, facPor = '', rid = '';
+    var usada = filas.filter(function (f2) { var r2 = f2.col === 'ordenes' && f2.data.recep; return r2 && r2.estado === 'pagado' && r2.forma === forma && String(r2.ref || '') === ref; })[0];
+    if (usada) throw err_('REF_REPETIDA', (usada.data.proforma || '') + '|' + ref);
     oids.forEach(function (oid) {
       var fo = buscarFila_(filas, 'ordenes', oid);
       var rc = fo && fo.data.recep;
@@ -1551,9 +1557,9 @@ function apiRecepCobrar(token, d, actor) {
     var quien = ctx.actor || ctx.usuario;
     var ahora = Date.now();
     var cid = (rid.replace(/[^\w.-]/g, '') || 'RB') + '_rc' + ahora.toString(36) + Math.random().toString(36).slice(2, 5);
-    return facturarBodega_(ctx, { cid: cid, oids: oids, items: items, pago: { forma: forma, ref: '' }, retira: retira }, quien, {
+    return facturarBodega_(ctx, { cid: cid, oids: oids, items: items, pago: { forma: forma, ref: ref }, retira: retira }, quien, {
       facturaPor: facPor,
-      recep: { estado: 'pagado', forma: forma, retira: retira, pagoPor: quien.nombre || '', pagoPorId: quien.id || '', pagoTs: ahora }
+      recep: { estado: 'pagado', forma: forma, ref: ref, retira: retira, pagoPor: quien.nombre || '', pagoPorId: quien.id || '', pagoTs: ahora }
     });
   });
 }
@@ -3458,7 +3464,7 @@ section[data-view]{display:grid;gap:20px}
 .nf-permiso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:900;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:min(760px,94vw);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-weight:600}
 .rc-card{display:grid;gap:12px;border-top:8px solid var(--ok);margin-bottom:14px}.rc-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .rc-cli{font-size:26px;margin:2px 0 0}.rc-monto{display:grid;text-align:right;font:700 38px/1.05 "JetBrains Mono",ui-monospace,monospace;color:var(--ok)}.rc-monto .note{font:600 13px/1.2 inherit;font-family:Barlow,system-ui,sans-serif}
-.rc-formas button{font-size:17px;padding:10px 16px}.rc-btn-ok{font-size:19px;padding:14px 22px;justify-self:start}.rc-hoy summary{cursor:pointer}
+.rc-formas button{font-size:17px;padding:10px 16px}.rc-ref{font-size:22px;letter-spacing:.12em;max-width:240px}.rc-btn-ok{font-size:19px;padding:14px 22px;justify-self:start}.rc-hoy summary{cursor:pointer}
 .fbod-g.rc-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);border:2px solid var(--ok);border-radius:10px;animation:rcPulso 1.2s ease 2}.rc-cobrar{font-size:18px}.rc-cobrar b{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;color:var(--ok)}
 @keyframes rcPulso{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 25%,transparent)}}.rt-row.ret{border-left-color:var(--bad)}.rt-row.ok{border-left-color:var(--ok)}.rt-row.pend{border-left-color:var(--line)}
 .rt-est{font-weight:700}.rt-est.ok{color:var(--ok)}.rt-est.ret{color:var(--bad)}.rt-est.pend{color:var(--muted)}
@@ -10502,7 +10508,7 @@ function renderBodFact(){
     return `<div class="fbod-it"><span class="tag">${esc(o.ubic||"")}</span><span class="mono">${esc(o.proforma)}</span> ${timbTag(o)}<span class="note">${cj(o.bultos)}</span>${lt?"":`<span class="kc pend">Falta aprobación${estV(o)!=="ok"?" de Ventas":estC(o)!=="ok"?" de Contabilidad":""}</span>`}${!ret&&recepAviso(o)?`<span class="kc pend">⏳ Avisado a ${esc(rnom)} · cobrar ${colon(o.recep.monto)}${o.recep.factura?" · factura "+esc(o.recep.factura):""}</span> <button type="button" class="linkbtn note" data-fb-rcq="${esc(o.id)}">quitar aviso</button>`:""}${o.devuelto?' <span class="ex" style="color:var(--r6)">Ya facturada · devolución</span>':""}</div>`};
   const grupos=[...gs.values()].sort((a,b)=>String(a.cliente).localeCompare(String(b.cliente),"es")).map(g=>{const ok=g.os.filter(o=>listo(o)&&!recepAviso(o)),rc=g.os.filter(recepPuede),cond=condOrden(g.os[0]);
     return `<div class="fbod-g"><div class="fbod-gh"><div><b>${esc(g.cliente)}</b> <span class="note">· ${condTxt(cond)}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${rc.length&&gas?`<button type="button" class="btn small primary" data-fb-rc="${esc(g.k)}" title="El cliente paga ahora: ${esc(rnom)} le cobra en Recepción">✓ Facturado · avisar a ${esc(rnom)}${rc.length>1?` (${rc.length})`:""}</button>`:""}${ok.length?`<button type="button" class="btn small ${rc.length&&gas?"":"primary"}" data-fb-fact="${esc(g.k)}">Facturar y entregar${ok.length>1?` (${ok.length})`:""}</button>`:""}</div></div>${g.os.map(o=>fila(o,false)).join("")}</div>`}).join("");
-  const verdes=recepVerdes().map(g=>`<div class="fbod-g rc-ok"><div class="fbod-gh"><div><b>✓ ${esc(String(g.cobro.pagoPor||rnom).split(/[\s(]+/)[0])} ya cobró ${colon(g.total)}</b> <span class="note">· ${esc(sinEj(g.cliente))} · ${esc(RC_FORMAS_N[g.cobro.forma]||"")}${g.cobro.retira?" · retiró "+esc(g.cobro.retira):""}</span></div><span class="note">${g.os.map(o=>esc(o.proforma)).join(", ")}</span></div></div>`).join("");
+  const verdes=recepVerdes().map(g=>`<div class="fbod-g rc-ok"><div class="fbod-gh"><div><b>✓ ${esc(String(g.cobro.pagoPor||rnom).split(/[\s(]+/)[0])} ya cobró ${colon(g.total)}</b> <span class="note">· ${esc(sinEj(g.cliente))} · ${esc(RC_FORMAS_N[g.cobro.forma]||"")}${g.cobro.ref?" ref. "+esc(g.cobro.ref):""}${g.cobro.retira?" · retiró "+esc(g.cobro.retira):""}</span></div><span class="note">${g.os.map(o=>esc(o.proforma)).join(", ")}</span></div></div>`).join("");
   const retH=rets.map(c=>`<div class="fbod-g"><div class="fbod-gh"><div><b>${esc(c.cliente)}</b> <span class="note">· Ya lo retiró${c.retira?" "+esc(c.retira):""} · ${fmtFecha(c.fecha)}</span></div><button type="button" class="btn small primary" data-fb-ret="${esc(c.id)}">Facturar</button></div>${(c.items||[]).map(i=>fila({...(S.ordenes[i.id]||{}),...i},true)).join("")}</div>`).join("");
   box.innerHTML=`<div class="kph"><h3>Entrega en bodega</h3><input class="kin" id="fb-q" value="${esc(fbQ)}" placeholder="Buscar cliente o proforma" aria-label="Buscar en entrega en bodega" style="max-width:260px"></div>
     <div class="note">Los pedidos que el cliente pasa a retirar. Cuando llegue, toque «Facturar y entregar»: el pedido sale del tablero de Rutas y pasa a Contabilidad para el cierre del cobro.</div>
@@ -10604,6 +10610,9 @@ function abrirFactBodega(opt){
    en verde un minuto y se quita. El dinero queda a nombre de Recepción para el cierre con Contabilidad. ── */
 const RC_FORMAS=[["efectivo","💵 Efectivo"],["tarjeta","💳 Tarjeta"],["sinpe","📱 SINPE"]];
 const RC_FORMAS_N={efectivo:"Efectivo",tarjeta:"Tarjeta",sinpe:"SINPE"};
+// N.º de referencia del pago que anota Recepción: tarjeta y SINPE 8 dígitos, efectivo 5 dígitos
+const RC_REF={efectivo:{n:5,t:"N.º de recibo (5 dígitos)",q:"número de recibo"},tarjeta:{n:8,t:"N.º de referencia del datáfono (8 dígitos)",q:"número de referencia del datáfono"},sinpe:{n:8,t:"N.º de referencia del SINPE (8 dígitos)",q:"número de referencia del SINPE"}};
+const rcRefUsada=(forma,ref)=>Object.values(S.ordenes).find(o=>o.recep&&o.recep.estado==="pagado"&&o.recep.forma===forma&&String(o.recep.ref||"")===ref);
 function recepNom(){const us=Object.values(S.usuarios||{}).filter(u=>u&&u.activo!==false&&u.permisos&&u.permisos.recepcion&&!u.permisos.ajustes);
   return us.length===1?(String(us[0].nombre||"").trim().split(/[\s(]+/)[0]||"Recepción"):"Recepción"}
 const recepAviso=o=>!!(o&&o.recep&&o.recep.estado==="aviso"&&o.estado==="bodega");
@@ -10621,6 +10630,8 @@ function recepVerdes(){const ahora=Date.now(),m=new Map();
   return [...m.values()].map(x=>({...x,total:x.os.reduce((s,o)=>s+(Number(o.recep.monto)||0),0)}))}
 setInterval(()=>{if(tab==="facturar"&&(recepVerdes().length||Object.keys(RC_VISTO).length))renderBodFact()},5000);
 function recepErr(x){const e=x&&x.error;return e==="FACTURA_REPETIDA"?`La factura ${(x.detalle||"").split("|")[1]||""} ya está en la proforma ${(x.detalle||"").split("|")[0]}.`
+  :e==="FALTA_REF"?`El número de referencia de ${RC_FORMAS_N[(x.detalle||"").split("|")[0]]||"ese pago"} debe tener ${(x.detalle||"").split("|")[1]||""} dígitos.`
+  :e==="REF_REPETIDA"?`Ese número de referencia ya se usó en otro cobro (proforma ${(x.detalle||"").split("|")[0]}). Revíselo.`
   :e==="CAMBIO"?"Ese pedido ya tiene aviso o ya se cobró. Actualice la pantalla.":e==="SIN_PERMISO"?"Su usuario no tiene permiso para esto.":(ERR_TXT[e]||"No se pudo guardar")+(x&&x.detalle&&/^FALTA_/.test(e||"")?" ("+x.detalle+")":"")+"."}
 function abrirRecepAviso(k){
   const os=bodListos().filter(o=>fbClave(o)===k&&recepPuede(o));
@@ -10728,7 +10739,7 @@ function avisarCobrados(){
   ids.filter(g=>!rcCobVistos.has(g)).forEach(g=>{rcCobVistos.add(g);const os=pag.filter(o=>(o.recep.grupo||o.id)===g),r=os[0].recep,tot=os.reduce((s,o)=>s+(Number(o.recep.monto)||0),0);
     const quien=String(r.pagoPor||"Recepción").split(/[\s(]+/)[0];
     toast(`✓ ${quien} ya cobró ${colon(tot)} a ${sinEj(os[0].cliente)}`);
-    notificar(`✓ ${quien} ya cobró ${colon(tot)}`,`${sinEj(os[0].cliente)} · ${RC_FORMAS_N[r.forma]||""}${r.retira?" · retiró "+r.retira:""}`,"rcp_"+g,"facturar")});
+    notificar(`✓ ${quien} ya cobró ${colon(tot)}`,`${sinEj(os[0].cliente)} · ${RC_FORMAS_N[r.forma]||""}${r.ref?" ref. "+r.ref:""}${r.retira?" · retiró "+r.retira:""}`,"rcp_"+g,"facturar")});
 }
 // Permiso para los avisos de Windows: se pide una sola vez por computadora, con un botón (el navegador lo exige)
 function notifBarra(){
@@ -10745,43 +10756,54 @@ function renderRecep(){
   const ae=document.activeElement;if(ae&&box.contains(ae)&&ae.tagName==="INPUT")return;
   const gs=recepGrupos(),hoyS=hoyYmd();
   const hechos=Object.values(S.ordenes).filter(o=>o.recep&&o.recep.estado==="pagado"&&ymd(Number(o.recep.pagoTs)||0)===hoyS).sort((a,b)=>b.recep.pagoTs-a.recep.pagoTs);
-  const tarjeta=g=>{const st=RC_ST[g.g]||(RC_ST[g.g]={forma:"",retira:""});
+  const tarjeta=g=>{const st=RC_ST[g.g]||(RC_ST[g.g]={forma:"",retira:"",ref:""});const rf=RC_REF[st.forma];
     return `<div class="panel rc-card" data-rc-g="${esc(g.g)}">
       <div class="rc-top"><div><div class="eyebrow">Avisó ${esc(g.por||"Facturación")} · ${fmtHora(g.ts)}</div><h3 class="rc-cli">${esc(sinEj(g.cliente))}</h3></div>
         <div class="rc-monto"><span class="note">Cobrar</span>${colon(g.total)}</div></div>
       <div class="tablewrap"><table><thead><tr><th>Proforma</th><th>Factura</th><th class="num">Cajas</th><th>Ubicación</th><th class="num">Monto</th></tr></thead>
         <tbody>${g.os.map(o=>`<tr><td class="mono">${esc(o.proforma)}</td><td class="mono">${esc(o.recep.factura||"")}</td><td class="num">${o.bultos!==undefined?esc(o.bultos):""}</td><td><span class="tag">${esc(o.ubic||"")}</span></td><td class="num mono">${colon(o.recep.monto)}</td></tr>`).join("")}</tbody></table></div>
       <div class="field"><label>¿Cómo pagó?</label><span class="seg rc-formas" role="group" aria-label="Forma de pago">${RC_FORMAS.map(([v,t])=>`<button type="button" data-rc-forma="${esc(g.g)}|${v}" aria-pressed="${st.forma===v}">${t}</button>`).join("")}</span></div>
+      <div class="field"><label data-rc-reflbl="${esc(g.g)}">${rf?rf.t:"N.º de referencia del pago"}</label><input class="kin mono rc-ref" data-rc-ref="${esc(g.g)}" value="${esc(st.ref||"")}" inputmode="numeric" autocomplete="off" maxlength="${rf?rf.n:8}" placeholder="${rf?"0".repeat(rf.n):"Primero escoja cómo pagó"}" ${rf?"":"disabled"}><span class="note" data-rc-refn="${esc(g.g)}">${rf?`${(st.ref||"").length} de ${rf.n} dígitos`:""}</span></div>
       <div class="field"><label>Nombre de quien retira</label><input class="kin" data-rc-ret="${esc(g.g)}" value="${esc(st.retira)}" placeholder="Ej. Carlos Rojas" autocomplete="off" maxlength="160"></div>
       <div class="err" data-rc-err="${esc(g.g)}" role="alert"></div>
       <button type="button" class="btn primary rc-btn-ok" data-rc-ok="${esc(g.g)}">✓ Listo, ya pagó</button></div>`};
   const tots=RC_FORMAS.map(([v,t])=>[t,hechos.filter(o=>o.recep.forma===v).reduce((s,o)=>s+(Number(o.recep.monto)||0),0)]).filter(x=>x[1]>0);
   box.innerHTML=(gs.length?gs.map(tarjeta).join(""):`<div class="panel empty" style="padding:28px">No hay clientes por cobrar. Cuando Facturación le avise que llegó un cliente, aparece aquí con el monto.</div>`)+
     (hechos.length?`<details class="panel rc-hoy"><summary><b>Cobrados hoy · ${hechos.length}</b> <span class="note">${tots.map(([t,m])=>esc(t.replace(/^\S+\s/,""))+" "+colon(m)).join(" · ")}</span></summary>
-      <div class="tablewrap"><table><thead><tr><th>Hora</th><th>Cliente</th><th>Factura</th><th class="num">Monto</th><th>Pago</th><th>Retiró</th></tr></thead><tbody>${hechos.map(o=>`<tr><td>${fmtHora(o.recep.pagoTs)}</td><td>${esc(sinEj(o.cliente))}</td><td class="mono">${esc(o.recep.factura||o.factura||"")}</td><td class="num mono">${colon(o.recep.monto)}</td><td>${esc(RC_FORMAS_N[o.recep.forma]||"")}</td><td>${esc(o.recep.retira||"")}</td></tr>`).join("")}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Hora</th><th>Cliente</th><th>Factura</th><th class="num">Monto</th><th>Pago</th><th>Referencia</th><th>Retiró</th></tr></thead><tbody>${hechos.map(o=>`<tr><td>${fmtHora(o.recep.pagoTs)}</td><td>${esc(sinEj(o.cliente))}</td><td class="mono">${esc(o.recep.factura||o.factura||"")}</td><td class="num mono">${colon(o.recep.monto)}</td><td>${esc(RC_FORMAS_N[o.recep.forma]||"")}</td><td class="mono">${esc(o.recep.ref||"")}</td><td>${esc(o.recep.retira||"")}</td></tr>`).join("")}</tbody></table></div>
       <div class="note">El dinero en efectivo se entrega a Contabilidad en el cierre de entregas en bodega.</div></details>`:"");
 }
 {const rb=$("#recep");if(rb){
-  rb.addEventListener("input",e=>{const t=e.target;if(t.dataset.rcRet!==undefined){(RC_ST[t.dataset.rcRet]||(RC_ST[t.dataset.rcRet]={forma:"",retira:""})).retira=t.value}});
+  rb.addEventListener("input",e=>{const t=e.target;if(t.dataset.rcRet!==undefined){(RC_ST[t.dataset.rcRet]||(RC_ST[t.dataset.rcRet]={forma:"",retira:"",ref:""})).retira=t.value}
+    if(t.dataset.rcRef!==undefined){const g=t.dataset.rcRef,st=RC_ST[g]||(RC_ST[g]={forma:"",retira:"",ref:""}),rf=RC_REF[st.forma];
+      const v=t.value.replace(/\D/g,"").slice(0,rf?rf.n:8);if(v!==t.value)t.value=v;st.ref=v;
+      const n=rb.querySelector(`[data-rc-refn="${CSS.escape(g)}"]`);if(n&&rf){n.textContent=`${v.length} de ${rf.n} dígitos`;n.style.color=v.length===rf.n?"var(--ok)":""}}});
   rb.addEventListener("click",async e=>{let b;
-    if((b=e.target.closest("[data-rc-forma]"))){const [g,v]=b.dataset.rcForma.split("|");(RC_ST[g]||(RC_ST[g]={forma:"",retira:""})).forma=v;
+    if((b=e.target.closest("[data-rc-forma]"))){const [g,v]=b.dataset.rcForma.split("|"),st=RC_ST[g]||(RC_ST[g]={forma:"",retira:"",ref:""});st.forma=v;
       b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+      {const rf=RC_REF[v],i=rb.querySelector(`[data-rc-ref="${CSS.escape(g)}"]`),l=rb.querySelector(`[data-rc-reflbl="${CSS.escape(g)}"]`),n=rb.querySelector(`[data-rc-refn="${CSS.escape(g)}"]`);
+        st.ref=(st.ref||"").slice(0,rf.n);
+        if(i){i.disabled=false;i.maxLength=rf.n;i.placeholder="0".repeat(rf.n);i.value=st.ref;i.focus()}
+        if(l)l.textContent=rf.t;if(n){n.textContent=`${st.ref.length} de ${rf.n} dígitos`;n.style.color=st.ref.length===rf.n?"var(--ok)":""}}
       const er=rb.querySelector(`[data-rc-err="${CSS.escape(g)}"]`);if(er)er.textContent="";return}
     if(!(b=e.target.closest("[data-rc-ok]")))return;
     const g=b.dataset.rcOk,st=RC_ST[g]||{forma:"",retira:""},gr=recepGrupos().find(x=>x.g===g);
     const er=rb.querySelector(`[data-rc-err="${CSS.escape(g)}"]`),err=(t,sel)=>{if(er)er.textContent=t;if(sel){const i=rb.querySelector(sel);if(i)i.focus()}};
     if(!gr){toast("Ese aviso ya no está.");renderRecep();return}
     if(!st.forma){err("Escoja cómo pagó: efectivo, tarjeta o SINPE.");return}
+    {const rf=RC_REF[st.forma],r=String(st.ref||"");
+      if(r.length!==rf.n){err(`El ${rf.q} debe tener ${rf.n} dígitos: lleva ${r.length}.`,`[data-rc-ref="${CSS.escape(g)}"]`);return}
+      const u=rcRefUsada(st.forma,r);if(u){err(`Ese número de referencia ya se usó en otro cobro (proforma ${u.proforma}). Revíselo.`,`[data-rc-ref="${CSS.escape(g)}"]`);return}}
     if(!String(st.retira||"").trim()){err("Anote el nombre de quien retira.",`[data-rc-ret="${CSS.escape(g)}"]`);return}
     b.disabled=true;b.textContent="Guardando…";
     try{await gasFlush();
-      const x=await gcall("apiRecepCobrar",gasToken,{oids:gr.os.map(o=>o.id),forma:st.forma,retira:String(st.retira).trim()},gasActor).catch(()=>({ok:false,error:"RED"}));
+      const x=await gcall("apiRecepCobrar",gasToken,{oids:gr.os.map(o=>o.id),forma:st.forma,ref:st.ref,retira:String(st.retira).trim()},gasActor).catch(()=>({ok:false,error:"RED"}));
       if(!x||!x.ok){b.disabled=false;b.textContent="✓ Listo, ya pagó";err(recepErr(x));return}
       const ahora=Date.now();
       if(x.cid&&x.cierre)S.cierres[x.cid]={id:x.cid,...x.cierre};
-      gr.os.forEach(o=>{const oo=S.ordenes[o.id];if(oo){Object.assign(oo,{estado:"despachada",cierreId:x.cid||oo.cierreId,factura:oo.recep.factura,monto:oo.recep.monto});oo.recep={...oo.recep,estado:"pagado",forma:st.forma,retira:String(st.retira).trim(),pagoPor:sesion?sesion.nombre:"",pagoTs:ahora}}});
+      gr.os.forEach(o=>{const oo=S.ordenes[o.id];if(oo){Object.assign(oo,{estado:"despachada",cierreId:x.cid||oo.cierreId,factura:oo.recep.factura,monto:oo.recep.monto});oo.recep={...oo.recep,estado:"pagado",forma:st.forma,ref:st.ref,retira:String(st.retira).trim(),pagoPor:sesion?sesion.nombre:"",pagoTs:ahora}}});
       delete RC_ST[g];
-      toast(`✓ ${sinEj(gr.cliente)} pagó ${colon(gr.total)} con ${RC_FORMAS_N[st.forma]}. Ya puede entregarle el pedido.`);
+      toast(`✓ ${sinEj(gr.cliente)} pagó ${colon(gr.total)} con ${RC_FORMAS_N[st.forma]} (ref. ${st.ref}). Ya puede entregarle el pedido.`);
       render();rev=null;refrescar();
     }catch(z){b.disabled=false;b.textContent="✓ Listo, ya pagó";err("No se pudo guardar. Revise la conexión e intente de nuevo.")}
   })}}
@@ -12578,7 +12600,7 @@ const GUIAS={
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],
-  ["Cobre y escoja cómo pagó: <b>Efectivo</b>, <b>Tarjeta</b> o <b>SINPE</b>."],
+  ["Cobre y escoja cómo pagó: <b>Efectivo</b>, <b>Tarjeta</b> o <b>SINPE</b>. Después escriba el <b>número de referencia</b>: tarjeta y SINPE llevan <b>8 dígitos</b>; efectivo, el número de recibo de <b>5 dígitos</b>. Si le faltan números o ya se usó en otro cobro, no la deja seguir."],
   ["Anote el <b>nombre de quien retira</b> y toque <b>Listo, ya pagó</b>. A Facturación le sale que usted ya cobró."],
   ["Abajo, en <b>Cobrados hoy</b>, ve todo lo que cobró y cuánto por forma de pago. El efectivo se entrega a Contabilidad en el cierre de entregas en bodega."]]},
  chofer:{titulo:"Mi ruta",para:"Choferes y ruteros",tab:"carga",video:V(7,"07-choferes"),pasos:[
