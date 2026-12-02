@@ -78,7 +78,13 @@ const GUIAS={
   ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta. Con «Ver» puede mirar todas las rutas o una sola.",10.2],
   ["Al facturar en Interakzion, en un minuto llegan solos el número de factura, el monto y si es contado o crédito.",18.9],
   ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",29.0],
-  ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5]]},
+  ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5],
+  ["Si el cliente que retira <b>paga de una vez</b> (contado), facture y toque <b>Facturado · avisar a Nicole</b>: revise la factura y el monto, y a Recepción le llega el aviso para cobrarle. Cuando Nicole cobra, a usted le sale en verde un minuto y se quita.",null]]},
+ recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
+  ["Cuando Facturación le avisa que llegó un cliente, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido."],
+  ["Cobre y escoja cómo pagó: <b>Efectivo</b>, <b>Tarjeta</b> o <b>SINPE</b>."],
+  ["Anote el <b>nombre de quien retira</b> y toque <b>Listo, ya pagó</b>. A Facturación le sale que usted ya cobró."],
+  ["Abajo, en <b>Cobrados hoy</b>, ve todo lo que cobró y cuánto por forma de pago. El efectivo se entrega a Contabilidad en el cierre de entregas en bodega."]]},
  chofer:{titulo:"Mi ruta",para:"Choferes y ruteros",tab:"carga",video:V(7,"07-choferes"),pasos:[
   ["Antes de salir, cuente las cajas de cada pedido y escriba el número. Si algo no coincide, le avisa qué revisar.",10.0],
   ["Luego ve sus paradas en orden, con lo que debe cobrar en cada una.",20.5],
@@ -180,7 +186,12 @@ const FAQ={
  facturar:[
   ["«Camión salió» está gris","Falta que el chofer cuente las cajas y cierre la carga. Cuando lo haga, se activa solo."],
   ["La factura no aparece","Llega sola de Interakzion un minuto después de facturar. Si no llega, revise si arriba dice que Interakzion no se ha actualizado y avísele a Luis Emilio."],
-  ["Un cliente viene a retirar","Búsquelo abajo, en los clientes que retiran en bodega: cobre, anote quién retira y pida la firma."]],
+  ["Un cliente viene a retirar","Búsquelo abajo, en los clientes que retiran en bodega. Si paga de una vez, toque <b>Facturado · avisar a Nicole</b> y ella le cobra. Si es a crédito, toque <b>Facturar y entregar</b>."],
+  ["Le avisé a Nicole por error","Toque <b>quitar aviso</b> al lado del pedido: deja de salirle a Recepción."]],
+ recepcion:[
+  ["No me aparece un cliente que está esperando","Le aparece cuando Facturación toca «Facturado · avisar». Si no le sale, pregúntele a Cristina si ya le avisó."],
+  ["El monto no coincide con la factura","No cobre todavía: avísele a Facturación para que lo revise."],
+  ["Me equivoqué en la forma de pago","Avísele a Contabilidad: lo corrigen en el cierre de entregas en bodega."]],
  inventario:[
   ["Traje mercadería pero se me olvidó registrarla","Regístrela apenas se acuerde, con la cantidad real y su clave. Si no, la herramienta cree que el rack está más vacío y vuelve a pedir que lo rellene."],
   ["Traje más o menos de lo que decía la tarjeta","Ponga lo que de verdad trajo. La tarjeta es una sugerencia: lo que cuenta es lo que usted registra."],

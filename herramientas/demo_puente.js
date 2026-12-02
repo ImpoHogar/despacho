@@ -183,6 +183,7 @@
     ops.push(U("d_cri", "Cristina (Facturación)", "cristina", "1006", ["facturar"]));
     ops.push(U("d_vic", "Víctor (Chofer)", "victor", "1007", ["cargar"]));
     ops.push(U("d_dix", "Dixon (Jefe de Alisto)", "dixon", "1008", ["alisto"]));
+    ops.push(U("d_nic", "Nicole (Recepción)", "nicole", "1009", ["recepcion"]));
     var w = llamar("apiEscribir", [t, ops, null]);
     if (!w.ok) console.warn("demo: siembra", w);
     D.props.NF_ACTIVO = "si";
