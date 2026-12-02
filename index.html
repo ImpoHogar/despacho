@@ -7853,10 +7853,14 @@ function rtIndice(){
 }
 function rtItem(k,ix,dias){
   const a=apCache.get(k);if(a)return a;
-  const x=ix.ia.get(k);if(!x||!((x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""))))return null;
-  const o=ix.ord.get(k)||null;if(o&&o.estado!=="bodega")return null;
+  const x=ix.ia.get(k);if(!x||!((x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""))))return null;   // (las no facturadas las da apCache)
+  // Como la hoja del Drive: la nota del vendedor se queda hasta que él la quite, o hasta que la ruta en que salió
+  // se cierre con el chofer en Contabilidad (o, si es entrega en bodega, hasta que se entregue).
+  const o=ix.ord.get(k)||null;let enRuta=null;
+  if(o&&o.estado!=="bodega"){const c=o.cierreId&&S.cierres[o.cierreId];
+    if(!c||(c.tipo==="bodega"?c.estado==="despachado":liqHecha(c)))return null;
+    enRuta=c}
   const ap=(S.aprob||{})[k]||null;
-  if(ap&&ap.despacho&&ap.despacho.fecha&&ap.despacho.fecha<ix.hoy)return null;
   if(!o&&String(x.f||"")<ymdC(Date.now()-dias*864e5))return null;
   const cod=iaCod(x),cli=Object.values(S.clientes).find(c=>String(c.codigo)===cod)||null;
   const con=(o&&o.conta&&o.conta.estado==="retenido")?o.conta:(ap&&ap.conta&&ap.conta.estado==="retenido")?ap.conta:(ap&&ap.conta)||(o&&o.conta)||null;
@@ -7864,7 +7868,8 @@ function rtItem(k,ix,dias){
   const it={k,dep:x.d,n:String(x.n),cod,nm:x.nm||"",e:"Facturada"+(x.fa&&x.fa!=="0"?" "+x.fa:""),f:x.f||"",h:x.h||"",cj:Number(x.cj)||(o?Number(o.bultos)||0:0),mo:Number(x.mo)||0,o,ap,cli,
     nombre:cli?cli.nombre:x.nm,ruta:o&&o.ruta?o.ruta:(cli?cli.ruta:""),fact:true,
     ven:(ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha))?ap.ventas:null,con,cliRet:cr||null,
-    est:cr||(con&&con.estado==="retenido")?"ret":"ok"};
+    est:cr||(con&&con.estado==="retenido")?"ret":"ok",enRuta};
+  if(enRuta)it.e=(enRuta.estado==="despachado"?"🚚 Salió en ruta "+(enRuta.rutaNombre||"")+" · falta cerrar con el chofer":"En ruta "+(enRuta.rutaNombre||"")+" (cerrada, por salir)");
   rtCache.set(k,it);return it;
 }
 const fechaCorta=f=>f?f.split("-").reverse().join("/"):"";
@@ -7873,7 +7878,7 @@ function rtEntradas(){
   const deps=misDeps(),hoy=hoyYmd(),out=[],ix=rtIndice();
   for(const [id,x] of Object.entries(S.panel||{})){
     if(x.tipo!=="cli"||!deps.includes(x.dep))continue;
-    const live=(x.pf||[]).map(k=>rtItem(k,ix,10)).filter(Boolean);
+    const live=(x.pf||[]).map(k=>rtItem(k,ix,30)).filter(Boolean);
     if(!live.length)continue;
     const enPf=new Set(x.pf||[]);
     const extra=[...apCache.values()].filter(it=>it.dep===x.dep&&String(it.cod)===String(x.codigo)&&!enPf.has(it.k));
@@ -8948,7 +8953,7 @@ const GUIAS={
   ["Escriba el nombre del cliente, su número o el número de proforma, y toque al cliente.",20.7],
   ["Aparecen solas sus proformas de Interakzion. Deje marcadas las que van y escriba el detalle. Ejemplo: «sale el jueves, entregar en la tienda».",29.5],
   ["Si quiere, ponga desde qué fecha puede salir y toque <b>Agregar a Ruta</b>.",40.9],
-  ["Abajo queda su lista. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
+  ["Abajo queda su lista, como en la hoja del Drive: se queda hasta que usted la quite o la cambie, o hasta que la ruta en que salió se cierre con el chofer en Contabilidad. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
   nota:()=>(yo("ventasB")&&!yo("aprobarV")?"Usted solo ve clientes de <b>Bodega</b>. ":yo("aprobarV")&&!yo("ventasB")?"Usted solo ve clientes de <b>Perfumería</b>. ":"")+"Puede poner el detalle cuando tenga tiempo durante el día: no tiene que ser apenas crea la proforma."},
  conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(2,"02-contabilidad"),pasos:[
   ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",12.0],

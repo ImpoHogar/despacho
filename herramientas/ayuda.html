@@ -42,7 +42,7 @@ const GUIAS={
   ["Escriba el nombre del cliente, su número o el número de proforma, y toque al cliente.",20.7],
   ["Aparecen solas sus proformas de Interakzion. Deje marcadas las que van y escriba el detalle. Ejemplo: «sale el jueves, entregar en la tienda».",29.5],
   ["Si quiere, ponga desde qué fecha puede salir y toque <b>Agregar a Ruta</b>.",40.9],
-  ["Abajo queda su lista. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
+  ["Abajo queda su lista, como en la hoja del Drive: se queda hasta que usted la quite o la cambie, o hasta que la ruta en que salió se cierre con el chofer en Contabilidad. Si algo cambia, toque <b>Editar detalle o proformas</b>.",48.0]],
   nota:()=>(yo("ventasB")&&!yo("aprobarV")?"Usted solo ve clientes de <b>Bodega</b>. ":yo("aprobarV")&&!yo("ventasB")?"Usted solo ve clientes de <b>Perfumería</b>. ":"")+"Puede poner el detalle cuando tenga tiempo durante el día: no tiene que ser apenas crea la proforma."},
  conta:{titulo:"Ventas y Contabilidad",para:"Contabilidad",tab:"aprobar",video:V(2,"02-contabilidad"),pasos:[
   ["En la sección <b>Ruta</b> ve a cada cliente que mandó Ventas, de Perfumería y de Bodega, con el detalle del vendedor.",12.0],
