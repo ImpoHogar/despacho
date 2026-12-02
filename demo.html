@@ -4027,7 +4027,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
               <label for="rx-bul">Cajas</label>
               <div class="stepper">
                 <button type="button" data-step="-1" aria-label="Menos cajas">−</button>
-                <input id="rx-bul" type="number" min="1" value="1" inputmode="numeric">
+                <input id="rx-bul" type="number" min="0" value="0" inputmode="numeric">
                 <button type="button" data-step="1" aria-label="Más cajas">+</button>
               </div>
             </div>
@@ -4948,7 +4948,7 @@ function renderNuevoCliente(){
 }
 $("#rx-cli").addEventListener("input",()=>{rxRutaMan=false;renderNuevoCliente()});
 $("#rx-rutas").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;rxRuta=b.dataset.r;rxRutaMan=true;renderNuevoCliente()});
-document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{const i=$("#rx-bul");i.value=Math.max(1,(parseInt(i.value)||1)+parseInt(b.dataset.step))}));
+document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{const i=$("#rx-bul");i.value=Math.max(0,(parseInt(i.value)||0)+parseInt(b.dataset.step))}));
 const alPorClave=k=>{const x=personaPorClave(k);return x&&tiene(x,"registrar")?x:null};
 const hayRegistradores=()=>personas().some(x=>tiene(x,"registrar"));
 function renderWho(){
@@ -5196,7 +5196,7 @@ $("#rxform").addEventListener("submit",async e=>{
   const err=$("#rx-err");err.textContent="";
   const proforma=$("#rx-prof").value.trim();
   const nombre=$("#rx-cli").value.trim();
-  const bultos=Math.max(1,parseInt($("#rx-bul").value)||1);
+  const bultos=Math.max(0,parseInt($("#rx-bul").value)||0);
   let al=alPorClave($("#rx-pin").value);
   if(gas&&proforma&&nombre){
     const r=await gcall("apiClave",gasToken,$("#rx-pin").value,["registrar"],false,gasActor).catch(()=>({ok:false,error:"RED"}));
@@ -5205,6 +5205,7 @@ $("#rxform").addEventListener("submit",async e=>{
   }
   if(!proforma){err.textContent="Falta el número de proforma.";$("#rx-prof").focus();return}
   if(!nombre){err.textContent="Falta el cliente.";$("#rx-cli").focus();return}
+  if(bultos<1){err.textContent="Escriba cuántas cajas lleva el pedido (no puede ser 0).";$("#rx-bul").focus();$("#rx-bul").select&&$("#rx-bul").select();return}
   if(rxTimb===null){err.textContent="Indique si el pedido es timbrado o no timbrado.";const g=$("#rx-timb");g.classList.add("falta");g.querySelector("button").focus();return}
   if(!al){err.textContent=hayRegistradores()?(personaPorClave($("#rx-pin").value)?"Esa persona no tiene permiso para registrar órdenes.":"Clave incorrecta. Revísela o pida que la registren en Ajustes."):"Primero registre a los alistadores y sus claves en Ajustes.";$("#rx-pin").focus();return}
   const alistador=al.nombre;
@@ -5231,7 +5232,7 @@ $("#rxform").addEventListener("submit",async e=>{
     ultimaOrden={id,...o};
 
     showResult(ultimaOrden);
-    $("#rx-prof").value="";$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=1;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
+    $("#rx-prof").value="";$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=0;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
     renderNuevoCliente();
     await mandarImprimir(ultimaOrden);
     confirmarAcomodo(ultimaOrden);
@@ -5241,6 +5242,15 @@ let ultimaOrden=null;
 /* Después de registrar: el alistador ve en grande dónde acomodar el pedido y confirma con un toque que lo dejó ahí.
    Hasta que confirme no puede registrar otro. Si el cliente no tiene ubicación, escribe dónde lo dejó. */
 let rxPorConfirmar=null;
+/* Recibir en blanco para el siguiente pedido: formulario, ruta, cajas en 0, timbrado, clave y el recuadro de ubicación. */
+function rxLimpiar(){
+  ["rx-prof","rx-cli","rx-newcod","rx-ubic","rx-pin"].forEach(i=>{const el=$("#"+i);if(el)el.value=""});$("#rx-bul").value=0;
+  rxRuta=null;rxRutaMan=false;rxTimb=null;rxJunto=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";
+  const er=$("#rx-err");if(er)er.textContent="";const g=$("#rx-timb");if(g)g.classList.remove("falta");
+  clearTimeout(rxCjT);ultimaOrden=null;
+  const el=$("#rx-result");el.classList.remove("on");el.style.removeProperty("--rc");
+  el.innerHTML=`<div class="eyebrow">Ubicación asignada</div><span class="tag big" style="opacity:.25">— —</span><div class="note">Al registrar, el sistema indica en qué estante dejar la mercancía.</div>`;
+  renderWho();renderNuevoCliente();setTimeout(()=>$("#rx-prof").focus(),30)}
 function confirmarAcomodo(o){
   rxPorConfirmar=o.id;const sh=$("#sheet"),r=rutaById(o.ruta),sin=!o.ubic;
   sh.innerHTML=`<div class="box rx-conf" role="dialog" aria-modal="true" aria-label="Confirmar acomodo" style="border-top:10px solid ${rutaColor(o.ruta)};text-align:center">
@@ -5259,7 +5269,7 @@ function confirmarAcomodo(o){
     b.disabled=true;
     try{await patch("ordenes",o.id,{...(sin?{ubic}:{}),acomodoOk:Date.now(),acomodoPor:o.alistador||""});
       if(ultimaOrden&&ultimaOrden.id===o.id){ultimaOrden={...ultimaOrden,ubic};showResult(ultimaOrden)}
-      rxPorConfirmar=null;sh.hidden=true;sh.onclick=null;toast(`Acomodado en ${ubic}`);$("#rx-prof").focus()}
+      rxPorConfirmar=null;sh.hidden=true;sh.onclick=null;toast(`Acomodado en ${ubic}`);rxLimpiar()}
     catch(x){b.disabled=false;fail(x)}
   };
   setTimeout(()=>{const i=$("#rxc-ubic")||sh.querySelector("[data-rxconf]");if(i)i.focus()},50);
@@ -12187,7 +12197,7 @@ const GUIAS={
  recibir:{titulo:"Recibir pedidos",para:"Alistadores",tab:"recibir",video:V(4,"04-recibir"),pasos:[
   ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",8.7],
   ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",17.9],
-  ["Toque <b>Registrar</b>. Le sale en grande el lugar de acomodo del cliente: deje ahí el pedido y toque <b>Ya lo dejé</b>. Hasta confirmarlo no puede registrar otro.",27.1],
+  ["Toque <b>Registrar</b>. Le sale en grande el lugar de acomodo del cliente: deje ahí el pedido y toque <b>Ya lo dejé</b>. Hasta confirmarlo no puede registrar otro; al confirmar, la pantalla queda en blanco para el siguiente. Las cajas empiezan en 0: sin cajas no deja registrar.",27.1],
   ["Abajo ve lo registrado hoy. Al registrar, el pedido deja de verse oscuro en Rutas.",36.4]]},
  facturar:{titulo:"Facturación",para:"Facturación",tab:"facturar",video:V(6,"06-facturacion"),pasos:[
   ["Arriba aparecen los pedidos apenas Contabilidad los aprueba, agrupados por ruta. Con «Ver» puede mirar todas las rutas o una sola.",10.2],
