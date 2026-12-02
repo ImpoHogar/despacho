@@ -2046,14 +2046,17 @@ function renderAlisto(){
   // Filtro: ver todos los cuadros o uno solo (se recuerda en esta pantalla)
   const alNom=i=>i.prioridad?"Prioridad de Ventas":i.r?i.r.nombre:"Sin ruta";
   let alF="";try{alF=localStorage.getItem("despacho.alisto.filtro")||""}catch(e){}
-  if(alF&&!items.some(i=>i.k===alF))alF="";
+  if(alF&&alF!=="_atr"&&!items.some(i=>i.k===alF))alF="";
+  // «Solo atrasados»: los pedidos con más de 3 días hábiles sin alistar (los del cuadrito rojo), en su cuadro de ruta
+  const esAtr=x=>(x.hab||0)>3,nAtr=items.reduce((t,i)=>t+i.pf.filter(esAtr).length,0);
   const fb=$("#al-filtro");
-  if(fb)fb.innerHTML=items.length>1?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join(""):"";
-  if(alF)items=items.filter(i=>i.k===alF);
-  grid.classList.toggle("uno",!!alF);
+  if(fb)fb.innerHTML=items.length>1||nAtr?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button><button type="button" class="chip" style="--c:var(--bad)" data-alf="_atr" aria-pressed="${alF==="_atr"}">⏰ Solo atrasados <b>${nAtr}</b></button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join(""):"";
+  if(alF==="_atr")items=items.map(i=>({...i,pf:i.pf.filter(esAtr)})).filter(i=>i.pf.length);
+  else if(alF)items=items.filter(i=>i.k===alF);
+  grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
     ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
-    :`<div class="panel empty">No hay proformas en «Proformado» en este momento.</div>`;
+    :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
     sab.innerHTML=rs.length?`<div class="panel note" style="margin:10px 0">Sábado: marque las rutas que <b>no</b> salen hoy. ${rs.map(r=>`<label style="margin-right:12px"><input type="checkbox" data-al-ns="${r.id}" ${ns.includes(r.id)?"checked":""}> ${esc(r.nombre)}</label>`).join("")}</div>`:""}
@@ -9302,7 +9305,8 @@ const GUIAS={
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
   ["Las rutas van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día. Dentro de cada ruta, primero lo que el vendedor dijo que sale ya, luego lo más atrasado, luego lo más viejo; lo que es para otro día («📅 desde») va al final.",17.7],
   ["Se actualiza sola cada minuto. Cuando pasa a «En Alisto» se ve <b>punteada</b>; cuando pasa a «Listo», <b>verde</b>. Sale de aquí apenas un alistador la registra en Recibir.",28.7],
-  ["En la pestaña <b>⏱️ Reporte de tiempos de alisto</b> ve cuánto tardó cada pedido desde «En Alisto» hasta que se registró, y el promedio por alistador."]]},
+  ["En la pestaña <b>⏱️ Reporte de tiempos de alisto</b> ve cuánto tardó cada pedido desde «En Alisto» hasta que se registró, y el promedio por alistador."],
+  ["Arriba, en <b>Ver</b>, el botón <b>⏰ Solo atrasados</b> deja solo los pedidos con más de 3 días hábiles sin alistar (los del cuadrito rojo), cada uno en su ruta. Toque <b>Todos los cuadros</b> para volver.",null]]},
  recibir:{titulo:"Recibir pedidos",para:"Alistadores",tab:"recibir",video:V(4,"04-recibir"),pasos:[
   ["Escriba o escanee el número de proforma. El cliente y la ruta se llenan solos.",8.7],
   ["Marque <b>timbrado</b> o <b>no timbrado</b>, ponga cuántas cajas lleva y digite su clave.",17.9],
