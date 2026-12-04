@@ -1,7 +1,9 @@
 ﻿# Despacho y Rutas - detalle de proformas para el módulo Alisto (lo llama agente.ps1 cada minuto)
 # Para cada proforma que falta alistar o chequear (Proformado, En Alisto, Chequeo o Listo, de las últimas
 # semanas) lee sus artículos y cantidades (tabla103c) y la ubicación de cada artículo en la bodega
-# (PLANIMETRIA: la principal y las demás). Solo manda a la herramienta las proformas que cambiaron;
+# (PLANIMETRIA: la principal y las demás). Desde la 5.0 también el precio, el total de la línea, el I.V.,
+# el impuesto y el descuento (para la hoja de proforma), en el orden de la proforma.
+# Solo manda a la herramienta las proformas que cambiaron;
 # cada hora manda todo de nuevo. Solo LEE las tablas: no cambia nada en Interakzion.
 param($cfg, [string]$aqui, $todo)
 $ErrorActionPreference = 'Stop'
@@ -45,6 +47,8 @@ function Campo($t, $buf, [int]$b, [string]$k) {
   }
   return (Limpiar $s.Replace([char]0, ' '))
 }
+function Numero([string]$s) { $v = 0.0; [void][double]::TryParse($s, [Globalization.NumberStyles]::Float, $inv, [ref]$v); return $v }
+function Num2($v) { return ([Math]::Round([double]$v, 2)).ToString($inv) }
 $sha = [Security.Cryptography.SHA1]::Create()
 function Huella([string]$s) { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($s))).Replace('-', '') }
 
@@ -113,11 +117,18 @@ foreach ($s in $cfg.sistemas) {
         if (-not $quiero.ContainsKey($key)) { continue }
         if ((Campo $t $buf $b 'SERIE').ToUpper() -eq 'COT') { continue }
         $cod = Campo $t $buf $b 'CODIGO'; if (-not $cod) { continue }
-        $q = 0.0; [void][double]::TryParse((Campo $t $buf $b 'CANTIDAD'), [Globalization.NumberStyles]::Float, $inv, [ref]$q)
+        $q = Numero (Campo $t $buf $b 'CANTIDAD')
+        $pv = Numero (Campo $t $buf $b 'PVENTA'); $pt = Numero (Campo $t $buf $b 'PTOTAL')
+        $im = Numero (Campo $t $buf $b 'IMP'); $ds = Numero (Campo $t $buf $b 'MONTODESC')
+        $iv = Campo $t $buf $b 'IMPU'
+        $pos = [int64]$ini + $i
         $L = $lineas[$key]
         if ($null -eq $L) { $L = @{}; $lineas[$key] = $L }
         $ln = $L[$cod]
-        if ($null -ne $ln) { $ln[2] = [double]$ln[2] + $q } else { $L[$cod] = @($cod, (Campo $t $buf $b 'ARTICULO'), $q) }
+        if ($null -ne $ln) {
+          $ln[2] = [double]$ln[2] + $q; $ln[4] = [double]$ln[4] + $pt; $ln[6] = [double]$ln[6] + $im; $ln[7] = [double]$ln[7] + $ds
+          if ($pos -lt [int64]$ln[8]) { $ln[8] = $pos }
+        } else { $L[$cod] = @($cod, (Campo $t $buf $b 'ARTICULO'), $q, $pv, $pt, $iv, $im, $ds, $pos) }
       }
       $leidos += ($fin - $ini); $fin = $ini
       if ($todoViejo) { break }
@@ -126,10 +137,11 @@ foreach ($s in $cfg.sistemas) {
 
   foreach ($key in @($lineas.Keys)) {
     $L = $lineas[$key]; $partes = New-Object Collections.ArrayList
-    foreach ($cod in @($L.Keys | Sort-Object)) {
+    foreach ($cod in @($L.Keys | Sort-Object { [int64]$L[$_][8] })) {   # en el orden en que se digitó la proforma
       $ln = $L[$cod]; $u = $pla[$cod]; $p = ''; $os = ''
       if ($null -ne $u) { $p = [string]$u.p; $os = (@($u.o) | ForEach-Object { Json-Texto ([string]$_) }) -join ',' }
-      [void]$partes.Add('[' + (Json-Texto $cod) + ',' + (Json-Texto ([string]$ln[1])) + ',' + ([double]$ln[2]).ToString($inv) + ',' + (Json-Texto $p) + ',[' + $os + ']]')
+      [void]$partes.Add('[' + (Json-Texto $cod) + ',' + (Json-Texto ([string]$ln[1])) + ',' + ([double]$ln[2]).ToString($inv) + ',' + (Json-Texto $p) + ',[' + $os + '],' +
+        (Num2 $ln[3]) + ',' + (Num2 $ln[4]) + ',' + (Json-Texto ([string]$ln[5])) + ',' + (Num2 $ln[6]) + ',' + (Num2 $ln[7]) + ']')
     }
     $textos[$key] = '{"k":' + (Json-Texto $key) + ',"l":[' + ($partes -join ',') + ']}'
   }

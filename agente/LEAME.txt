@@ -1,6 +1,8 @@
-DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 4.9)
+DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 5.0)
 
 Que hace:
+  - HOJA DE PROFORMA (version 5.0): ademas manda el PRECIO, el TOTAL de cada linea, el I.V.,
+    el impuesto y el descuento (de la misma tabla, solo lectura), en el orden de la proforma.
   - ALISTO (version 4.9): cada minuto lee los ARTICULOS y CANTIDADES de las proformas
     que faltan por alistar o chequear (tabla103c) y la UBICACION de cada articulo en la
     bodega (PLANIMETRIA), para las pestanas Alisto y Chequeo de los alistadores.
