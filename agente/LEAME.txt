@@ -1,6 +1,9 @@
-DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 4.7)
+DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 4.9)
 
 Que hace:
+  - ALISTO (version 4.9): cada minuto lee los ARTICULOS y CANTIDADES de las proformas
+    que faltan por alistar o chequear (tabla103c) y la UBICACION de cada articulo en la
+    bodega (PLANIMETRIA), para las pestanas Alisto y Chequeo de los alistadores.
   - Cada minuto lee las PROFORMAS de Interakzion (Bodega y Perfumeria) y las manda
     a Despacho: al escribir una proforma en Recibir se llena sola, y Alisto ve el estado.
   - FACTURACION: con cada proforma manda su monto y, cuando ya se facturo en

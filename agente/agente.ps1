@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 4.7)
+﻿# Despacho y Rutas - agente de Interakzion (versión 4.9)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -11,6 +11,8 @@
 # Perfumería y Bodega, para el módulo «Recuperación de clientes». Va aparte: si falla, lo demás sigue igual.
 # Cada 15 minutos corre «actualizar.ps1»: si Luis publicó una versión nueva del agente, se actualiza
 # solo (con respaldo de la versión anterior). Va aparte: si falla, el agente sigue igual.
+# Cada minuto corre también «detalle.ps1»: artículos, cantidades y ubicaciones de las proformas que faltan
+# por alistar o chequear (módulo Alisto). Va aparte: si falla, lo demás se sigue mandando igual.
 # Solo LEE las tablas: no cambia nada en Interakzion.
 # Lo corre la tarea programada "Despacho y Rutas - Interakzion".
 
@@ -244,6 +246,10 @@ try {
   }
   $msg = 'OK - ' + ($resumen -join ' | ') + ' - proformas enviadas ' + $r.r.n
   if ($r.r.fac -and $r.r.fac.cambios) { $msg += (' | pedidos actualizados con factura/monto ' + $r.r.fac.cambios) }
+
+  # ---- Detalle de proformas para el módulo Alisto: artículos, cantidades y ubicaciones (va aparte) ----
+  $rdet = Join-Path $aqui 'detalle.ps1'
+  if (Test-Path -LiteralPath $rdet) { try { $dmsg = & $rdet $cfg $aqui $todo; if ($dmsg) { $msg += [string]$dmsg } } catch { $msg += (' | ERROR detalle: ' + $_.Exception.Message) } }
 
   # ---- Clientes: cuando cambia la tabla o cada 30 minutos ----
   $marcaArch = Join-Path $aqui 'clientes.marca'
