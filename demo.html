@@ -4402,6 +4402,10 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 @media (max-width:700px){.ls-t,.ls-res{grid-template-columns:repeat(2,1fr)}}
 .al-imp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.al-imp label{font-weight:800}.al-imp input{font-size:20px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;width:220px}
 .rq-lista{display:grid;gap:8px}
+.cq-qw{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,270px);gap:12px;align-items:start}.cq-qi{display:grid;gap:10px}
+.cq-qi input{font-size:44px;font-weight:800;text-align:center;padding:10px;border-radius:12px;border:2px solid var(--t-warn-b);background:var(--panel);color:var(--ink);width:100%;box-sizing:border-box;min-height:76px}
+.cq-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cq-pad button{min-height:62px;font:800 30px/1 var(--display);border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.cq-pad button:active{background:var(--t-info);border-color:var(--t-info-b)}.cq-pad button.t{font-size:17px;font-family:var(--body)}
 .cq-cols{display:grid;gap:14px}.cq-izq,.cq-der{display:grid;gap:12px;align-content:start}
 @media (min-width:1000px){.cq-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
 /* Modo tablet (pantalla táctil): encabezado compacto, letra y botones grandes, dos columnas si cabe */
@@ -5901,7 +5905,7 @@ function renderChequeo(){
     <div class="cq-cols"><div class="cq-izq">${ln?`<div class="cq-art"><div class="eyebrow">Artículo escaneado</div><div class="cq-art-n">${esc(ln[1])}</div><div class="mono note">${esc(ln[0])}</div>
         ${(()=>{const f=((a&&a.alisto&&a.alisto.faltantes)||[]).find(x=>x.cod===ln[0]);return f?`<div class="cq-falt">⚠ En el alisto se reportó <b>faltante de ${fmtCant(f.falta)}</b>. Escriba la cantidad de la proforma: <b>${fmtCant(ln[2])}</b>, aunque no estén todas. El ajuste lo hace otra persona.</div>`:""})()}
         <label for="cq-q" style="font-weight:700;font-size:18px">¿Cuántas unidades de este artículo hay en total?</label>
-        <div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div></div>`
+        ${document.body.classList.contains("tablet")?`<div class="cq-qw"><div class="cq-qi"><input id="cq-q" class="code" type="text" inputmode="none" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off" aria-label="Cantidad"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div><div class="cq-pad" role="group" aria-label="Teclado de números">${["1","2","3","4","5","6","7","8","9","borrar","0","⌫"].map(n=>`<button type="button" data-cq-k="${n}"${n==="borrar"?' class="t"':""}>${n==="borrar"?"Borrar":n}</button>`).join("")}</div></div>`:`<div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div>`}</div>`
       :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" ${CQ.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-cq-tec>${CQ.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>`}
     ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
     </div><div class="cq-der"><div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
@@ -5991,6 +5995,7 @@ document.addEventListener("click",e=>{
   let b;
   if((b=e.target.closest("[data-cq]"))){CQ.sel=b.dataset.cq;CQ.cod=null;CQ.msg="";CQ.sig="";renderChequeo();window.scrollTo(0,0);marcarInicio(CQ.sel,"chequeo");return}
   if(e.target.closest("[data-cq-volver]")){if(CQ.sel&&CQ.conteo[CQ.sel])cqEnviar(CQ.sel);CQ.sel=null;CQ.cod=null;CQ.msg="";CQ.sig="";renderChequeo();return}
+  if((b=e.target.closest("[data-cq-k]"))){const i=$("#cq-q");if(i){const k=b.dataset.cqK;let v=i.value;if(k==="⌫")v=v.slice(0,-1);else if(k==="borrar")v="";else if(v.length<6)v=(v==="0"?"":v)+k;i.value=v}return}
   if(e.target.closest("[data-cq-qok]")){cqGuardarCant();return}
   if(e.target.closest("[data-cq-qx]")){CQ.cod=null;CQ.sig="";renderChequeo();return}
   if((b=e.target.closest("[data-cq-cod]"))){CQ.cod=b.dataset.cqCod;CQ.msg="";CQ.sig="";renderChequeo();return}
