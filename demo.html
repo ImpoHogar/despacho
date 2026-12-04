@@ -4041,7 +4041,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <nav class="tabs" role="tablist" aria-label="Puestos">
       <button class="tab" role="tab" data-tab="hoy" id="t-hoy">Hoy</button>
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
-      <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Alisto</button>
+      <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
@@ -4101,9 +4101,9 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
-    <div class="al-secs" role="tablist" aria-label="Alisto"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
+    <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Alisto — prioridad del momento</h2>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-sab"></div>
@@ -4640,10 +4640,10 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Alisto",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
-  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver prioridades de Alisto"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
+  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
@@ -5270,7 +5270,7 @@ function renderAlisto(){
   const grid=$("#al-grid");if(!grid)return;
   iaRefrescar();
   const est=$("#al-estado");
-  if(!gas){grid.innerHTML=`<div class="panel note">El panel de Alisto funciona en la versión en línea, conectada con Interakzion.</div>`;est.textContent="";return}
+  if(!gas){grid.innerHTML=`<div class="panel note">El Panel de pedidos funciona en la versión en línea, conectada con Interakzion.</div>`;est.textContent="";return}
   if(!IA.t){grid.innerHTML=`<div class="panel note">Leyendo Interakzion…</div>`;return}
   if(IA.off){grid.innerHTML=`<div class="panel note">Todavía no llegan datos de Interakzion. Revise que la computadora del enlace esté encendida.</div>`;return}
   const viejo=Date.now()-IA.ts>5*60000;
@@ -11587,7 +11587,7 @@ function rtPintarSel(){
     <div class="field rt-prio" ${PRIO_ON?"":"hidden"}><label>Prioridad de alisto</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${[["","Normal"],["hora","🕓 Para una hora"],["urg","🚨 Urgente"]].map(([t,l])=>`<button type="button" class="chip" style="--c:${t==="urg"?"var(--bad)":t==="hora"?"#f59f00":"var(--ink)"}" data-rtp="${t}" aria-pressed="${((v.prio&&v.prio.tipo)||"")===t}">${l}</button>`).join("")}
       <span id="rt-ph" ${v.prio&&v.prio.tipo==="hora"?"":"hidden"}>${hora12Html("rt-phora",v.prio&&v.prio.hora||"16:00")} <input id="rt-pfecha" type="date" value="${esc(v.prio&&v.prio.fecha||ymd(Date.now()))}" aria-label="Día en que lo necesitan"></span>
-      <span class="note">Le sale de primero a Alisto.</span></div>
+      <span class="note">Le sale de primero en el Panel de pedidos.</span></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;justify-content:flex-end">
       <button type="button" class="btn primary" data-rtsave ${its.length?"":"disabled"}>${act?"Guardar cambios":"Agregar a Ruta"}</button>
@@ -12632,7 +12632,7 @@ const GUIAS={
   ["Para cambiar un pedido de ruta, arrastre la tarjeta o tóquela."],
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
- alisto:{titulo:"Alisto",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
+ alisto:{titulo:"Panel de pedidos",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
   ["Las rutas van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día. Dentro de cada ruta, primero lo que el vendedor dijo que sale ya, luego lo más atrasado, luego lo más viejo; lo que es para otro día («📅 desde») va al final.",17.7],
   ["Se actualiza sola cada minuto. Cuando pasa a «En Alisto» se ve <b>punteada</b>; cuando pasa a «Listo», <b>verde</b>. Sale de aquí apenas un alistador la registra en Recibir.",28.7],
@@ -12702,7 +12702,7 @@ const GUIAS={
   ["El vendedor ve la respuesta en su lista: si se aceptó, ya puede ofrecer ese precio; si se rechazó, ve el motivo y puede proponer otra.",81.6]]},
 
  practica:{titulo:"Práctica guiada: un pedido de principio a fin",para:"Gerencia y administración",tab:"_practica",video:V(9,"09-practica"),pasos:[
-  ["Dixon ve en Alisto qué alistar primero."],
+  ["Dixon ve en el Panel de pedidos qué alistar primero."],
   ["Lucía lo registra en Recibir: el cliente y la ruta se llenan solos, y le dice en qué estante dejarlo."],
   ["Ventas le pone el detalle; con «Sale desde» en el futuro, Carlos no lo puede marcar para hoy."],
   ["Contabilidad lo aprueba y dice cómo se cobra."],
