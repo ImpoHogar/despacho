@@ -4402,6 +4402,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 @media (max-width:700px){.ls-t,.ls-res{grid-template-columns:repeat(2,1fr)}}
 .al-imp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.al-imp label{font-weight:800}.al-imp input{font-size:20px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;width:220px}
 .rq-lista{display:grid;gap:8px}
+.chip .count{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:#2f9e44;color:#fff;font:700 12px/20px var(--mono);text-align:center}
 .cq-qw{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,270px);gap:12px;align-items:start}.cq-qi{display:grid;gap:10px}
 .cq-qi input{font-size:44px;font-weight:800;text-align:center;padding:10px;border-radius:12px;border:2px solid var(--t-warn-b);background:var(--panel);color:var(--ink);width:100%;box-sizing:border-box;min-height:76px}
 .cq-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cq-pad button{min-height:62px;font:800 30px/1 var(--display);border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;touch-action:manipulation}
@@ -4474,7 +4475,6 @@ body.tablet .note{font-size:16px}
       <button class="tab" role="tab" data-tab="chequeo" id="t-chequeo">Chequeo</button>
       <button class="tab" role="tab" data-tab="rechequeo" id="t-rechequeo">Re-chequeo</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
-      <button class="tab" role="tab" data-tab="listo" id="t-listo">Listo</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
@@ -4534,7 +4534,7 @@ body.tablet .note{font-size:16px}
     <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
-    <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
+    <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#2f9e44" data-alsec="listo" aria-pressed="false" id="al-sec-listo">✅ Listo</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
@@ -4544,6 +4544,7 @@ body.tablet .note{font-size:16px}
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
     <div class="al-grid" id="al-grid"></div>
     </div>
+    <div id="al-v-listo" hidden><div id="lsr" style="display:grid;gap:14px"></div></div>
     <div id="al-v-rep" hidden></div>
   </section>
   <!-- ALISTO (alistadores) -->
@@ -4551,7 +4552,6 @@ body.tablet .note{font-size:16px}
   <!-- CHEQUEO (alistadores) -->
   <section data-view="chequeo" hidden><div id="cqr" style="display:grid;gap:14px"></div></section>
   <section data-view="rechequeo" hidden><div id="rcr" style="display:grid;gap:14px"></div></section>
-  <section data-view="listo" hidden><div id="lsr" style="display:grid;gap:14px"></div></section>
   <section data-view="recibir" hidden>
     <div class="rx">
       <div class="panel">
@@ -5077,10 +5077,10 @@ function siguienteUbic(letra){
 let tab=(location.hash||"").slice(1)||lsGet("despacho.tab")||"recibir";
 if(!["recibir","estacion"].includes(tab))tab="recibir";
 if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].includes(tab))tab="recibir";
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","listo","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",listo:"Listo",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
@@ -5097,11 +5097,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],listo:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","rechequeo","alisto","listo","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","rechequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -5502,7 +5502,8 @@ function render(){
   if(tab==="alistar")renderAlistar();
   if(tab==="chequeo")renderChequeo();
   if(tab==="rechequeo")renderRechequeo();
-  if(tab==="listo")renderListo();
+  if(tab==="alisto"&&$("#al-v-listo")&&!$("#al-v-listo").hidden)renderListo();
+  {const nl=listos().filter(a=>a.rechequeo.fin>=new Date().setHours(0,0,0,0)).length,ch=$("#al-sec-listo");if(ch)ch.innerHTML="✅ Listo"+(nl?`<span class="count">${nl}</span>`:"")}
   renderSetup();
   if(tab==="estacion")renderEstacion();
   renderPrn();
@@ -5696,8 +5697,9 @@ function alRepPintar(){
 }
 function alSec(v){
   document.querySelectorAll("[data-alsec]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.alsec===v)));
-  $("#al-v-panel").hidden=v!=="panel";$("#al-v-rep").hidden=v!=="rep";
+  $("#al-v-panel").hidden=v!=="panel";$("#al-v-rep").hidden=v!=="rep";$("#al-v-listo").hidden=v!=="listo";
   if(v==="rep")alRepCargar();
+  if(v==="listo"){LSO.sig="";renderListo()}
 }
 document.addEventListener("click",e=>{let b;
   if((b=e.target.closest("[data-alsec]"))){alSec(b.dataset.alsec);return}
@@ -8311,7 +8313,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],listo:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
@@ -13594,6 +13596,7 @@ const GUIAS={
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Panel de pedidos",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
+  ["En el botón <b>✅ Listo</b>, arriba del panel, caen los pedidos que ya pasaron alisto, chequeo y re-chequeo con la hoja impresa: quién alistó, productos, montos y los tiempos de cada paso. El número en el botón es cuántos quedaron listos hoy."],
   ["Para imprimir la <b>hoja de proforma completa</b> (con precios, subtotales y total) de cualquier proforma: escriba el número en <b>🖨 Imprimir hoja de proforma</b>, arriba del panel, y toque <b>Buscar e imprimir</b>. Si el número existe en Perfumería y en Bodega, le pregunta cuál."],
   ["Debajo de cada proforma está <b>＋ Asignar</b>: tóquelo y escoja el alistador. Le sale en su pestaña <b>Alisto</b>, en la tablet. El botón cambia a 👤 su nombre, luego a ✓ Alistado (⚠ si hubo faltante) y a ✅ Chequeado.",null],
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
@@ -13623,8 +13626,8 @@ const GUIAS={
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
   ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si en el alisto se reportó <b>faltante</b> de un artículo, escriba <b>la cantidad de la proforma</b> aunque no estén todas físicamente: el ajuste de cantidades lo hace otra persona (le sale un aviso amarillo para recordarlo)."],
   ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
- listo:{titulo:"Listo",para:"Dixon (Jefe de Alisto)",tab:"listo",video:null,pasos:[
-  ["Aquí caen solos los pedidos que ya pasaron <b>alisto, chequeo y re-chequeo</b>, con la hoja de proforma impresa. Salen los de los últimos 7 días, el más reciente arriba."],
+ listo:{titulo:"Listo (dentro del Panel de pedidos)",para:"Dixon (Jefe de Alisto)",tab:"alisto-listo",video:null,pasos:[
+  ["En el botón <b>✅ Listo</b> del Panel de pedidos caen solos los pedidos que ya pasaron <b>alisto, chequeo y re-chequeo</b>, con la hoja de proforma impresa. Salen los de los últimos 7 días, el más reciente arriba."],
   ["En cada pedido se ve <b>quién alistó</b>, quién chequeó y quién re-chequeó, el <b>total en colones</b> y los tiempos de cada paso: <b>alisto</b>, <b>chequeo</b>, <b>re-chequeo</b> y el <b>proceso completo</b> (desde que usted lo asignó hasta que se imprimió la hoja)."],
   ["Cada tiempo cuenta desde que el alistador <b>abre</b> el pedido en ese paso hasta que lo termina."],
   ["Toque <b>Ver productos y montos</b> para ver cada artículo con su cantidad, precio y subtotal. Con <b>🖨 Reimprimir hoja</b> sale otra vez la hoja de proforma, aunque ya se haya facturado."],
