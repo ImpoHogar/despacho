@@ -2191,7 +2191,7 @@ function estadoCompleto_(filas) {
     if (f.col === 'etiquetas' && d.estado === 'impresa' && (d.creada || 0) < hace1) return;
     if (f.col === 'cxc' && (d.anulada || saldoCxc_(d) <= 0) && ultimoMovCxc_(d) < hace150) return;
     if (f.col === 'tareas' && (d.estado === 'hecha' || d.estado === 'cancelada') && Math.max(Number(d.hechaTs) || 0, Number(d.creada) || 0) < hace150) return;
-    if (f.col === 'alistos' && ((d.rechequeo && d.rechequeo.estado === 'hecho' && (Number(d.rechequeo.fin) || 0) < hace3 - DIA) || (!(d.rechequeo && d.rechequeo.estado === 'hecho') && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0, Number((d.chequeo || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
+    if (f.col === 'alistos' && ((d.rechequeo && d.rechequeo.estado === 'hecho' && (Number(d.rechequeo.fin) || 0) < Date.now() - 7 * DIA) || (!(d.rechequeo && d.rechequeo.estado === 'hecho') && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0, Number((d.chequeo || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
     if (f.col === 'devgar' && (d.anulado || (d.original && d.merc)) && Math.max(Number(d.ts) || 0, Number((d.original || {}).ts) || 0, Number((d.merc || {}).ts) || 0) < hace150) return;
     out[f.col][f.id] = d;
   });
@@ -6142,7 +6142,7 @@ function renderListo(){
   const deHoy=l.filter(a=>a.rechequeo.fin>=hoy.getTime()),prom=deHoy.length?deHoy.reduce((s,a)=>s+tiemposDe(a).tot,0)/deHoy.length:0;
   const promAl=deHoy.length?deHoy.reduce((s,a)=>s+tiemposDe(a).al,0)/deHoy.length:0;
   const filtro=[["","Todos"],["P","Perfumería"],["B","Bodega"]].map(([v,t])=>`<button type="button" class="btn small${LSO.dep===v?" primary":""}" data-ls-dep="${v}">${t}</button>`).join("");
-  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Pedidos que ya pasaron alisto, chequeo y re-chequeo, con la hoja de proforma impresa (últimos 3 días).</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
+  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Pedidos que ya pasaron alisto, chequeo y re-chequeo, con la hoja de proforma impresa (últimos 7 días).</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
     <div class="ls-res"><div><b>${deHoy.length}</b><span>listos hoy</span></div><div><b>${fmtDur(promAl)}</b><span>alisto promedio hoy</span></div><div><b>${fmtDur(prom)}</b><span>proceso completo promedio hoy</span></div></div>
     <div class="ls-lista">${l.length?l.map(a=>{const t=tiemposDe(a),h=a.rechequeo.hoja||{},ab=!!LSO.abiertos[a.k],fl=(a.alisto&&a.alisto.faltantes)||[];
       const ls=ab?lineasHoja(a.k):[],conP=ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
@@ -13547,24 +13547,24 @@ const GUIAS={
   ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",29.0],
   ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5],
   ["Si el cliente que retira <b>paga de una vez</b> (contado), facture y toque <b>Facturado · avisar a Nicole</b>: revise la factura y el monto, y a Recepción le llega el aviso para cobrarle. Cuando Nicole cobra, a usted le sale en verde un minuto y se quita.",null]]},
- alistar:{titulo:"Alisto",para:"Alistadores (en la tablet)",tab:"alistar",video:null,pasos:[
+ alistar:{titulo:"Alisto",para:"Alistadores (en la tablet)",tab:"alistar",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí le salen las proformas que <b>Dixon le asignó</b> desde el Panel de pedidos. Toque una para empezar."],
   ["Cada artículo sale con su <b>cantidad</b> y su <b>ubicación</b>: el cuadro azul grande es la <b>ubicación principal</b>; abajo, «También en», las demás (excedente, showroom). Van <b>ordenados por estante</b> para recorrer la bodega en orden."],
   ["Cuando tenga el artículo, toque <b>✓ Alistado</b>. Si no lo encuentra completo, toque <b>Faltante</b> y escriba cuántas unidades <b>no</b> encontró. Si se equivoca, toque <b>Deshacer</b>."],
   ["Con todo marcado, toque <b>Terminar alisto</b>. Si hubo faltantes, a Dixon le llega el aviso (y al vendedor, cuando se enciendan sus avisos). El pedido pasa a la pestaña <b>Chequeo</b>."]]},
- chequeo:{titulo:"Chequeo",para:"Alistadores (en la tablet)",tab:"chequeo",video:null,pasos:[
+ chequeo:{titulo:"Chequeo",para:"Alistadores (en la tablet)",tab:"chequeo",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
   ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código no es de esa proforma, suena y le avisa."],
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
   ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si en el alisto se reportó <b>faltante</b> de un artículo, escriba <b>la cantidad de la proforma</b> aunque no estén todas físicamente: el ajuste de cantidades lo hace otra persona (le sale un aviso amarillo para recordarlo)."],
   ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
  listo:{titulo:"Listo",para:"Dixon (Jefe de Alisto)",tab:"listo",video:null,pasos:[
-  ["Aquí caen solos los pedidos que ya pasaron <b>alisto, chequeo y re-chequeo</b>, con la hoja de proforma impresa. Salen los de los últimos 3 días, el más reciente arriba."],
+  ["Aquí caen solos los pedidos que ya pasaron <b>alisto, chequeo y re-chequeo</b>, con la hoja de proforma impresa. Salen los de los últimos 7 días, el más reciente arriba."],
   ["En cada pedido se ve <b>quién alistó</b>, quién chequeó y quién re-chequeó, el <b>total en colones</b> y los tiempos de cada paso: <b>alisto</b>, <b>chequeo</b>, <b>re-chequeo</b> y el <b>proceso completo</b> (desde que usted lo asignó hasta que se imprimió la hoja)."],
   ["Cada tiempo cuenta desde que el alistador <b>abre</b> el pedido en ese paso hasta que lo termina."],
   ["Toque <b>Ver productos y montos</b> para ver cada artículo con su cantidad, precio y subtotal. Con <b>🖨 Reimprimir hoja</b> sale otra vez la hoja de proforma, aunque ya se haya facturado."],
   ["Arriba ve cuántos pedidos quedaron listos hoy y los tiempos promedio. Con los botones Perfumería y Bodega filtra por departamento."]]},
- rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:null,pasos:[
+ rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
   ["Sale la lista de artículos con su cantidad. Revise cada uno y <b>toque la línea</b> cuando confirme que la cantidad va correcta: queda en verde con ✓. Si se equivoca, tóquela otra vez."],
   ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
