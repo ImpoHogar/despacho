@@ -3308,7 +3308,11 @@ function apiRechequeo(token, id, datos, actor) {
           return [l[0], l[1], l[2], l.length > 6 ? Number(l[5]) || 0 : null, l.length > 6 ? pt : null, l.length > 6 ? String(l[7] || '') : '', im, ds];
         });
         var conPrecio = lineas.every(function (l) { return l.length > 6; });
+        var ccod = (String(id).charAt(0) === 'P' ? 'P' : '') + String(ia.c || a.codigo || '').replace(/\.0+$/, '');
+        var cl = filas.filter(function (f) { return f.col === 'clientes' && f.data && String(f.data.codigo) === ccod; })[0], cd = (cl && cl.data) || {};
+        var d0 = (cd.direcciones || []).filter(function (x) { return x && (x.direccion || x.local); })[0];
         rc.hoja = { l: hl, c: String(ia.c || a.codigo || ''), nm: String(ia.nm || a.cliente || ''), f: String(ia.f || ''), h: String(ia.h || ''),
+          tel: String(cd.telefono || '').trim().slice(0, 60), dir: d0 ? [d0.local && d0.local !== 'Principal' ? d0.local : '', d0.direccion || ''].filter(Boolean).join(' · ').slice(0, 200) : '',
           sub: conPrecio ? Math.round(sub * 100) / 100 : null, desc: conPrecio ? Math.round(dsc * 100) / 100 : null, iva: conPrecio ? Math.round(iva * 100) / 100 : null,
           total: conPrecio ? Math.round((sub - dsc + iva) * 100) / 100 : null, piezas: lineas.reduce(function (x, l) { return x + (Number(l[2]) || 0); }, 0) };
       }
@@ -4390,6 +4394,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .ls-bt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ls-tab{width:100%;border-collapse:collapse;font-size:14px}.ls-tab th{text-align:left;background:#f1f3f5;padding:6px 8px}.ls-tab td{padding:6px 8px;border-bottom:1px solid var(--line)}.ls-tab .r{text-align:right;white-space:nowrap}.ls-tab tfoot td{font-weight:700;border-bottom:0}
 @media (max-width:700px){.ls-t,.ls-res{grid-template-columns:repeat(2,1fr)}}
+.al-imp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.al-imp label{font-weight:800}.al-imp input{font-size:20px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;width:220px}
 .rc-lista{display:grid;gap:8px}
 .rc-l{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center;text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer;min-height:76px}
 .rc-l .rc-ck{width:44px;height:44px;border:3px solid #868e96;border-radius:10px;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff}
@@ -4504,6 +4509,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
+    <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🖨 Imprimir hoja de proforma</label><input id="al-imp-n" class="code" inputmode="numeric" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar e imprimir</button></form>
     <div id="al-sab"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
     <div class="al-grid" id="al-grid"></div>
@@ -6053,7 +6059,8 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.sig="";renderRechequeo();return}
   if((b=e.target.closest("[data-rc-l]"))){rcToggle(b.dataset.rcL);return}
   if(e.target.closest("[data-rc-fin]")){rcTerminar();return}
-  if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false);return}
+  if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false,false);return}   // alistadores: sin precios
+  if((b=e.target.closest("[data-imp-precio]"))){imprimirHoja(b.dataset.impPrecio,false,true);return}   // Dixon: con precios
 });
 window.addEventListener("pagehide",()=>{for(const k in RC.draft)rcEnviar(k)});
 
@@ -6064,38 +6071,39 @@ function cliDeProforma(cod,nombre){
   const n=norm(nombre),cs=Object.values(S.clientes||{});
   return cs.find(c=>c.codigo&&String(c.codigo)===String(cod)&&norm(c.nombre)===n)||cs.find(c=>norm(c.nombre)===n)||null;
 }
-function hojaProformaHtml(k){
+function hojaProformaHtml(k,precios){
   const a=alDe(k)||{},hj=(a.rechequeo&&a.rechequeo.hoja)||{},ia=iaDe(k)||{c:hj.c,nm:hj.nm,f:hj.f,h:hj.h},ls=lineasHoja(k);
   const num=a.proforma||k.slice(2),nom=ia.nm||a.cliente||"",cod=ia.c||"",cli=cliDeProforma(cod,nom),dr=dirsCli(cli)[0],tel=telCli(cli);
   const f=String(ia.f||""),fecha=f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
-  const conPrecio=ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
+  const conPrecio=precios&&ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
   let piezas=0,sub=0,desc=0,iva=0;
   const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
-    return `<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg><span>${esc(c)}</span></td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
-      <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`}).join("");
+    return precios?`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg><span>${esc(c)}</span></td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
+      <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`
+      :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg><span>${esc(c)}</span></td><td class="ds">${esc(art||"")}</td><td class="r b">${fmtCant(q)}</td></tr>`}).join("");
   const nm=s=>s?esc(nomCorto(s)):"—";
   return `<div class="hp">
     <div class="hp-hd"><div><div class="hp-emp">IMPOHOGAR</div><div class="hp-sub">${k[0]==="P"?"Perfumería · impohogarc.r@gmail.com":"Bodega"}</div></div>
       <div class="hp-pf"><div class="t">PROFORMA</div><div class="n">${esc(num)}</div><svg data-bc="${esc(num)}" data-small="1"></svg></div></div>
     <div class="hp-dat"><div class="hp-box"><div class="cn">${esc(nom)}</div>
         <div><span class="k">Cliente:</span>${esc(cod)}</div>
-        <div><span class="k">Dirección:</span>${dr?esc([dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · ")):"—"}</div>
-        <div><span class="k">Teléfono:</span>${tel?esc(tel):"—"}</div></div>
+        <div><span class="k">Dirección:</span>${dr?esc([dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · ")):hj.dir?esc(hj.dir):"—"}</div>
+        <div><span class="k">Teléfono:</span>${tel?esc(tel):hj.tel?esc(hj.tel):"—"}</div></div>
       <div class="hp-box"><div><span class="k">Fecha:</span>${esc(fecha)}${ia.h?" · "+esc(String(ia.h).slice(0,5)):""}</div>
         <div><span class="k">Artículos:</span>${ls.length}</div><div><span class="k">Piezas:</span>${fmtCant(piezas)}</div></div></div>
-    <table class="hp-t"><thead><tr><th class="r">#</th><th>Código de barras</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th></tr></thead><tbody>${filas}</tbody></table>
+    <table class="hp-t"><thead><tr>${precios?`<th class="r">#</th><th>Código de barras</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th>`:`<th class="r">#</th><th>Código de barras</th><th>Descripción</th><th class="r">Cant.</th>`}</tr></thead><tbody>${filas}</tbody></table>
     <div class="hp-tot"><div><div class="hp-pz">Piezas: <b>${fmtCant(piezas)}</b></div>
         <div class="hp-quien">Alistó: ${nm(a.alisto&&a.alisto.por)} · Chequeó: ${nm(a.chequeo&&a.chequeo.por)} · Re-chequeó: ${nm(a.rechequeo&&a.rechequeo.por)}</div>
         <div class="hp-nota">*IMPORTANTE* TODA MERCADERÍA DEBE PASAR POR EL PROCESO DE CHEQUEO, DE LO CONTRARIO NO SE ACEPTAN RECLAMOS NI DEVOLUCIONES.</div></div>
-      ${conPrecio?`<div class="hp-sum"><div><span>Subtotal</span><span>₡${mon(sub)}</span></div><div><span>Descuento</span><span>₡${mon(desc)}</span></div><div><span>I.V.</span><span>₡${mon(iva)}</span></div>
+      ${!precios?`<div class="hp-sum"><div><span>Artículos</span><span>${ls.length}</span></div><div class="gt"><span>PIEZAS</span><span>${fmtCant(piezas)}</span></div></div>`:conPrecio?`<div class="hp-sum"><div><span>Subtotal</span><span>₡${mon(sub)}</span></div><div><span>Descuento</span><span>₡${mon(desc)}</span></div><div><span>I.V.</span><span>₡${mon(iva)}</span></div>
         <div class="gt"><span>TOTAL</span><span>₡${mon(sub-desc+iva)}</span></div></div>`:`<div class="hp-sum"><div class="note">Los precios todavía no llegan de Interakzion.</div></div>`}</div>
   </div>`;
 }
-async function imprimirHoja(k,auto){
+async function imprimirHoja(k,auto,precios){
   await detCargar([k],true);
   if(!lineasHoja(k).length){toast("Todavía no llegan de Interakzion los artículos de esa proforma.");return}
   const pa=$("#print-area");if(!pa)return;
-  pa.innerHTML=hojaProformaHtml(k);pintarBarras(pa);
+  pa.innerHTML=hojaProformaHtml(k,!!precios);pintarBarras(pa);
   pa.querySelectorAll(".hp svg[data-bc]").forEach(s=>s.removeAttribute("preserveAspectRatio"));
   document.body.classList.add("hoja-carta");
   await dormir(150);
@@ -6152,7 +6160,7 @@ function renderListo(){
         <div class="ls-quien"><span>👤 <b>Alistó:</b> ${esc(a.alisto&&a.alisto.por||a.asig&&a.asig.nombre||"—")}</span><span><b>Chequeó:</b> ${esc(a.chequeo&&a.chequeo.por||"—")}</span><span><b>Re-chequeó:</b> ${esc(a.rechequeo.por||"—")}</span></div>
         <div class="ls-t"><div><span>Alisto</span><b>${fmtDur(t.al)}</b></div><div><span>Chequeo</span><b>${fmtDur(t.ch)}</b></div><div><span>Re-chequeo</span><b>${fmtDur(t.rc)}</b></div><div class="tot"><span>Proceso completo</span><b>${fmtDur(t.tot)}</b><small>desde que se asignó</small></div></div>
         ${fl.length?`<div class="ls-falt">⚠ Faltantes reportados en el alisto: ${fl.map(f=>`${esc(f.art)} (faltan ${fmtCant(f.falta)})`).join(" · ")}</div>`:""}
-        <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-rc-imp="${esc(a.k)}">🖨 Reimprimir hoja</button>${a.rechequeo.video?`<span class="note">🎥 ${esc(a.rechequeo.video.nombre)}</span>`:""}</div>
+        <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-imp-precio="${esc(a.k)}">🖨 Reimprimir hoja</button>${a.rechequeo.video?`<span class="note">🎥 ${esc(a.rechequeo.video.nombre)}</span>`:""}</div>
         ${ab?`<table class="ls-tab"><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Subtotal</th></tr></thead><tbody>${ls.map(x=>`<tr><td class="mono">${esc(x[0])}</td><td>${esc(x[1]||"")}</td><td class="r"><b>${fmtCant(x[2])}</b></td><td class="r">${conP?"₡"+mon(x[5]):"—"}</td><td class="r">${conP?"₡"+mon(x[6]):"—"}</td></tr>`).join("")}</tbody>
           <tfoot><tr><td colspan="2">${ls.length} artículos · ${fmtCant(ls.reduce((s,x)=>s+Number(x[2]||0),0))} piezas</td><td></td><td class="r">Total</td><td class="r"><b>${h.total!=null?"₡"+mon(h.total):conP?"₡"+mon(ls.reduce((s,x)=>s+Number(x[6]||0)-Number(x[9]||0)+Number(x[8]||0),0)):"—"}</b></td></tr></tfoot></table>`:""}
       </div>`}).join(""):`<div class="panel empty">Todavía no hay pedidos re-chequeados.</div>`}</div>`;
@@ -6161,6 +6169,24 @@ document.addEventListener("click",e=>{
   let b;
   if((b=e.target.closest("[data-ls-ver]"))){const k=b.dataset.lsVer;if(LSO.abiertos[k])delete LSO.abiertos[k];else{LSO.abiertos[k]=1;detCargar([k],false).then(()=>{LSO.sig="";renderListo()})}LSO.sig="";renderListo();return}
   if((b=e.target.closest("[data-ls-dep]"))){LSO.dep=b.dataset.lsDep;LSO.sig="";renderListo();return}
+});
+
+
+/* ---------- Dixon: buscar una proforma en el Panel de pedidos e imprimir la hoja (con precios) ---------- */
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="al-imp")return;e.preventDefault();
+  const n=String($("#al-imp-n").value||"").replace(/\D/g,"").replace(/^0+/,"");if(!n){toast("Escriba el número de proforma.");return}
+  const ks=new Set();
+  Object.values(IA.p||{}).flat().forEach(x=>{if(String(x.n).replace(/^0+/,"")===n)ks.add(alKey(x))});
+  Object.keys(S.alistos||{}).forEach(k=>{if(k.slice(2)===n)ks.add(k)});
+  const l=[...ks];
+  if(!l.length){toast("No encontré la proforma "+n+".");return}
+  if(l.length===1){imprimirHoja(l[0],false,true);return}
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Escoger proforma"><div><div class="eyebrow">Proforma ${esc(n)}</div><h3 style="font-size:22px">Hay una en cada departamento</h3></div>
+    <div style="display:grid;gap:8px">${l.map(k=>{const ia=iaDe(k)||{},a=alDe(k)||{};return `<button type="button" class="btn" data-imp-precio="${esc(k)}"><b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}</button>`}).join("")}</div>
+    <div class="actions"><button type="button" class="btn" data-x>Cancelar</button></div></div>`;
+  sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")||ev.target.closest("[data-imp-precio]")){sh.hidden=true;sh.onclick=null}};
 });
 
 function renderAlisto(){
@@ -13530,6 +13556,7 @@ const GUIAS={
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Panel de pedidos",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
+  ["Para imprimir la <b>hoja de proforma completa</b> (con precios, subtotales y total) de cualquier proforma: escriba el número en <b>🖨 Imprimir hoja de proforma</b>, arriba del panel, y toque <b>Buscar e imprimir</b>. Si el número existe en Perfumería y en Bodega, le pregunta cuál."],
   ["Debajo de cada proforma está <b>＋ Asignar</b>: tóquelo y escoja el alistador. Le sale en su pestaña <b>Alisto</b>, en la tablet. El botón cambia a 👤 su nombre, luego a ✓ Alistado (⚠ si hubo faltante) y a ✅ Chequeado.",null],
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
   ["Las rutas van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día. Dentro de cada ruta, primero lo que el vendedor dijo que sale ya, luego lo más atrasado, luego lo más viejo; lo que es para otro día («📅 desde») va al final.",17.7],
@@ -13568,7 +13595,7 @@ const GUIAS={
   ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
   ["Sale la lista de artículos con su cantidad. Revise cada uno y <b>toque la línea</b> cuando confirme que la cantidad va correcta: queda en verde con ✓. Si se equivoca, tóquela otra vez."],
   ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
-  ["Enseguida se abre la <b>hoja de proforma</b> para imprimir (datos del cliente, artículos con precio, cantidad, subtotal y total). Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
+  ["Enseguida se abre la <b>hoja de proforma</b> para imprimir: datos del cliente, códigos de barras, artículos y cantidades, <b>sin precios</b>. Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
   ["Si Interakzion cambia la cantidad de un artículo, esa línea se desmarca sola y hay que confirmarla de nuevo."]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
