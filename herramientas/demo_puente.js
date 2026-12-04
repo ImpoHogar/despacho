@@ -133,7 +133,11 @@
   function hoyC(){ var x = new Date(Date.now() - 6*3600e3); return "" + x.getUTCFullYear() + String(x.getUTCMonth()+1).padStart(2, "0") + String(x.getUTCDate()).padStart(2, "0"); }
   var EST = ["Proformado","Proformado","En Alisto","En Alisto","Chequeo","Listo","Listo","Listo","Listo","Proformado","En Alisto","Listo"];
   async function sembrar(){
-    if (D.props.DEMO_LISTA) return;
+    if (D.props.DEMO_LISTA) {
+      // Demos sembradas antes de los precios: se rehace solo el detalle (inventado) para que salga la hoja de proforma completa
+      try { var dd = JSON.parse(D.props.DEMO_DET || "[]"); if (dd.length && dd[0].l[0] && dd[0].l[0].length < 7) { detalleDemo(JSON.parse(D.props.DEMO_PROF || "[]")); guardar(); } } catch (e) {}
+      return;
+    }
     var rutas = [{ id: "R1", nombre: "San José" }, { id: "R2", nombre: "Alajuela" }, { id: "R7", nombre: "Cartago" }, { id: "R9", nombre: "Encomiendas, Guanacaste y Limón" }];
     var clientes = [], prof = [];
     try {
@@ -196,14 +200,15 @@
   }
   // 6b) Detalle de cada proforma para Alisto y Chequeo: artículos y ubicaciones INVENTADOS
   function detalleDemo(prof){
-    var artP = [["7700000100011","PERFUME AROMA AZUL EDT 100ML H"],["7700000100028","PERFUME FLOR DE LUNA EDP 100ML M"],["7700000100035","SPLASH BRISA 250ML"],["7700000100042","PERFUME NOCHE CLARA EDP 50ML M"],["7700000100059","CREMA CORPORAL DULCE 200ML"],["7700000100066","PERFUME VIENTO NORTE EDT 125ML H"]];
-    var artB = [["7700000200010","BATERIA ALCALINA AA 4PK"],["7700000200027","BATERIA ALCALINA AAA 4PK"],["7700000200034","CARGADOR USB-C 20W"],["7700000200041","CABLE USB-C 1M"],["7700000200058","AUDIFONOS INALAMBRICOS"],["7700000200065","LINTERNA LED PEQUENA"]];
+    var artP = [["7700000100011","PERFUME AROMA AZUL EDT 100ML H",12500],["7700000100028","PERFUME FLOR DE LUNA EDP 100ML M",15000],["7700000100035","SPLASH BRISA 250ML",3500],["7700000100042","PERFUME NOCHE CLARA EDP 50ML M",9800],["7700000100059","CREMA CORPORAL DULCE 200ML",4200],["7700000100066","PERFUME VIENTO NORTE EDT 125ML H",13750]];
+    var artB = [["7700000200010","BATERIA ALCALINA AA 4PK",1650],["7700000200027","BATERIA ALCALINA AAA 4PK",1650],["7700000200034","CARGADOR USB-C 20W",4900],["7700000200041","CABLE USB-C 1M",2300],["7700000200058","AUDIFONOS INALAMBRICOS",8900],["7700000200065","LINTERNA LED PEQUENA",2750]];
     var est = ["A","B","C","D","E"], vivos = /^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/;
     var lista = prof.filter(function(x){ return vivos.test(x.e); }).map(function(x, i){
       var arts = x.d === "P" ? artP : artB, n = 2 + (i % 3), l = [];
       for (var j = 0; j < n; j++) {
         var a = arts[(i + j) % arts.length], u = est[(i + j) % est.length] + (3 + ((i * 7 + j * 5) % 30));
-        l.push([a[0], a[1], (j + 1) * (x.d === "P" ? 2 : 6), (i + j) % 7 === 3 ? "" : u, (i + j) % 2 ? [est[(i + j + 2) % est.length] + (10 + j) + " EXC"] : []]);
+        var q = (j + 1) * (x.d === "P" ? 2 : 6), iv = x.d === "P" ? "E" : "G", imp = x.d === "P" ? 0 : Math.round(q * a[2] * 0.13);
+        l.push([a[0], a[1], q, (i + j) % 7 === 3 ? "" : u, (i + j) % 2 ? [est[(i + j + 2) % est.length] + (10 + j) + " EXC"] : [], a[2], q * a[2], iv, imp, 0]);
       }
       return { k: x.d + "|" + x.n, l: l };
     });
@@ -273,7 +278,7 @@
     nueva: function(x){ var p = this.proformas(); p.push(Object.assign({ f: hoyC(), h: "10:00:00", cj: 0, fa: "", pl: "" }, x)); D.props.DEMO_PROF = JSON.stringify(p); return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: p }]); },
     /* Cambia en «Interakzion» la cantidad de un artículo de una proforma: DEMO.cantidad("B", "28001", "7700000200010", 4) */
     cantidad: function(dep, n, cod, q){ var l = JSON.parse(D.props.DEMO_DET || "[]");
-      l.forEach(function(x){ if (x.k === dep + "|" + n) x.l.forEach(function(a){ if (a[0] === cod) a[2] = q; }); });
+      l.forEach(function(x){ if (x.k === dep + "|" + n) x.l.forEach(function(a){ if (a[0] === cod) { a[2] = q; if (a.length > 6) { a[6] = q * a[5]; if (a[8]) a[8] = Math.round(a[6] * 0.13); } } }); });
       D.props.DEMO_DET = JSON.stringify(l);
       return llamar("apiInteraDetalle", [CLAVE_AGENTE, { pc: "DEMO", todo: true, k: l.map(function(x){ return x.k; }), p: l }]); },
     latido: function(){ return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: this.proformas() }]); },

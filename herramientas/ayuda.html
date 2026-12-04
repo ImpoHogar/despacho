@@ -91,8 +91,14 @@ const GUIAS={
   ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
   ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código no es de esa proforma, suena y le avisa."],
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
-  ["Toque <b>Cerrar chequeo y grabar video</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si falta mercadería, avísele a Dixon para que en Interakzion bajen la cantidad."],
-  ["Último paso, obligatorio: <b>grabe el video del pedido</b> con la cámara de la tablet (⏺ Grabar y ⏹ Terminar video). El video se guarda solo en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>, y el chequeo queda cerrado."]]},
+  ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si falta mercadería, avísele a Dixon para que en Interakzion bajen la cantidad."],
+  ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
+ rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:null,pasos:[
+  ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
+  ["Sale la lista de artículos con su cantidad. Revise cada uno y <b>toque la línea</b> cuando confirme que la cantidad va correcta: queda en verde con ✓. Si se equivoca, tóquela otra vez."],
+  ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
+  ["Enseguida se abre la <b>hoja de proforma</b> para imprimir (datos del cliente, artículos con precio, cantidad, subtotal y total). Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
+  ["Si Interakzion cambia la cantidad de un artículo, esa línea se desmarca sola y hay que confirmarla de nuevo."]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],

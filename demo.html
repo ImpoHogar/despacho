@@ -948,7 +948,7 @@ var ESCRIBEN = {
   devgar: ['cargar', 'chofer', 'facturar', 'ajustes'],
   aprob: ['aprobarV', 'ventasB', 'aprobarC', 'mover', 'cerrar', 'ajustes'],
   panel: ['aprobarV', 'ventasB', 'aprobarC', 'mover', 'cerrar', 'ajustes'],
-  alistos: ['ajustes']   // Alisto y Chequeo se escriben con apiAlistoAsignar / apiAlistoMarcar / apiChequeo
+  alistos: ['ajustes']   // Alisto, Chequeo y Re-chequeo se escriben con apiAlistoAsignar / apiAlistoMarcar / apiChequeo / apiRechequeo
 };
 var VEN_TODO = ['registrar', 'rutas', 'mover', 'cerrar', 'facturar', 'ajustes', 'reportes', 'aprobarV', 'ventasB', 'aprobarC', 'liquidar', 'entregar', 'devoluciones', 'alisto'];
 var SECRETOS = ['claveHash', 'passHash', 'passSalt', 'clave', 'password'];
@@ -2191,7 +2191,7 @@ function estadoCompleto_(filas) {
     if (f.col === 'etiquetas' && d.estado === 'impresa' && (d.creada || 0) < hace1) return;
     if (f.col === 'cxc' && (d.anulada || saldoCxc_(d) <= 0) && ultimoMovCxc_(d) < hace150) return;
     if (f.col === 'tareas' && (d.estado === 'hecha' || d.estado === 'cancelada') && Math.max(Number(d.hechaTs) || 0, Number(d.creada) || 0) < hace150) return;
-    if (f.col === 'alistos' && ((d.chequeo && d.chequeo.estado === 'hecho' && (Number(d.chequeo.fin) || 0) < hace3 - DIA) || (!(d.chequeo && d.chequeo.estado === 'hecho') && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
+    if (f.col === 'alistos' && ((d.rechequeo && d.rechequeo.estado === 'hecho' && (Number(d.rechequeo.fin) || 0) < hace3 - DIA) || (!(d.rechequeo && d.rechequeo.estado === 'hecho') && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0, Number((d.chequeo || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
     if (f.col === 'devgar' && (d.anulado || (d.original && d.merc)) && Math.max(Number(d.ts) || 0, Number((d.original || {}).ts) || 0, Number((d.merc || {}).ts) || 0) < hace150) return;
     out[f.col][f.id] = d;
   });
@@ -2855,6 +2855,8 @@ function describir_(col, op, p, d, raw, idx, id) {
     if (eA !== eB && eB === 'hecho') add('Alisto', 'Terminó de alistar', et + ((d.alisto.faltantes || []).length ? ' · faltantes: ' + d.alisto.faltantes.map(function (f) { return f.falta + ' de ' + f.art; }).join(', ') : ' · completo'));
     var cA = ((p || {}).chequeo || {}).estado || '', cB = ((d || {}).chequeo || {}).estado || '';
     if (cA !== cB && cB === 'hecho') add('Chequeo', 'Cerró el chequeo', et + (d.chequeo.video ? ' · video «' + d.chequeo.video.nombre + '»' : ''));
+    var rA = ((p || {}).rechequeo || {}).estado || '', rB = ((d || {}).rechequeo || {}).estado || '';
+    if (rA !== rB && rB === 'hecho') add('Re-chequeo', 'Terminó el re-chequeo', et + (d.rechequeo.video ? ' · video «' + d.rechequeo.video.nombre + '»' : ''));
     return out;
   }
   if (col === 'aprob') {
@@ -3069,7 +3071,13 @@ function detLimpiarLinea_(l) {
   if (!Array.isArray(l)) return null;
   var cod = String(l[0] || '').trim().slice(0, 30); if (!cod) return null;
   var otras = Array.isArray(l[4]) ? l[4].map(function (x) { return String(x || '').trim().slice(0, 20); }).filter(String).slice(0, 8) : [];
-  return [cod, String(l[1] || '').replace(/\s+/g, ' ').trim().slice(0, 80), Math.round((Number(l[2]) || 0) * 1000) / 1000, String(l[3] || '').trim().slice(0, 20), otras];
+  var out = [cod, String(l[1] || '').replace(/\s+/g, ' ').trim().slice(0, 80), Math.round((Number(l[2]) || 0) * 1000) / 1000, String(l[3] || '').trim().slice(0, 20), otras];
+  // Desde el agente 5.0: precio, total de la línea, I.V. (letra), monto de impuesto y monto de descuento, para la hoja de proforma
+  if (l.length > 6) {
+    var num = function (v) { v = Number(v); return isFinite(v) ? Math.round(v * 100) / 100 : 0; };
+    out.push(num(l[5]), num(l[6]), String(l[7] || '').trim().slice(0, 2), num(l[8]), num(l[9]));
+  }
+  return out;
 }
 function apiInteraDetalle(clave, paquete) {
   return envolver_(function () {
@@ -3246,14 +3254,57 @@ function apiChequeo(token, id, datos, actor) {
       if (datos.cerrar) {
         var mal = lineas.filter(function (l) { return conteo[l[0]] === undefined || Math.abs(Number(conteo[l[0]]) - Number(l[2])) > 1e-6; });
         if (mal.length) throw err_('NO_COINCIDE', mal.slice(0, 6).map(function (l) { return l[1] || l[0]; }).join(' | '));
-        var vd = datos.video || {};
-        if (!vd.nombre || !(Number(vd.seg) > 0)) throw err_('FALTA_VIDEO');
-        ch.estado = 'hecho'; ch.fin = ahora;
-        ch.video = { nombre: String(vd.nombre).slice(0, 140), ts: Number(vd.ts) || ahora, seg: Math.round(Number(vd.seg) || 0) };
+        ch.estado = 'hecho'; ch.fin = ahora;   // desde v31 el video se graba al cerrar el re-chequeo
       }
       var data = JSON.parse(JSON.stringify(a)); data.chequeo = ch;
       aplicarOps_([{ op: 'set', col: 'alistos', id: id, data: data }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
       return { ok: true, chequeo: ch, rev: revActual_() };
+    } finally { lock.releaseLock(); }
+  });
+}
+
+
+/* ======================= Re-chequeo (tercera y última confirmación) =======================
+ * Cualquier usuario con permiso «chequear». La proforma debe tener el chequeo cerrado.
+ * datos: {marcas: {código: 1 | null}, cerrar, video: {nombre, ts, seg}}
+ * Para cerrar: todas las líneas del detalle vigente marcadas y el video grabado.
+ * Queda en la ficha: rechequeo {estado 'en'|'hecho', por, porId, ini, fin, marcas, video}. */
+function apiRechequeo(token, id, datos, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'chequear')) throw err_('SIN_PERMISO', 'chequear');
+    id = String(id || ''); if (!AL_ID.test(id)) throw err_('DATOS');
+    datos = datos || {};
+    var quien = ctx.actor || ctx.usuario;
+    var lock = bloquear_();
+    try {
+      var filas = leerFilas_(HOJA), prev = alFicha_(filas, id);
+      if (!prev || !prev.data.chequeo || prev.data.chequeo.estado !== 'hecho') throw err_('SIN_CHEQUEAR');
+      var a = prev.data;
+      if (a.rechequeo && a.rechequeo.estado === 'hecho') throw err_('YA_RECHEQUEADO');
+      var lineas = alDetalle_(id); if (!lineas || !lineas.length) throw err_('SIN_DETALLE');
+      var ahora = Date.now(), validos = {}, marcas = {}, viejo = (a.rechequeo && a.rechequeo.marcas) || {};
+      lineas.forEach(function (l) { validos[l[0]] = l; });
+      // Una marca vale para el código Y la cantidad que se vio: si Interakzion cambia la cantidad, la marca se cae.
+      Object.keys(viejo).forEach(function (k) { if (validos[k] && Number(viejo[k]) === Number(validos[k][2])) marcas[k] = viejo[k]; });
+      var dm = datos.marcas || {};
+      Object.keys(dm).forEach(function (cod) {
+        if (!validos[cod]) return;
+        if (dm[cod] === null || dm[cod] === 0 || dm[cod] === false) { delete marcas[cod]; return; }
+        marcas[cod] = Number(validos[cod][2]);
+      });
+      var rc = { estado: 'en', por: quien.nombre, porId: quien.id, ini: (a.rechequeo && a.rechequeo.ini) || ahora, marcas: marcas };
+      if (datos.cerrar) {
+        var faltan = lineas.filter(function (l) { return marcas[l[0]] === undefined; });
+        if (faltan.length) throw err_('FALTAN_MARCAR', faltan.slice(0, 6).map(function (l) { return l[1] || l[0]; }).join(' | '));
+        var vd = datos.video || {};
+        if (!vd.nombre || !(Number(vd.seg) > 0)) throw err_('FALTA_VIDEO');
+        rc.estado = 'hecho'; rc.fin = ahora;
+        rc.video = { nombre: String(vd.nombre).slice(0, 140), ts: Number(vd.ts) || ahora, seg: Math.round(Number(vd.seg) || 0) };
+      }
+      var data = JSON.parse(JSON.stringify(a)); data.rechequeo = rc;
+      aplicarOps_([{ op: 'set', col: 'alistos', id: id, data: data }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
+      return { ok: true, rechequeo: rc, rev: revActual_() };
     } finally { lock.releaseLock(); }
   });
 }
@@ -3394,7 +3445,11 @@ function apiChequeo(token, id, datos, actor) {
   function hoyC(){ var x = new Date(Date.now() - 6*3600e3); return "" + x.getUTCFullYear() + String(x.getUTCMonth()+1).padStart(2, "0") + String(x.getUTCDate()).padStart(2, "0"); }
   var EST = ["Proformado","Proformado","En Alisto","En Alisto","Chequeo","Listo","Listo","Listo","Listo","Proformado","En Alisto","Listo"];
   async function sembrar(){
-    if (D.props.DEMO_LISTA) return;
+    if (D.props.DEMO_LISTA) {
+      // Demos sembradas antes de los precios: se rehace solo el detalle (inventado) para que salga la hoja de proforma completa
+      try { var dd = JSON.parse(D.props.DEMO_DET || "[]"); if (dd.length && dd[0].l[0] && dd[0].l[0].length < 7) { detalleDemo(JSON.parse(D.props.DEMO_PROF || "[]")); guardar(); } } catch (e) {}
+      return;
+    }
     var rutas = [{ id: "R1", nombre: "San José" }, { id: "R2", nombre: "Alajuela" }, { id: "R7", nombre: "Cartago" }, { id: "R9", nombre: "Encomiendas, Guanacaste y Limón" }];
     var clientes = [], prof = [];
     try {
@@ -3457,14 +3512,15 @@ function apiChequeo(token, id, datos, actor) {
   }
   // 6b) Detalle de cada proforma para Alisto y Chequeo: artículos y ubicaciones INVENTADOS
   function detalleDemo(prof){
-    var artP = [["7700000100011","PERFUME AROMA AZUL EDT 100ML H"],["7700000100028","PERFUME FLOR DE LUNA EDP 100ML M"],["7700000100035","SPLASH BRISA 250ML"],["7700000100042","PERFUME NOCHE CLARA EDP 50ML M"],["7700000100059","CREMA CORPORAL DULCE 200ML"],["7700000100066","PERFUME VIENTO NORTE EDT 125ML H"]];
-    var artB = [["7700000200010","BATERIA ALCALINA AA 4PK"],["7700000200027","BATERIA ALCALINA AAA 4PK"],["7700000200034","CARGADOR USB-C 20W"],["7700000200041","CABLE USB-C 1M"],["7700000200058","AUDIFONOS INALAMBRICOS"],["7700000200065","LINTERNA LED PEQUENA"]];
+    var artP = [["7700000100011","PERFUME AROMA AZUL EDT 100ML H",12500],["7700000100028","PERFUME FLOR DE LUNA EDP 100ML M",15000],["7700000100035","SPLASH BRISA 250ML",3500],["7700000100042","PERFUME NOCHE CLARA EDP 50ML M",9800],["7700000100059","CREMA CORPORAL DULCE 200ML",4200],["7700000100066","PERFUME VIENTO NORTE EDT 125ML H",13750]];
+    var artB = [["7700000200010","BATERIA ALCALINA AA 4PK",1650],["7700000200027","BATERIA ALCALINA AAA 4PK",1650],["7700000200034","CARGADOR USB-C 20W",4900],["7700000200041","CABLE USB-C 1M",2300],["7700000200058","AUDIFONOS INALAMBRICOS",8900],["7700000200065","LINTERNA LED PEQUENA",2750]];
     var est = ["A","B","C","D","E"], vivos = /^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/;
     var lista = prof.filter(function(x){ return vivos.test(x.e); }).map(function(x, i){
       var arts = x.d === "P" ? artP : artB, n = 2 + (i % 3), l = [];
       for (var j = 0; j < n; j++) {
         var a = arts[(i + j) % arts.length], u = est[(i + j) % est.length] + (3 + ((i * 7 + j * 5) % 30));
-        l.push([a[0], a[1], (j + 1) * (x.d === "P" ? 2 : 6), (i + j) % 7 === 3 ? "" : u, (i + j) % 2 ? [est[(i + j + 2) % est.length] + (10 + j) + " EXC"] : []]);
+        var q = (j + 1) * (x.d === "P" ? 2 : 6), iv = x.d === "P" ? "E" : "G", imp = x.d === "P" ? 0 : Math.round(q * a[2] * 0.13);
+        l.push([a[0], a[1], q, (i + j) % 7 === 3 ? "" : u, (i + j) % 2 ? [est[(i + j + 2) % est.length] + (10 + j) + " EXC"] : [], a[2], q * a[2], iv, imp, 0]);
       }
       return { k: x.d + "|" + x.n, l: l };
     });
@@ -3534,7 +3590,7 @@ function apiChequeo(token, id, datos, actor) {
     nueva: function(x){ var p = this.proformas(); p.push(Object.assign({ f: hoyC(), h: "10:00:00", cj: 0, fa: "", pl: "" }, x)); D.props.DEMO_PROF = JSON.stringify(p); return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: p }]); },
     /* Cambia en «Interakzion» la cantidad de un artículo de una proforma: DEMO.cantidad("B", "28001", "7700000200010", 4) */
     cantidad: function(dep, n, cod, q){ var l = JSON.parse(D.props.DEMO_DET || "[]");
-      l.forEach(function(x){ if (x.k === dep + "|" + n) x.l.forEach(function(a){ if (a[0] === cod) a[2] = q; }); });
+      l.forEach(function(x){ if (x.k === dep + "|" + n) x.l.forEach(function(a){ if (a[0] === cod) { a[2] = q; if (a.length > 6) { a[6] = q * a[5]; if (a[8]) a[8] = Math.round(a[6] * 0.13); } } }); });
       D.props.DEMO_DET = JSON.stringify(l);
       return llamar("apiInteraDetalle", [CLAVE_AGENTE, { pc: "DEMO", todo: true, k: l.map(function(x){ return x.k; }), p: l }]); },
     latido: function(){ return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: this.proformas() }]); },
@@ -4314,6 +4370,38 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .cq-scan label{font-weight:800;font-size:20px}.cq-scan input,.cq-q-row input{font-size:30px;padding:12px;border-radius:10px;border:1px solid var(--line);width:100%;box-sizing:border-box}
 .cq-art{border-color:#f08c00;background:#fff9db}.cq-art-n{font:800 24px/1.2 system-ui}.cq-q-row{display:grid;grid-template-columns:minmax(120px,240px) auto auto;gap:10px;align-items:center}
 .cq-msg{font-size:18px;padding:12px 14px;border-radius:10px}.cq-msg.ok{background:#ebfbee;color:#2b8a3e}.cq-msg.bad{background:#fff5f5;color:#c92a2a;font-weight:700}
+/* Re-chequeo */
+.rc-lista{display:grid;gap:8px}
+.rc-l{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center;text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer;min-height:76px}
+.rc-l .rc-ck{width:44px;height:44px;border:3px solid #868e96;border-radius:10px;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff}
+.rc-l.ok{border-color:#2b8a3e;background:#ebfbee}.rc-l.ok .rc-ck{background:#2b8a3e;border-color:#2b8a3e}
+.rc-art{display:grid;gap:2px}.rc-art b{font-size:18px}
+.rc-q{font-size:18px;white-space:nowrap}.rc-q b{font-size:34px;font-family:var(--display)}
+.rc-hechas{display:grid;gap:6px}.rc-h{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+/* Hoja de proforma (carta) */
+@page hoja{size:letter;margin:10mm 11mm}
+@media print{body.hoja-carta #print-area .hp{page:hoja}}
+.hp{width:7.6in;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:9pt;background:#fff}
+.hp-hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #111;padding-bottom:3mm}
+.hp-emp{font-size:22pt;font-weight:900;letter-spacing:1px;line-height:1}.hp-sub{font-size:9pt;color:#444;margin-top:1.2mm}
+.hp-pf{border:2px solid #111;border-radius:2.5mm;padding:2mm 5mm;text-align:center;min-width:60mm}
+.hp-pf .t{font-size:9pt;font-weight:700;letter-spacing:3px}.hp-pf .n{font-size:21pt;font-weight:900;line-height:1.05}
+.hp-pf svg{width:46mm;height:8mm;display:block;margin:1mm auto 0}
+.hp-dat{display:grid;grid-template-columns:1.6fr 1fr;gap:6mm;margin:3mm 0}
+.hp-box{border:1px solid #bbb;border-radius:2mm;padding:2.5mm 3.5mm;line-height:1.55}.hp-box .k{display:inline-block;width:20mm;color:#555}.hp-box .cn{font-size:12.5pt;font-weight:900}
+.hp-t{width:100%;border-collapse:collapse}
+.hp-t thead th{background:#111;color:#fff;font-weight:700;font-size:8.5pt;padding:2mm 1.8mm;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hp-t th,.hp-t td{font-size:9pt;text-transform:none;letter-spacing:0;line-height:1.25}.hp-t thead th{font-size:8.5pt}
+.hp-t th.r{text-align:right}.hp-t th.c{text-align:center}
+.hp-t td{padding:1mm 1.8mm;border-bottom:1px solid #ddd;vertical-align:middle}.hp-t tr{break-inside:avoid}
+.hp-t td.n{color:#777;width:6mm;text-align:right}.hp-t td.cb{width:52mm;white-space:nowrap}
+.hp-t td.cb svg{width:24mm;height:3.6mm;display:inline-block;vertical-align:middle;margin-right:2mm}.hp-t td.cb span{font-size:8pt;vertical-align:middle}
+.hp-t td.c{text-align:center;width:9mm}.hp-t td.r{text-align:right;white-space:nowrap}.hp-t td.b{font-weight:700}
+.hp-tot{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;margin-top:4mm;break-inside:avoid}
+.hp-pz{font-size:10pt;margin-bottom:1.5mm}.hp-pz b{font-size:12pt}.hp-quien{font-size:8pt;color:#444;margin-bottom:1.5mm}
+.hp-nota{color:#b3261e;font-size:8.5pt;font-weight:700;max-width:95mm;line-height:1.35}
+.hp-sum{min-width:76mm}.hp-sum>div{display:flex;justify-content:space-between;padding:1.2mm 0;font-size:10pt}
+.hp-sum .gt{border:2px solid #111;border-radius:2mm;padding:2.5mm 3.5mm;margin-top:1.5mm;font-size:14pt;font-weight:900}
 .cq-lista{display:grid;gap:6px}.cq-f{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.cq-f b{font-size:22px}
 .cq-vid video{width:100%;max-height:52vh;background:#000;border-radius:10px}.cq-t{font-size:18px;text-align:center}
 @media (max-width:640px){.alr-l{grid-template-columns:1fr auto;grid-template-areas:"ub q" "art art" "bt bt"}}
@@ -4329,6 +4417,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
       <button class="tab" role="tab" data-tab="alistar" id="t-alistar">Alisto</button>
       <button class="tab" role="tab" data-tab="chequeo" id="t-chequeo">Chequeo</button>
+      <button class="tab" role="tab" data-tab="rechequeo" id="t-rechequeo">Re-chequeo</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
@@ -4404,6 +4493,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
   <section data-view="alistar" hidden><div id="alr" style="display:grid;gap:14px"></div></section>
   <!-- CHEQUEO (alistadores) -->
   <section data-view="chequeo" hidden><div id="cqr" style="display:grid;gap:14px"></div></section>
+  <section data-view="rechequeo" hidden><div id="rcr" style="display:grid;gap:14px"></div></section>
   <section data-view="recibir" hidden>
     <div class="rx">
       <div class="panel">
@@ -4821,7 +4911,7 @@ const gas=!!(window.google&&google.script&&google.script.run);
 if(gas)standalone=false;
 const LOGO_SRC="data:image/png;base64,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";
 let gasToken=lsGet("despacho.gas.token")||null, gasActor=null, gasUsuario=null, gasCola=[], gasEnviando=false, gasT=null, gasPoll=null, cargaActor=null, cargaPropia=false, gasGen=0;
-const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
+const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",SIN_CHEQUEAR:"Ese pedido todavía no se terminó de chequear",YA_RECHEQUEADO:"Ese pedido ya se re-chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
   USUARIO_FORMATO:"El usuario solo puede tener letras, números, punto o guion (3 a 30, sin espacios)",PASSWORD_CORTA:"La contraseña debe tener al menos 4 caracteres",
   CLAVE_FORMATO:"La clave debe tener de 4 a 6 números",ULTIMO_ADMIN:"Debe quedar al menos una persona activa, con contraseña y con Ajustes",NO_EXISTE:"Ese registro ya no existe",
   OCUPADO:"El sistema está ocupado; intente de nuevo",RED:"Sin conexión",LOGIN_MAL:"Usuario o contraseña incorrectos",INACTIVO:"Esta persona está desactivada. Hable con la administradora",
@@ -4831,7 +4921,7 @@ const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa prof
   FALTA_NOTA:"Explique la diferencia antes de cerrar",FALTA_MOTIVO:"Falta el motivo de una factura que no se entregó",CARGA_PENDIENTE:"Falta que el rutero cuente y cierre la carga",LOTE_GRANDE:"Son demasiados cambios juntos",
   FALTA_CLAVE:"falta la clave",DATOS:"Datos incompletos",FOTO_MAL:"La foto no se pudo leer",FOTO_GRANDE:"La foto es muy grande",YA_RECIBIDA:"Facturación ya la recibió: ya no se puede cambiar",
   NO_CONTADO:"Ese pedido es de crédito o ya está pagado: no hay que cobrarle",FALTA_FORMA:"Escoja cómo pagó: efectivo, tarjeta o SINPE",FALTA_RETIRA:"Anote el nombre de quien retira"};
-const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|Chequeo)$/;
+const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|Chequeo|Rechequeo)$/;
 function gcall(fn,...args){if(GAS_ESCRIBE.test(fn)){gasGen++;return gcall0(fn,...args).finally(()=>{gasGen++})}return gcall0(fn,...args)}
 function gcall0(fn,...args){return new Promise((ok,no)=>{google.script.run
   .withSuccessHandler(r=>{if(r&&r.ok===false&&r.error==="SESION"){gasSalir("Su sesión venció. Entre de nuevo.");no({code:"SESION"});return}ok(r)})
@@ -4929,10 +5019,10 @@ function siguienteUbic(letra){
 let tab=(location.hash||"").slice(1)||lsGet("despacho.tab")||"recibir";
 if(!["recibir","estacion"].includes(tab))tab="recibir";
 if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].includes(tab))tab="recibir";
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
@@ -4949,11 +5039,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","rechequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -5346,6 +5436,7 @@ function render(){
   if(tab==="alisto")renderAlisto();
   if(tab==="alistar")renderAlistar();
   if(tab==="chequeo")renderChequeo();
+  if(tab==="rechequeo")renderRechequeo();
   renderSetup();
   if(tab==="estacion")renderEstacion();
   renderPrn();
@@ -5590,7 +5681,8 @@ function alBeep(bien){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.
 function alAsigHtml(x){
   if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
   const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
-  if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="✅ Chequeado";c="ok"}
+  if(a&&a.rechequeo&&a.rechequeo.estado==="hecho"){t="✅ Re-chequeado · hoja impresa";c="ok"}
+  else if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="☑ Chequeado · falta re-chequeo";c="ok"}
   else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
   else if(as){t="👤 "+nomCorto(as.nombre)+(a.alisto&&Object.keys(a.alisto.marcas||{}).length?" · alistando":"");c="asig"}
   else{t="＋ Asignar";c="libre"}
@@ -5750,7 +5842,7 @@ function renderChequeo(){
       :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" ${CQ.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-cq-tec>${CQ.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>`}
     ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
     <div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
-    <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo y grabar video</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div>`;
+    <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div>`;
   setTimeout(()=>{const i=$(ln?"#cq-q":"#cq-scan");if(i&&!CQ.rec&&tab==="chequeo"){i.focus();if(ln)i.select()}},20);
 }
 function cqEscaneo(cod){
@@ -5790,11 +5882,13 @@ async function cqCerrar(){
     sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()}};
     return}
   if(!(await cqEnviar(k)))return;
-  cqVideo(k);
+  try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true},gasActor);if(!r||r.ok===false)throw alErr(r);
+    const x=alDe(k);if(x)x.chequeo=r.chequeo;delete CQ.conteo[k];CQ.sel=null;CQ.msg="";CQ.sig="";renderChequeo();toast("Chequeo cerrado. El pedido pasa a Re-chequeo.");refrescar()}
+  catch(x){if(x.code==="NO_COINCIDE"){alBeep(false);const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Revise la cantidad de: <b>${esc(x.detalle||"")}</b> y vuelva a cerrar.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null}}}else fail(x)}
 }
 const nomArchivo=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g," ").replace(/\s+/g," ").trim().slice(0,80);
 function descargarBlob(blob,nombre){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=nombre;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(u);x.remove()},120000)}
-async function cqVideo(k){
+async function grabarVideo(k,opt){
   const a=alDe(k)||{},sh=$("#sheet");
   if(!navigator.mediaDevices||!window.MediaRecorder){toast("Esta pantalla no puede grabar video. Use la tablet con Chrome.");return}
   let stream;
@@ -5804,9 +5898,9 @@ async function cqVideo(k){
   const nombre=nomArchivo((a.proforma||k.slice(2))+" - "+(a.cliente||""))+"."+(/mp4/.test(tipo)?"mp4":"webm");
   CQ.rec={stream,chunks:[],mr:null,ini:0,tick:null};
   const parar=()=>{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}if(CQ.rec)clearInterval(CQ.rec.tick);CQ.rec=null};
-  const cerrarSheet=()=>{sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()};
+  const cerrarSheet=()=>{sh.hidden=true;sh.onclick=null;opt.render()};
   sh.innerHTML=`<div class="box cq-vid" role="dialog" aria-modal="true" aria-label="Video del pedido">
-    <div><div class="eyebrow">Último paso · obligatorio</div><h3 style="font-size:24px">Grabe el video del pedido</h3><div class="note">Muestre todo el pedido. Se guarda solo en la tablet (carpeta Descargas) como <b>${esc(nombre)}</b>.</div></div>
+    <div><div class="eyebrow">Último paso · obligatorio</div><h3 style="font-size:24px">${esc(opt.titulo||"Grabe el video del pedido")}</h3><div class="note">Muestre todo el pedido. Se guarda solo en la tablet (carpeta Descargas) como <b>${esc(nombre)}</b>.</div></div>
     <video id="cq-v" autoplay muted playsinline></video><div id="cq-t" class="cq-t">Listo para grabar</div>
     <div class="actions"><button type="button" class="btn" data-cqv="cancel">Cancelar</button><button type="button" class="btn primary big" data-cqv="rec">⏺ Grabar</button></div></div>`;
   sh.hidden=false;const v=$("#cq-v");v.srcObject=stream;
@@ -5820,10 +5914,9 @@ async function cqVideo(k){
         const seg=Math.round((Date.now()-CQ.rec.ini)/1000),blob=new Blob(CQ.rec.chunks,{type:(tipo||"video/webm").split(";")[0]});parar();
         if(seg<3){toast("El video quedó muy corto. Grábelo de nuevo.");cerrarSheet();return}
         descargarBlob(blob,nombre);
-        const t=$("#cq-t");if(t)t.textContent="Guardando el chequeo…";
-        try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true,video:{nombre,ts:Date.now(),seg}},gasActor);if(!r||r.ok===false)throw alErr(r);
-          const x=alDe(k);if(x)x.chequeo=r.chequeo;delete CQ.conteo[k];CQ.sel=null;CQ.msg="";cerrarSheet();toast("Chequeo cerrado. El video quedó en la tablet: "+nombre);refrescar()}
-        catch(x){cerrarSheet();if(x.code==="NO_COINCIDE"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Revise la cantidad de: <b>${esc(x.detalle||"")}</b> y vuelva a cerrar.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null}}}else fail(x)}};
+        const t=$("#cq-t");if(t)t.textContent="Guardando…";
+        try{await opt.guardar(nombre,seg);cerrarSheet();opt.listo(nombre)}
+        catch(x){cerrarSheet();if(x.code==="FALTAN_MARCAR"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Vuelva a confirmar: <b>${esc(x.detalle||"")}</b>. El video ya quedó guardado en la tablet; al terminar se graba otro.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null;opt.render()}}}else fail(x)}};
       CQ.rec.ini=Date.now();mr.start(1000);
       b.outerHTML=`<button type="button" class="btn danger big" data-cqv="stop">⏹ Terminar video</button>`;
       CQ.rec.tick=setInterval(()=>{if(!CQ.rec)return;const s=Math.round((Date.now()-CQ.rec.ini)/1000),t=$("#cq-t");if(t)t.innerHTML=`<b style="color:#e03131">● Grabando</b> ${Math.floor(s/60)}:${pad(s%60)}`},500);
@@ -5852,6 +5945,144 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Enter"){if(CQ.buf){e.preventDefault();const v=CQ.buf;CQ.buf="";if(!CQ.cod)cqEscaneo(v)}return}
   if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){CQ.buf+=e.key;clearTimeout(CQ.bufT);CQ.bufT=setTimeout(()=>{CQ.buf=""},800)}
 });
+
+/* ---------- Pestaña «Re-chequeo»: tercera y última confirmación, video e impresión de la hoja de proforma ---------- */
+const RC={sel:null,draft:{},envT:null,sig:""};
+function paraRechequeo(){
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.chequeo&&a.chequeo.estado==="hecho"&&!(a.rechequeo&&a.rechequeo.estado==="hecho"))
+    .sort((a,b)=>(a.chequeo.fin||0)-(b.chequeo.fin||0));
+}
+function rcHechas(){
+  const desde=Date.now()-3*864e5;
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.rechequeo&&a.rechequeo.estado==="hecho"&&(a.rechequeo.fin||0)>desde)
+    .sort((a,b)=>(b.rechequeo.fin||0)-(a.rechequeo.fin||0)).slice(0,20);
+}
+// Una marca vale para el artículo y la cantidad que se vio: si Interakzion cambia la cantidad, hay que volver a marcarlo.
+function rcMarcas(k){
+  const a=alDe(k),m={...((a&&a.rechequeo&&a.rechequeo.marcas)||{})},d=RC.draft[k]||{};
+  for(const c in d){if(d[c]===null)delete m[c];else m[c]=d[c]}return m;
+}
+const rcOk=(l,m)=>m[l[0]]!==undefined&&Number(m[l[0]])===Number(l[2]);
+const rcOrden=l=>[...l].sort((x,y)=>String(x[1]||x[0]).localeCompare(String(y[1]||y[0])));
+function renderRechequeo(){
+  const root=$("#rcr");if(!root||CQ.rec)return;
+  if(!gas){root.innerHTML=`<div class="panel note">Re-chequeo funciona en la versión en línea, conectada con Interakzion.</div>`;return}
+  const l=paraRechequeo();
+  if(RC.sel&&!l.some(a=>a.k===RC.sel)){RC.sel=null;RC.sig=""}
+  if(!RC.sel){
+    const hh=rcHechas();
+    const sig="L|"+l.map(a=>a.k+":"+Object.keys((a.rechequeo&&a.rechequeo.marcas)||{}).length).join(",")+"|"+hh.map(a=>a.k).join(",");
+    if(sig===RC.sig)return;RC.sig=sig;
+    root.innerHTML=`<div><h2 style="font-size:30px">Re-chequeo</h2><div class="note">Pedidos ya chequeados. Es la tercera y última revisión: marque cada artículo cuando confirme que la cantidad va bien. Al final se graba el video y se imprime la hoja de proforma.</div></div>
+      <div class="alr-lista">${l.length?l.map(a=>{const n=a.rechequeo?Object.keys(a.rechequeo.marcas||{}).length:0;
+        return `<button type="button" class="alr-item" data-rc="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}</span><span class="note">chequeó ${esc(nomCorto(a.chequeo.por))} · ${esc(fmtHora(a.chequeo.fin))}</span>${n?`<span class="al-fase en">☑ empezado</span>`:""}</button>`}).join("")
+        :`<div class="panel empty">No hay pedidos chequeados esperando re-chequeo.</div>`}</div>
+      ${hh.length?`<div><div class="eyebrow" style="margin-top:6px">Ya re-chequeados (últimos 3 días)</div><div class="rc-hechas">${hh.map(a=>`<div class="rc-h"><span class="mono">${esc(a.proforma||a.k.slice(2))}</span><span>${esc(a.cliente||"")}</span><span class="note">${esc(nomCorto(a.rechequeo.por))} · ${esc(fmtHora(a.rechequeo.fin))}</span><button type="button" class="btn small" data-rc-imp="${esc(a.k)}">🖨 Reimprimir hoja</button></div>`).join("")}</div></div>`:""}`;
+    return}
+  const k=RC.sel,a=alDe(k),d=DET[k];
+  if(!d||!d.l){if(RC.sig!=="C|"+k){RC.sig="C|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button></div><div class="panel note">${d?"Todavía no llegan de Interakzion los artículos de esta proforma. Espere un minuto.":"Cargando la proforma…"}</div>`;
+    detCargar([k],true).then(()=>{RC.sig="";renderRechequeo()})}return}
+  const m=rcMarcas(k),ls=rcOrden(d.l),n=ls.filter(x=>rcOk(x,m)).length,todo=n===ls.length;
+  const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts;if(sig===RC.sig)return;RC.sig=sig;
+  root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button>
+      <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
+      <div class="alr-prog"><b>${n}</b> de ${ls.length} artículos confirmados</div></div>
+    <div class="note">Toque cada línea cuando confirme por última vez que la cantidad de ese artículo va correcta.</div>
+    <div class="rc-lista">${ls.map(x=>{const ok=rcOk(x,m);return `<button type="button" class="rc-l${ok?" ok":""}" data-rc-l="${esc(x[0])}" aria-pressed="${ok}">
+      <span class="rc-ck">${ok?"✓":""}</span><span class="rc-art"><b>${esc(x[1]||x[0])}</b><span class="mono note">${esc(x[0])}</span></span><span class="rc-q">× <b>${fmtCant(x[2])}</b></span></button>`}).join("")}</div>
+    <div class="alr-fin"><button type="button" class="btn primary big" data-rc-fin ${todo?"":"disabled"}>Terminar: grabar video e imprimir</button><span class="note">${todo?"Todo confirmado.":"Marque todos los artículos para poder terminar."}</span></div>`;
+}
+function rcToggle(cod){
+  const k=RC.sel,d=DET[k];if(!k||!d||!d.l)return;
+  const l=d.l.find(x=>x[0]===cod);if(!l)return;
+  const m=rcMarcas(k),dr=RC.draft[k]||(RC.draft[k]={});
+  if(rcOk(l,m))dr[cod]=null;else dr[cod]=Number(l[2]);
+  alBeep(true);RC.sig="";renderRechequeo();
+  clearTimeout(RC.envT);RC.envT=setTimeout(()=>rcEnviar(k),1500);
+  const m2=rcMarcas(k);
+  if(d.l.every(x=>rcOk(x,m2)))setTimeout(()=>{if(RC.sel===k&&!CQ.rec)rcTerminar()},500);   // la última marca abre solo el video
+}
+async function rcEnviar(k){
+  clearTimeout(RC.envT);const dr=RC.draft[k];if(!dr||!Object.keys(dr).length)return true;
+  const env={};for(const c in dr)env[c]=dr[c]===null?null:1;
+  try{const r=await gcall("apiRechequeo",gasToken,k,{marcas:env},gasActor);if(!r||r.ok===false)throw alErr(r);
+    const a=alDe(k);if(a)a.rechequeo=r.rechequeo;delete RC.draft[k];return true}
+  catch(x){fail(x);return false}
+}
+async function rcTerminar(){
+  const k=RC.sel;if(!k)return;
+  await detCargar([k],true);   // la cantidad más reciente de Interakzion
+  const d=DET[k];if(!d||!d.l)return;
+  const m=rcMarcas(k),faltan=d.l.filter(x=>!rcOk(x,m));
+  if(faltan.length){alBeep(false);RC.sig="";renderRechequeo();toast("Falta confirmar: "+faltan.slice(0,3).map(x=>x[1]).join(", ")+(faltan.length>3?"…":""));return}
+  if(!(await rcEnviar(k)))return;
+  grabarVideo(k,{
+    titulo:"Grabe el video del pedido",
+    guardar:async(nombre,seg)=>{const r=await gcall("apiRechequeo",gasToken,k,{cerrar:true,video:{nombre,ts:Date.now(),seg}},gasActor);if(!r||r.ok===false)throw alErr(r);const x=alDe(k);if(x)x.rechequeo=r.rechequeo},
+    listo:nombre=>{RC.sel=null;RC.sig="";toast("Re-chequeo terminado. El video quedó en la tablet: "+nombre);imprimirHoja(k,true);refrescar()},
+    render:()=>{RC.sig="";renderRechequeo()}
+  });
+}
+document.addEventListener("click",e=>{
+  let b;
+  if((b=e.target.closest("[data-rc]"))){const k=b.dataset.rc;RC.sel=k;RC.sig="";renderRechequeo();window.scrollTo(0,0);detCargar([k],true).then(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}});return}
+  if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.sig="";renderRechequeo();return}
+  if((b=e.target.closest("[data-rc-l]"))){rcToggle(b.dataset.rcL);return}
+  if(e.target.closest("[data-rc-fin]")){rcTerminar();return}
+  if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false);return}
+});
+window.addEventListener("pagehide",()=>{for(const k in RC.draft)rcEnviar(k)});
+
+/* ---------- Hoja de proforma (carta): datos del cliente, artículos con precio, cantidad, subtotal y total. Sin ubicaciones. ---------- */
+const mon=v=>(Number(v)||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function iaDe(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x;return null}
+function cliDeProforma(cod,nombre){
+  const n=norm(nombre),cs=Object.values(S.clientes||{});
+  return cs.find(c=>c.codigo&&String(c.codigo)===String(cod)&&norm(c.nombre)===n)||cs.find(c=>norm(c.nombre)===n)||null;
+}
+function hojaProformaHtml(k){
+  const a=alDe(k)||{},d=DET[k]||{},ia=iaDe(k)||{},ls=d.l||[];
+  const num=a.proforma||k.slice(2),nom=ia.nm||a.cliente||"",cod=ia.c||"",cli=cliDeProforma(cod,nom),dr=dirsCli(cli)[0],tel=telCli(cli);
+  const f=String(ia.f||""),fecha=f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
+  const conPrecio=ls.length&&ls.every(x=>x.length>6);
+  let piezas=0,sub=0,desc=0,iva=0;
+  const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
+    return `<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg><span>${esc(c)}</span></td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
+      <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`}).join("");
+  const nm=s=>s?esc(nomCorto(s)):"—";
+  return `<div class="hp">
+    <div class="hp-hd"><div><div class="hp-emp">IMPOHOGAR</div><div class="hp-sub">${k[0]==="P"?"Perfumería · impohogarc.r@gmail.com":"Bodega"}</div></div>
+      <div class="hp-pf"><div class="t">PROFORMA</div><div class="n">${esc(num)}</div><svg data-bc="${esc(num)}" data-small="1"></svg></div></div>
+    <div class="hp-dat"><div class="hp-box"><div class="cn">${esc(nom)}</div>
+        <div><span class="k">Cliente:</span>${esc(cod)}</div>
+        <div><span class="k">Dirección:</span>${dr?esc([dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · ")):"—"}</div>
+        <div><span class="k">Teléfono:</span>${tel?esc(tel):"—"}</div></div>
+      <div class="hp-box"><div><span class="k">Fecha:</span>${esc(fecha)}${ia.h?" · "+esc(String(ia.h).slice(0,5)):""}</div>
+        <div><span class="k">Artículos:</span>${ls.length}</div><div><span class="k">Piezas:</span>${fmtCant(piezas)}</div></div></div>
+    <table class="hp-t"><thead><tr><th class="r">#</th><th>Código de barras</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th></tr></thead><tbody>${filas}</tbody></table>
+    <div class="hp-tot"><div><div class="hp-pz">Piezas: <b>${fmtCant(piezas)}</b></div>
+        <div class="hp-quien">Alistó: ${nm(a.alisto&&a.alisto.por)} · Chequeó: ${nm(a.chequeo&&a.chequeo.por)} · Re-chequeó: ${nm(a.rechequeo&&a.rechequeo.por)}</div>
+        <div class="hp-nota">*IMPORTANTE* TODA MERCADERÍA DEBE PASAR POR EL PROCESO DE CHEQUEO, DE LO CONTRARIO NO SE ACEPTAN RECLAMOS NI DEVOLUCIONES.</div></div>
+      ${conPrecio?`<div class="hp-sum"><div><span>Subtotal</span><span>₡${mon(sub)}</span></div><div><span>Descuento</span><span>₡${mon(desc)}</span></div><div><span>I.V.</span><span>₡${mon(iva)}</span></div>
+        <div class="gt"><span>TOTAL</span><span>₡${mon(sub-desc+iva)}</span></div></div>`:`<div class="hp-sum"><div class="note">Los precios todavía no llegan de Interakzion.</div></div>`}</div>
+  </div>`;
+}
+async function imprimirHoja(k,auto){
+  await detCargar([k],true);
+  const d=DET[k];if(!d||!d.l){toast("Todavía no llegan de Interakzion los artículos de esa proforma.");return}
+  const pa=$("#print-area");if(!pa)return;
+  pa.innerHTML=hojaProformaHtml(k);pintarBarras(pa);
+  pa.querySelectorAll(".hp svg[data-bc]").forEach(s=>s.removeAttribute("preserveAspectRatio"));
+  document.body.classList.add("hoja-carta");
+  await dormir(150);
+  try{window.print()}catch(e){}
+  await dormir(400);
+  document.body.classList.remove("hoja-carta");pa.innerHTML="";
+  if(auto){const sh=$("#sheet");
+    sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Hoja de proforma"><div><div class="eyebrow">Re-chequeo terminado</div><h3 style="font-size:24px">Hoja de proforma ${esc(k.slice(2))}</h3><div class="note">Si no salió la hoja, tóquelo de nuevo.</div></div>
+      <div class="actions"><button type="button" class="btn" data-x>Listo</button><button type="button" class="btn primary big" data-rc-imp="${esc(k)}">🖨 Imprimir otra vez</button></div></div>`;
+    sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")||ev.target.closest("[data-rc-imp]")){sh.hidden=true;sh.onclick=null}}}
+}
 
 function renderAlisto(){
   const grid=$("#al-grid");if(!grid)return;
@@ -7937,7 +8168,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
@@ -13246,8 +13477,14 @@ const GUIAS={
   ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
   ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código no es de esa proforma, suena y le avisa."],
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
-  ["Toque <b>Cerrar chequeo y grabar video</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si falta mercadería, avísele a Dixon para que en Interakzion bajen la cantidad."],
-  ["Último paso, obligatorio: <b>grabe el video del pedido</b> con la cámara de la tablet (⏺ Grabar y ⏹ Terminar video). El video se guarda solo en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>, y el chequeo queda cerrado."]]},
+  ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si falta mercadería, avísele a Dixon para que en Interakzion bajen la cantidad."],
+  ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
+ rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:null,pasos:[
+  ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
+  ["Sale la lista de artículos con su cantidad. Revise cada uno y <b>toque la línea</b> cuando confirme que la cantidad va correcta: queda en verde con ✓. Si se equivoca, tóquela otra vez."],
+  ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
+  ["Enseguida se abre la <b>hoja de proforma</b> para imprimir (datos del cliente, artículos con precio, cantidad, subtotal y total). Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
+  ["Si Interakzion cambia la cantidad de un artículo, esa línea se desmarca sola y hay que confirmarla de nuevo."]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],
