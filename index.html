@@ -770,6 +770,35 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-chips{display:flex;flex-wrap:wrap;gap:12px 14px;padding-top:6px}.al-chip{font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--sunk,var(--panel));color:var(--ink);display:inline-flex;gap:7px;align-items:center}
 .al-card.rojo .al-chip{border-color:rgba(224,49,49,.45)}.al-dep{font:800 11px/1 system-ui;color:#fff;border-radius:5px;padding:3px 5px}.al-dep.p{background:#d6336c}.al-dep.b{background:#1c7ed6}
 .rx-ia{margin-top:6px;font-size:14px;min-height:1px}.rx-ia .ia-ok{color:var(--ok,#1a7f37);font-weight:600}.rx-ia .btn{margin:4px 4px 0 0}
+
+/* Alisto y Chequeo (alistadores) */
+.al-pfw{display:inline-flex;flex-direction:column;align-items:stretch;gap:3px;max-width:100%}
+.al-asig{font:700 12px/1.2 system-ui;border-radius:7px;padding:4px 7px;border:1px dashed var(--line);background:var(--panel);color:var(--muted);cursor:pointer;text-align:left}
+.al-asig.asig{border-style:solid;border-color:#4263eb;color:#364fc7;background:#edf2ff}.al-asig.ok{border-style:solid;border-color:#2f9e44;color:#2b8a3e;background:#ebfbee}
+.al-asig:hover{filter:brightness(.96)}
+.al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.alr-lista{display:grid;gap:10px}
+.alr-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px;text-align:left;font:600 18px/1.3 system-ui;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.alr-item:hover{border-color:var(--ink)}.alr-n{font-size:24px;font-weight:800}.alr-c{flex:1 1 200px}
+.alr-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}.alr-tit{flex:1 1 260px}.alr-prog{font-size:18px}
+.alr-lineas{display:grid;gap:10px}
+.alr-l{display:grid;grid-template-columns:minmax(150px,210px) 1fr auto;grid-template-areas:"ub art q" "ub bt bt";gap:8px 14px;align-items:center;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--panel)}
+.alr-l.ok{border-color:#2f9e44;background:#ebfbee}.alr-l.falta{border-color:#e03131;background:#fff5f5}
+.alr-ub{grid-area:ub;display:grid;gap:6px;align-content:start}.alr-art{grid-area:art;display:grid;gap:2px;font-size:17px}.alr-q{grid-area:q;font-size:20px;white-space:nowrap}.alr-q b{font-size:34px}
+.alr-bt{grid-area:bt;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.alr-bt .btn{min-height:48px;font-size:17px}
+.alr-up{display:grid;font:800 28px/1.1 system-ui;background:#1c3d8f;color:#fff;border-radius:10px;padding:10px 12px;text-align:center}.alr-up small{font:700 11px/1.2 system-ui;letter-spacing:.14em;opacity:.85}
+.alr-up.sin{background:#868e96;font-size:16px}.alr-ot{font-size:13px;color:var(--muted)}.alr-ot b{display:inline-block;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:2px 2px 0 0;color:var(--ink)}
+.alr-st{font-weight:800;font-size:17px}.alr-st.ok{color:#2b8a3e}.alr-st.falta{color:#c92a2a}
+.alr-fin{display:flex;flex-wrap:wrap;align-items:center;gap:12px;position:sticky;bottom:0;background:var(--bg,#fff);padding:12px 0;border-top:1px solid var(--line)}
+.btn.big{min-height:56px;font-size:19px;padding-inline:22px}
+.alr-fl{margin:6px 0 0 18px;display:grid;gap:4px}
+.cq-scan,.cq-art{display:grid;gap:10px;padding:18px;border-radius:14px;border:2px solid #4263eb;background:#edf2ff}
+.cq-scan label{font-weight:800;font-size:20px}.cq-scan input,.cq-q-row input{font-size:30px;padding:12px;border-radius:10px;border:1px solid var(--line);width:100%;box-sizing:border-box}
+.cq-art{border-color:#f08c00;background:#fff9db}.cq-art-n{font:800 24px/1.2 system-ui}.cq-q-row{display:grid;grid-template-columns:minmax(120px,240px) auto auto;gap:10px;align-items:center}
+.cq-msg{font-size:18px;padding:12px 14px;border-radius:10px}.cq-msg.ok{background:#ebfbee;color:#2b8a3e}.cq-msg.bad{background:#fff5f5;color:#c92a2a;font-weight:700}
+.cq-lista{display:grid;gap:6px}.cq-f{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.cq-f b{font-size:22px}
+.cq-vid video{width:100%;max-height:52vh;background:#000;border-radius:10px}.cq-t{font-size:18px;text-align:center}
+@media (max-width:640px){.alr-l{grid-template-columns:1fr auto;grid-template-areas:"ub q" "art art" "bt bt"}}
 </style>
 
 <header class="top">
@@ -778,6 +807,8 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     <nav class="tabs" role="tablist" aria-label="Puestos">
       <button class="tab" role="tab" data-tab="hoy" id="t-hoy">Hoy</button>
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
+      <button class="tab" role="tab" data-tab="alistar" id="t-alistar">Alisto</button>
+      <button class="tab" role="tab" data-tab="chequeo" id="t-chequeo">Chequeo</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
@@ -849,6 +880,10 @@ html:has(.kliq),.kliq{overflow-anchor:none}
     </div>
     <div id="al-v-rep" hidden></div>
   </section>
+  <!-- ALISTO (alistadores) -->
+  <section data-view="alistar" hidden><div id="alr" style="display:grid;gap:14px"></div></section>
+  <!-- CHEQUEO (alistadores) -->
+  <section data-view="chequeo" hidden><div id="cqr" style="display:grid;gap:14px"></div></section>
   <section data-view="recibir" hidden>
     <div class="rx">
       <div class="panel">
@@ -1259,14 +1294,14 @@ const esBodega=id=>{const r=S.rutas.find(x=>x.id===id);return !!(r&&r.tipo==="bo
 const esCobroB=c=>!!c&&c.tipo==="cobrobodega";
 const DEFAULT_RUTAS=conBodega([1,2,3,4,5].map(i=>({id:"R"+i,nombre:"Ruta "+i,estante:"ABCDE"[i-1],capacidad:100,posiciones:30})));
 let rutasRevisado=false, opcionesGuardadas=false;
-const S={rutas:DEFAULT_RUTAS,clientes:{},ordenes:{},cierres:{},alistadores:{},usuarios:{},etiquetas:{},cxc:{},tareas:{},talonarios:{},devgar:{},aprob:{},panel:{},opciones:{etiquetaModo:"orden"}};
+const S={rutas:DEFAULT_RUTAS,clientes:{},ordenes:{},cierres:{},alistadores:{},usuarios:{},etiquetas:{},cxc:{},tareas:{},talonarios:{},devgar:{},aprob:{},panel:{},alistos:{},opciones:{etiquetaModo:"orden"}};
 let rev=null, modoEstacion=false, estacionHace=null, standalone=location.protocol==="file:";
  
 const gas=!!(window.google&&google.script&&google.script.run);
 if(gas)standalone=false;
 const LOGO_SRC="data:image/png;base64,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";
 let gasToken=lsGet("despacho.gas.token")||null, gasActor=null, gasUsuario=null, gasCola=[], gasEnviando=false, gasT=null, gasPoll=null, cargaActor=null, cargaPropia=false, gasGen=0;
-const ERR_TXT={DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
+const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
   USUARIO_FORMATO:"El usuario solo puede tener letras, números, punto o guion (3 a 30, sin espacios)",PASSWORD_CORTA:"La contraseña debe tener al menos 4 caracteres",
   CLAVE_FORMATO:"La clave debe tener de 4 a 6 números",ULTIMO_ADMIN:"Debe quedar al menos una persona activa, con contraseña y con Ajustes",NO_EXISTE:"Ese registro ya no existe",
   OCUPADO:"El sistema está ocupado; intente de nuevo",RED:"Sin conexión",LOGIN_MAL:"Usuario o contraseña incorrectos",INACTIVO:"Esta persona está desactivada. Hable con la administradora",
@@ -1276,7 +1311,7 @@ const ERR_TXT={DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a ma
   FALTA_NOTA:"Explique la diferencia antes de cerrar",FALTA_MOTIVO:"Falta el motivo de una factura que no se entregó",CARGA_PENDIENTE:"Falta que el rutero cuente y cierre la carga",LOTE_GRANDE:"Son demasiados cambios juntos",
   FALTA_CLAVE:"falta la clave",DATOS:"Datos incompletos",FOTO_MAL:"La foto no se pudo leer",FOTO_GRANDE:"La foto es muy grande",YA_RECIBIDA:"Facturación ya la recibió: ya no se puede cambiar",
   NO_CONTADO:"Ese pedido es de crédito o ya está pagado: no hay que cobrarle",FALTA_FORMA:"Escoja cómo pagó: efectivo, tarjeta o SINPE",FALTA_RETIRA:"Anote el nombre de quien retira"};
-const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar)$/;
+const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|Chequeo)$/;
 function gcall(fn,...args){if(GAS_ESCRIBE.test(fn)){gasGen++;return gcall0(fn,...args).finally(()=>{gasGen++})}return gcall0(fn,...args)}
 function gcall0(fn,...args){return new Promise((ok,no)=>{google.script.run
   .withSuccessHandler(r=>{if(r&&r.ok===false&&r.error==="SESION"){gasSalir("Su sesión venció. Entre de nuevo.");no({code:"SESION"});return}ok(r)})
@@ -1374,18 +1409,18 @@ function siguienteUbic(letra){
 let tab=(location.hash||"").slice(1)||lsGet("despacho.tab")||"recibir";
 if(!["recibir","estacion"].includes(tab))tab="recibir";
 if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].includes(tab))tab="recibir";
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
-  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
+  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
   {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
-const PLANTILLAS={alistador:["registrar","devoluciones"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV"],ventasBodega:["ventasB"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k),ninguno:[]};
+const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV"],ventasBodega:["ventasB"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k),ninguno:[]};
 const ROL_A_PERM={jefe:PLANTILLAS.admin,facturacion:["registrar","devoluciones","facturar"],ventas:["rutas","aprobarV"],contabilidad:["rutas","aprobarC","liquidar"]};
 const permDeLista=l=>Object.fromEntries(PERMISOS.map(x=>[x.k,l.includes(x.k)]));
 function permisosDe(p){if(!p)return {};if(p.permisos)return p.permisos;return permDeLista(p._src==="alistadores"?PLANTILLAS.alistador:(ROL_A_PERM[p.rol]||[]))}
@@ -1394,11 +1429,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -1789,6 +1824,8 @@ function render(){
   {const th=$("#t-hoy");if(th){const na=sesion&&permitido("hoy")?alertas().length:0;th.innerHTML="Hoy"+(na?`<span class="count" style="background:var(--bad)">${na}</span>`:"")}}
   if(tab==="aprobar")renderAprobar();
   if(tab==="alisto")renderAlisto();
+  if(tab==="alistar")renderAlistar();
+  if(tab==="chequeo")renderChequeo();
   renderSetup();
   if(tab==="estacion")renderEstacion();
   renderPrn();
@@ -1827,7 +1864,7 @@ function renderNuevoCliente(){
 $("#rx-cli").addEventListener("input",()=>{rxRutaMan=false;renderNuevoCliente()});
 $("#rx-rutas").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;rxRuta=b.dataset.r;rxRutaMan=true;renderNuevoCliente()});
 document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{const i=$("#rx-bul");i.value=Math.max(0,(parseInt(i.value)||0)+parseInt(b.dataset.step))}));
-const alPorClave=k=>{const x=personaPorClave(k);return x&&tiene(x,"registrar")?x:null};
+const alPorClave=k=>{const x=personaPorClave(k);return x&&(tiene(x,"registrar")||tiene(x,"alistar")||tiene(x,"chequear"))?x:null};
 const hayRegistradores=()=>personas().some(x=>tiene(x,"registrar"));
 function renderWho(){
   const k=$("#rx-pin").value.trim(),w=$("#rx-who"),a=alPorClave(k);
@@ -1938,7 +1975,7 @@ function alGruposHtml(i,ahora,chip){
     return `<div class="al-cli${ab?" open":""}"><button type="button" class="al-cli-h${esp?" "+esp.cls:""}" data-alc="${esc(id)}" aria-expanded="${ab}">
       <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
       <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}</button>
-      <div class="al-chips">${g.l.map(chip).join("")}</div></div>`}).join("")}
+      <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
   try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
@@ -1996,13 +2033,306 @@ function alPrioHtml(i,ahora){
     return `<div class="al-pri ${x.fase?"f-"+x.fase:nivel}${x.esp?" "+x.esp.cls:""}"><div class="al-pri-n">${x.esp&&x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:""}<b class="mono">${esc(x.n)}</b><b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></div>
       <div class="al-pri-t"><div><b>${esc(x.cli?x.cli.nombre:x.nm||"")}</b> <span class="note">· ${esc(x.rutaN)}</span></div>
       <div class="al-pri-c">${urg?"🚨 ":"🕓 "}${cuando}</div>${x.fase?`<div>${alFaseHtml(x,ahora)}</div>`:""}${x.ven&&x.ven.nota?`<div class="note">${esc(x.ven.nota)}</div>`:""}<div class="note">Lo pidió ${esc(x.ven&&x.ven.por||"Ventas")}</div></div>
-      <div class="al-pri-v">${x.fase?"":x.visto?`<span class="note">👀 Visto · ${esc(fmtHora(x.visto.ts))}</span>`:`<button type="button" class="btn small primary" data-al-visto="${esc(x.d+"_"+x.n)}">👀 Visto</button>`}</div></div>`};
+      <div class="al-pri-v">${alAsigHtml(x)}${x.fase?"":x.visto?`<span class="note">👀 Visto · ${esc(fmtHora(x.visto.ts))}</span>`:`<button type="button" class="btn small primary" data-al-visto="${esc(x.d+"_"+x.n)}">👀 Visto</button>`}</div></div>`};
   return `<article class="al-card prio" style="grid-column:1/-1"><div class="al-hd"><div><h3>Prioridad de Ventas</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge prio">${esc(i.badge)}</span></div><div class="al-pris">${i.pf.map(fila).join("")}</div></article>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alf]");if(!b)return;try{localStorage.setItem("despacho.alisto.filtro",b.dataset.alf)}catch(x){}renderAlisto()});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-al-visto]");if(!b)return;b.disabled=true;
   try{const r=await gcall("apiAlistoVisto",gasToken,b.dataset.alVisto,gasActor);if(!r||r.ok===false)throw r;const k=b.dataset.alVisto;if(S.aprob&&S.aprob[k])S.aprob[k].visto=r.visto;toast("Listo: el vendedor ve que usted ya lo vio");renderAlisto();refrescar()}
   catch(x){b.disabled=false;fail(x)}});
+/* ======================= Alisto y Chequeo (alistadores en tablet) =======================
+   Dixon asigna cada proforma a un alistador desde el Panel de pedidos (botón debajo de cada proforma).
+   «Alisto»: el alistador ve sus proformas, cada artículo con su cantidad y su ubicación (la principal destacada),
+   ordenados por estante; marca ✓ Alistado o Faltante. Al terminar, los faltantes le llegan a Dixon y al vendedor.
+   «Chequeo»: cualquier alistador escanea con la pistola cada artículo y escribe la cantidad total; no cierra si algo
+   no coincide con lo proformado. Al final graba un video del pedido que se guarda en la tablet («proforma - cliente»).
+   Los artículos y ubicaciones vienen de Interakzion (agente → apiDetalle). Solo se lee Interakzion. */
+const DET={};
+const alKey=x=>x.d+"_"+String(x.n).replace(/^0+/,"");
+const alCodN=c=>String(c||"").trim().replace(/^0+/,"");
+const alDe=k=>(S.alistos||{})[k]||null;
+const nomCorto=n=>String(n||"").replace(/\s*\(.*\)\s*$/,"").split(/\s+/).slice(0,2).join(" ");
+const fmtCant=q=>{q=Number(q)||0;return Number.isInteger(q)?String(q):q.toFixed(2).replace(/0+$/,"").replace(/\.$/,"")};
+const ubicOrd=(a,b)=>String(a||"~").localeCompare(String(b||"~"),"es",{numeric:true,sensitivity:"base"});
+const alistadoresLista=()=>personas().filter(p=>p.activo!==false&&tiene(p,"alistar")&&!tiene(p,"ajustes")).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+async function detCargar(keys,forzar){
+  keys=[...new Set(keys)].filter(k=>forzar||!DET[k]||Date.now()-DET[k].t>60000);
+  if(!keys.length||!gas)return;
+  try{const r=await gcall("apiDetalle",gasToken,keys.map(k=>k.replace("_","|")),gasActor);
+    if(r&&r.ok)for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:x.l,ts:x.ts,t:Date.now()}:{l:null,t:Date.now()}}}
+  catch(e){console.error(e)}
+}
+function alErr(r){return {code:(r&&(r.error||r.code))||"RED",detalle:r&&r.detalle}}
+let alBeepCtx=null;
+function alBeep(bien){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.webkitAudioContext)();const o=alBeepCtx.createOscillator(),g=alBeepCtx.createGain();o.frequency.value=bien?880:220;o.type=bien?"sine":"square";g.gain.value=.15;o.connect(g);g.connect(alBeepCtx.destination);o.start();o.stop(alBeepCtx.currentTime+(bien?.12:.45))}catch(e){}}
+
+/* ---------- Panel de pedidos: Dixon asigna ---------- */
+function alAsigHtml(x){
+  if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
+  const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
+  if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="✅ Chequeado";c="ok"}
+  else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
+  else if(as){t="👤 "+nomCorto(as.nombre)+(a.alisto&&Object.keys(a.alisto.marcas||{}).length?" · alistando":"");c="asig"}
+  else{t="＋ Asignar";c="libre"}
+  return `<button type="button" class="al-asig ${c}" data-al-asig="${esc(k)}" title="Asignar alistador">${esc(t)}</button>`;
+}
+function alNombreIA(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x.nm||"";return ""}
+function abrirAsignar(k){
+  const sh=$("#sheet"),a=alDe(k)||{},nombre=a.cliente||alNombreIA(k),hecho=!!(a.alisto&&a.alisto.estado==="hecho"),lista=alistadoresLista();
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar alistador">
+    <div><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h3 style="font-size:24px">${esc(nombre)}</h3>
+    <div class="note">${hecho?`Ya está alistada${a.asig?" por <b>"+esc(a.asig.nombre)+"</b>":""}${(a.alisto.faltantes||[]).length?" · con faltantes":""}. Solo falta el chequeo.`:a.asig?`Asignada a <b>${esc(a.asig.nombre)}</b>. Toque otra persona para cambiarla (empieza de nuevo).`:"Toque quién la va a alistar. Le sale en su pestaña «Alisto»."}</div></div>
+    ${hecho?"":`<div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn${a.asig&&String(a.asig.id)===String(p.id)?" primary":""}" data-al-asig-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar». Se da en Ajustes → Usuarios.</div>`}</div>`}
+    <div class="actions">${!hecho&&a.asig?`<button type="button" class="btn" data-al-asig-p="">Quitar asignación</button>`:""}<button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=async ev=>{
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    const p=ev.target.closest("[data-al-asig-p]");if(!p)return;
+    p.disabled=true;
+    try{const r=await gcall("apiAlistoAsignar",gasToken,k,p.dataset.alAsigP,gasActor);if(!r||r.ok===false)throw alErr(r);
+      sh.hidden=true;sh.onclick=null;toast(p.dataset.alAsigP?"Listo: "+k.slice(2)+" asignada a "+p.textContent:"Listo: se quitó la asignación");refrescar()}
+    catch(x){p.disabled=false;fail(x)}
+  };
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-al-asig]");if(!b)return;e.preventDefault();e.stopPropagation();abrirAsignar(b.dataset.alAsig)},true);
+
+/* ---------- Pestaña «Alisto» ---------- */
+const AL2={sel:null,draft:{},envT:null,sig:""};
+function misAlistos(){
+  const yoId=String(sesion&&sesion.id||""),adm=yo("ajustes");
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.asig&&!(a.alisto&&a.alisto.estado==="hecho")&&(adm||String(a.asig.id)===yoId))
+    .sort((a,b)=>(a.asig.ts||0)-(b.asig.ts||0));
+}
+const alMarcas=k=>{const a=alDe(k),m={...((a&&a.alisto&&a.alisto.marcas)||{})},d=AL2.draft[k]||{};for(const c in d){if(d[c]===null)delete m[c];else m[c]=d[c]}return m};
+function alLineaHtml(l,m){
+  const [cod,art,cant,up,otras]=l,est=m?(m.falta?"falta":"ok"):"";
+  return `<div class="alr-l ${est}" data-alr-cod="${esc(cod)}">
+    <div class="alr-ub">${up?`<span class="alr-up">📍 ${esc(up)}<small>PRINCIPAL</small></span>`:`<span class="alr-up sin">Sin ubicación · preguntar</span>`}${(otras||[]).length?`<span class="alr-ot">También en: ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}</span>`:""}</div>
+    <div class="alr-art"><b>${esc(art||cod)}</b><span class="mono note">${esc(cod)}</span></div>
+    <div class="alr-q">× <b>${fmtCant(cant)}</b></div>
+    <div class="alr-bt">${est==="ok"?`<span class="alr-st ok">✓ Alistado</span><button type="button" class="btn small" data-alr-m="x">Deshacer</button>`
+      :est==="falta"?`<span class="alr-st falta">Faltan ${fmtCant(m.falta)}</span><button type="button" class="btn small" data-alr-m="x">Deshacer</button>`
+      :`<button type="button" class="btn primary" data-alr-m="ok">✓ Alistado</button><button type="button" class="btn danger" data-alr-m="falta">Faltante</button>`}</div></div>`;
+}
+function renderAlistar(){
+  const root=$("#alr");if(!root)return;
+  if(!gas){root.innerHTML=`<div class="panel note">Alisto funciona en la versión en línea, conectada con Interakzion.</div>`;return}
+  const l=misAlistos();
+  if(AL2.sel&&!l.some(a=>a.k===AL2.sel)){AL2.sel=null;AL2.sig=""}
+  if(!AL2.sel){
+    const sig="L|"+l.map(a=>a.k+":"+(a.asig.id)+":"+(a.alisto?Object.keys(a.alisto.marcas||{}).length:0)).join(",");
+    if(sig===AL2.sig)return;AL2.sig=sig;
+    root.innerHTML=`<div><h2 style="font-size:30px">Alisto</h2><div class="note">Proformas que Dixon le asignó${yo("ajustes")?" (Gerencia ve las de todos)":""}. Toque una para ver qué alistar y dónde está cada artículo.</div></div>
+      <div class="alr-lista">${l.length?l.map(a=>{const m=a.alisto?Object.keys(a.alisto.marcas||{}).length:0;
+        return `<button type="button" class="alr-item" data-alr="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}</span>${yo("ajustes")?`<span class="note">👤 ${esc(a.asig.nombre)}</span>`:""}${m?`<span class="al-fase en">🧺 empezada</span>`:""}<span class="note">asignada ${esc(fmtHora(a.asig.ts))}</span></button>`}).join("")
+        :`<div class="panel empty">No tiene proformas asignadas. Cuando Dixon le asigne una, aparece aquí.</div>`}</div>`;
+    return}
+  const k=AL2.sel,a=alDe(k),d=DET[k];
+  if(!d){if(AL2.sig!=="C|"+k){AL2.sig="C|"+k;root.innerHTML=`<div class="panel note">Cargando los artículos de la proforma ${esc(k.slice(2))}…</div>`;detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})}return}
+  if(!d.l){if(AL2.sig!=="N|"+k){AL2.sig="N|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-alr-volver>← Mis proformas</button></div><div class="panel note">Todavía no llegan de Interakzion los artículos de la proforma ${esc(k.slice(2))}. Espere un minuto; se revisa sola.</div>`;
+    setTimeout(()=>{if(tab==="alistar"&&AL2.sel===k)detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})},30000)}return}
+  const marcas=alMarcas(k),lineas=d.l.slice().sort((x,y)=>ubicOrd(x[3],y[3])||String(x[1]).localeCompare(String(y[1])));
+  const hechas=lineas.filter(x=>marcas[x[0]]).length,falt=lineas.filter(x=>marcas[x[0]]&&marcas[x[0]].falta).length;
+  const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts;if(sig===AL2.sig)return;AL2.sig=sig;
+  const y=window.scrollY;
+  root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-alr-volver>← Mis proformas</button>
+      <div class="alr-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
+      <div class="alr-prog"><b>${hechas}</b> de ${lineas.length} artículos${falt?` · <span style="color:var(--bad)">${falt} con faltante</span>`:""}</div></div>
+    <div class="note">Van ordenados por estante, para recorrer la bodega en orden. Marque cada artículo.</div>
+    <div class="alr-lineas">${lineas.map(x=>alLineaHtml(x,marcas[x[0]])).join("")}</div>
+    <div class="alr-fin"><button type="button" class="btn primary big" data-alr-fin ${hechas<lineas.length?"disabled":""}>✓ Terminar alisto</button><span class="note">${hechas<lineas.length?"Marque todos los artículos para poder terminar.":"Todo marcado: toque «Terminar alisto»."}</span></div>`;
+  window.scrollTo(0,y);
+}
+async function alEnviar(){
+  clearTimeout(AL2.envT);
+  for(const k of Object.keys(AL2.draft)){
+    const marcas=AL2.draft[k];if(!Object.keys(marcas).length){delete AL2.draft[k];continue}
+    try{const r=await gcall("apiAlistoMarcar",gasToken,k,{marcas},gasActor);if(!r||r.ok===false)throw alErr(r);
+      const a=alDe(k);if(a)a.alisto=r.alisto;
+      if(AL2.draft[k]===marcas)delete AL2.draft[k]}
+    catch(x){fail(x);return false}
+  }
+  return true;
+}
+function alMarcar(k,cod,m){(AL2.draft[k]=AL2.draft[k]||{})[cod]=m;AL2.sig="";renderAlistar();clearTimeout(AL2.envT);AL2.envT=setTimeout(alEnviar,1500)}
+function pedirFaltante(k,cod){
+  const l=(DET[k]&&DET[k].l||[]).find(x=>x[0]===cod);if(!l)return;
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Faltante"><div><div class="eyebrow">Faltante</div><h3 style="font-size:22px">${esc(l[1])}</h3><div class="note">La proforma pide <b>${fmtCant(l[2])}</b>. ¿Cuántas unidades <b>no</b> encontró?</div></div>
+    <div class="field"><input id="alr-fq" class="code" type="number" inputmode="numeric" min="1" max="${esc(l[2])}" value="${esc(fmtCant(l[2]))}"></div>
+    <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn danger" data-alr-fok>Marcar faltante</button></div></div>`;
+  sh.hidden=false;
+  const ok=()=>{const q=Number($("#alr-fq").value);if(!(q>0)||q>Number(l[2])){toast("Escriba cuántas faltan (de 1 a "+fmtCant(l[2])+").");return}sh.hidden=true;sh.onclick=null;alMarcar(k,cod,{falta:q})};
+  sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}if(ev.target.closest("[data-alr-fok]"))ok()};
+  setTimeout(()=>{const i=$("#alr-fq");if(i){i.focus();i.select();i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();ok()}}}},30);
+}
+function alTerminar(){
+  const k=AL2.sel,d=DET[k];if(!d||!d.l)return;
+  const marcas=alMarcas(k),falt=d.l.filter(x=>marcas[x[0]]&&marcas[x[0]].falta),sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Terminar alisto"><div><div class="eyebrow">Proforma ${esc(k.slice(2))}</div><h3 style="font-size:24px">¿Terminar el alisto?</h3>
+    <div class="note">${falt.length?`Se le avisa a Dixon de estos faltantes:</div><ul class="alr-fl">${falt.map(x=>`<li><b>${fmtCant(marcas[x[0]].falta)}</b> de ${esc(x[1])}${x[3]?` <span class="note">(${esc(x[3])})</span>`:""}</li>`).join("")}</ul>`:"Todo completo, sin faltantes. Después pasa a Chequeo.</div>"}</div>
+    <div class="actions"><button type="button" class="btn" data-x>Volver</button><button type="button" class="btn primary" data-alr-fin-ok>Sí, terminar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=async ev=>{
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    const b=ev.target.closest("[data-alr-fin-ok]");if(!b)return;b.disabled=true;
+    clearTimeout(AL2.envT);
+    try{const r=await gcall("apiAlistoMarcar",gasToken,k,{marcas:AL2.draft[k]||{},terminar:true},gasActor);if(!r||r.ok===false)throw alErr(r);
+      delete AL2.draft[k];const a=alDe(k);if(a)a.alisto=r.alisto;
+      sh.hidden=true;sh.onclick=null;AL2.sel=null;AL2.sig="";toast("Alisto terminado. Ya se puede chequear.");renderAlistar();refrescar()}
+    catch(x){b.disabled=false;fail(x)}
+  };
+}
+document.addEventListener("click",async e=>{
+  let b;
+  if((b=e.target.closest("[data-alr]"))){AL2.sel=b.dataset.alr;AL2.sig="";renderAlistar();window.scrollTo(0,0);return}
+  if(e.target.closest("[data-alr-volver]")){await alEnviar();AL2.sel=null;AL2.sig="";renderAlistar();return}
+  if((b=e.target.closest("[data-alr-m]"))){const cod=b.closest("[data-alr-cod]").dataset.alrCod,v=b.dataset.alrM;
+    if(v==="falta"){pedirFaltante(AL2.sel,cod);return}
+    alMarcar(AL2.sel,cod,v==="ok"?{ok:1}:null);return}
+  if(e.target.closest("[data-alr-fin]")){alTerminar();return}
+});
+window.addEventListener("pagehide",()=>{if(Object.keys(AL2.draft).length)alEnviar()});
+
+/* ---------- Pestaña «Chequeo» ---------- */
+const CQ={sel:null,conteo:{},cod:null,msg:"",ok:true,sig:"",rec:null,envT:null,buf:"",teclado:false};
+function paraChequeo(){
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.alisto&&a.alisto.estado==="hecho"&&!(a.chequeo&&a.chequeo.estado==="hecho"))
+    .sort((a,b)=>(a.alisto.fin||0)-(b.alisto.fin||0));
+}
+function renderChequeo(){
+  const root=$("#cqr");if(!root||CQ.rec)return;
+  if(!gas){root.innerHTML=`<div class="panel note">Chequeo funciona en la versión en línea, conectada con Interakzion.</div>`;return}
+  const l=paraChequeo();
+  if(CQ.sel&&!l.some(a=>a.k===CQ.sel)){CQ.sel=null;CQ.sig=""}
+  if(!CQ.sel){
+    const sig="L|"+l.map(a=>a.k+":"+((a.chequeo&&Object.keys(a.chequeo.conteo||{}).length)||0)).join(",");
+    if(sig===CQ.sig)return;CQ.sig=sig;
+    root.innerHTML=`<div><h2 style="font-size:30px">Chequeo</h2><div class="note">Pedidos ya alistados que faltan por chequear. Toque uno, escanee cada artículo con la pistola y escriba cuántas unidades hay en total.</div></div>
+      <div class="alr-lista">${l.length?l.map(a=>{const nf=(a.alisto.faltantes||[]).length,n=a.chequeo?Object.keys(a.chequeo.conteo||{}).length:0;
+        return `<button type="button" class="alr-item" data-cq="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}</span><span class="note">alistó ${esc(nomCorto(a.alisto.por))} · ${esc(fmtHora(a.alisto.fin))}</span>${nf?`<span class="al-fase" style="background:#fff3bf">⚠ ${nf} faltante${nf==1?"":"s"}</span>`:""}${n?`<span class="al-fase en">🔎 empezado</span>`:""}</button>`}).join("")
+        :`<div class="panel empty">No hay pedidos alistados esperando chequeo.</div>`}</div>`;
+    return}
+  const k=CQ.sel,a=alDe(k),d=DET[k];
+  if(!d||!d.l){if(CQ.sig!=="C|"+k){CQ.sig="C|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-cq-volver>← Pedidos</button></div><div class="panel note">${d?"Todavía no llegan de Interakzion los artículos de esta proforma. Espere un minuto.":"Cargando la proforma…"}</div>`;
+    detCargar([k],true).then(()=>{CQ.sig="";renderChequeo()})}return}
+  const c=CQ.conteo[k]||(CQ.conteo[k]={...((a.chequeo&&a.chequeo.conteo)||{})});
+  const esc_=Object.keys(c).filter(cod=>d.l.some(x=>x[0]===cod)).length;
+  const sig="D|"+k+"|"+JSON.stringify(c)+"|"+CQ.cod+"|"+CQ.msg+"|"+CQ.teclado+"|"+d.ts;if(sig===CQ.sig)return;CQ.sig=sig;
+  const ln=CQ.cod?d.l.find(x=>x[0]===CQ.cod):null;
+  const hechos=d.l.filter(x=>c[x[0]]!==undefined).sort((x,y)=>String(x[1]).localeCompare(String(y[1])));
+  root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-cq-volver>← Pedidos</button>
+      <div class="alr-tit"><div class="eyebrow">Chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
+      <div class="alr-prog"><b>${esc_}</b> de ${d.l.length} artículos escaneados</div></div>
+    ${ln?`<div class="cq-art"><div class="eyebrow">Artículo escaneado</div><div class="cq-art-n">${esc(ln[1])}</div><div class="mono note">${esc(ln[0])}</div>
+        <label for="cq-q" style="font-weight:700;font-size:18px">¿Cuántas unidades de este artículo hay en total?</label>
+        <div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div></div>`
+      :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" ${CQ.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-cq-tec>${CQ.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>`}
+    ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
+    <div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
+    <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo y grabar video</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div>`;
+  setTimeout(()=>{const i=$(ln?"#cq-q":"#cq-scan");if(i&&!CQ.rec&&tab==="chequeo"){i.focus();if(ln)i.select()}},20);
+}
+function cqEscaneo(cod){
+  const k=CQ.sel,d=DET[k];if(!k||!d||!d.l)return;
+  cod=String(cod||"").trim();if(!cod)return;
+  const l=d.l.find(x=>alCodN(x[0])===alCodN(cod));
+  if(!l){CQ.msg="✗ El código <b>"+esc(cod)+"</b> no es de esta proforma. Revise ese artículo.";CQ.ok=false;CQ.cod=null;alBeep(false)}
+  else{CQ.cod=l[0];CQ.msg="";alBeep(true)}
+  CQ.sig="";renderChequeo();
+}
+function cqGuardarCant(){
+  const k=CQ.sel,i=$("#cq-q");if(!k||!CQ.cod||!i)return;
+  const v=String(i.value).trim(),q=Number(v);
+  if(v===""||!(q>=0)||!Number.isFinite(q)){toast("Escriba cuántas unidades hay.");i.focus();return}
+  const l=DET[k].l.find(x=>x[0]===CQ.cod);
+  (CQ.conteo[k]=CQ.conteo[k]||{})[CQ.cod]=q;CQ.msg="✓ "+esc(l?l[1]:CQ.cod)+": <b>"+fmtCant(q)+"</b>. Escanee el siguiente.";CQ.ok=true;CQ.cod=null;
+  CQ.sig="";renderChequeo();
+  clearTimeout(CQ.envT);CQ.envT=setTimeout(()=>cqEnviar(k),1500);
+}
+async function cqEnviar(k){
+  clearTimeout(CQ.envT);
+  try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{}},gasActor);if(!r||r.ok===false)throw alErr(r);const a=alDe(k);if(a)a.chequeo=r.chequeo;return true}
+  catch(x){fail(x);return false}
+}
+async function cqCerrar(){
+  const k=CQ.sel;if(!k)return;
+  await detCargar([k],true);   // la cantidad de Interakzion más reciente (si bajaron un faltante)
+  const d=DET[k],c=CQ.conteo[k]||{};if(!d||!d.l)return;
+  const sinEsc=d.l.filter(x=>c[x[0]]===undefined),mal=d.l.filter(x=>c[x[0]]!==undefined&&Math.abs(Number(c[x[0]])-Number(x[2]))>1e-6);
+  if(sinEsc.length||mal.length){
+    alBeep(false);const sh=$("#sheet");
+    sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="No se puede cerrar"><div><div class="eyebrow">No se puede cerrar el chequeo</div><h3 style="font-size:22px;color:var(--bad)">Revise antes de cerrar</h3></div>
+      ${mal.length?`<div><b>Revise la cantidad de:</b><ul class="alr-fl">${mal.map(x=>`<li>${esc(x[1])}</li>`).join("")}</ul></div>`:""}
+      ${sinEsc.length?`<div><b>Falta escanear:</b><ul class="alr-fl">${sinEsc.map(x=>`<li>${esc(x[1])}</li>`).join("")}</ul></div>`:""}
+      <div class="note">Si falta mercadería, avísele a Dixon: en Interakzion se debe bajar la cantidad de la proforma.</div>
+      <div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;
+    sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()}};
+    return}
+  if(!(await cqEnviar(k)))return;
+  cqVideo(k);
+}
+const nomArchivo=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g," ").replace(/\s+/g," ").trim().slice(0,80);
+function descargarBlob(blob,nombre){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=nombre;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(u);x.remove()},120000)}
+async function cqVideo(k){
+  const a=alDe(k)||{},sh=$("#sheet");
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast("Esta pantalla no puede grabar video. Use la tablet con Chrome.");return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){toast("No se pudo abrir la cámara. Dé permiso a la cámara en Chrome y vuelva a intentar.");return}
+  const tipo=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t))||"";
+  const nombre=nomArchivo((a.proforma||k.slice(2))+" - "+(a.cliente||""))+"."+(/mp4/.test(tipo)?"mp4":"webm");
+  CQ.rec={stream,chunks:[],mr:null,ini:0,tick:null};
+  const parar=()=>{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}if(CQ.rec)clearInterval(CQ.rec.tick);CQ.rec=null};
+  const cerrarSheet=()=>{sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()};
+  sh.innerHTML=`<div class="box cq-vid" role="dialog" aria-modal="true" aria-label="Video del pedido">
+    <div><div class="eyebrow">Último paso · obligatorio</div><h3 style="font-size:24px">Grabe el video del pedido</h3><div class="note">Muestre todo el pedido. Se guarda solo en la tablet (carpeta Descargas) como <b>${esc(nombre)}</b>.</div></div>
+    <video id="cq-v" autoplay muted playsinline></video><div id="cq-t" class="cq-t">Listo para grabar</div>
+    <div class="actions"><button type="button" class="btn" data-cqv="cancel">Cancelar</button><button type="button" class="btn primary big" data-cqv="rec">⏺ Grabar</button></div></div>`;
+  sh.hidden=false;const v=$("#cq-v");v.srcObject=stream;
+  sh.onclick=async ev=>{
+    const b=ev.target.closest("[data-cqv]");if(!b)return;const accion=b.dataset.cqv;
+    if(accion==="cancel"){if(CQ.rec&&CQ.rec.mr&&CQ.rec.mr.state==="recording"){CQ.rec.mr.onstop=null;CQ.rec.mr.stop()}parar();cerrarSheet();return}
+    if(accion==="rec"){
+      const mr=new MediaRecorder(stream,tipo?{mimeType:tipo,videoBitsPerSecond:1500000}:undefined);CQ.rec.mr=mr;
+      mr.ondataavailable=x=>{if(x.data&&x.data.size&&CQ.rec)CQ.rec.chunks.push(x.data)};
+      mr.onstop=async()=>{
+        const seg=Math.round((Date.now()-CQ.rec.ini)/1000),blob=new Blob(CQ.rec.chunks,{type:(tipo||"video/webm").split(";")[0]});parar();
+        if(seg<3){toast("El video quedó muy corto. Grábelo de nuevo.");cerrarSheet();return}
+        descargarBlob(blob,nombre);
+        const t=$("#cq-t");if(t)t.textContent="Guardando el chequeo…";
+        try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true,video:{nombre,ts:Date.now(),seg}},gasActor);if(!r||r.ok===false)throw alErr(r);
+          const x=alDe(k);if(x)x.chequeo=r.chequeo;delete CQ.conteo[k];CQ.sel=null;CQ.msg="";cerrarSheet();toast("Chequeo cerrado. El video quedó en la tablet: "+nombre);refrescar()}
+        catch(x){cerrarSheet();if(x.code==="NO_COINCIDE"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Revise la cantidad de: <b>${esc(x.detalle||"")}</b> y vuelva a cerrar.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null}}}else fail(x)}};
+      CQ.rec.ini=Date.now();mr.start(1000);
+      b.outerHTML=`<button type="button" class="btn danger big" data-cqv="stop">⏹ Terminar video</button>`;
+      CQ.rec.tick=setInterval(()=>{if(!CQ.rec)return;const s=Math.round((Date.now()-CQ.rec.ini)/1000),t=$("#cq-t");if(t)t.innerHTML=`<b style="color:#e03131">● Grabando</b> ${Math.floor(s/60)}:${pad(s%60)}`},500);
+      return}
+    if(accion==="stop"&&CQ.rec&&CQ.rec.mr){b.disabled=true;CQ.rec.mr.stop()}
+  };
+}
+document.addEventListener("click",e=>{
+  let b;
+  if((b=e.target.closest("[data-cq]"))){CQ.sel=b.dataset.cq;CQ.cod=null;CQ.msg="";CQ.sig="";renderChequeo();window.scrollTo(0,0);return}
+  if(e.target.closest("[data-cq-volver]")){if(CQ.sel&&CQ.conteo[CQ.sel])cqEnviar(CQ.sel);CQ.sel=null;CQ.cod=null;CQ.msg="";CQ.sig="";renderChequeo();return}
+  if(e.target.closest("[data-cq-qok]")){cqGuardarCant();return}
+  if(e.target.closest("[data-cq-qx]")){CQ.cod=null;CQ.sig="";renderChequeo();return}
+  if((b=e.target.closest("[data-cq-cod]"))){CQ.cod=b.dataset.cqCod;CQ.msg="";CQ.sig="";renderChequeo();return}
+  if(e.target.closest("[data-cq-tec]")){CQ.teclado=!CQ.teclado;CQ.sig="";renderChequeo();return}
+  if(e.target.closest("[data-cq-cerrar]")){cqCerrar();return}
+});
+// La pistola escribe el código y Enter. Si el cursor no está en el cuadro, igual se recoge lo que escribe.
+document.addEventListener("keydown",e=>{
+  if(tab!=="chequeo"||!CQ.sel||CQ.rec)return;
+  const t=e.target;
+  if(t&&t.id==="cq-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";cqEscaneo(v)}return}
+  if(t&&t.id==="cq-q"){if(e.key==="Enter"){e.preventDefault();cqGuardarCant()}return}
+  if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  const sh=$("#sheet");if(sh&&!sh.hidden)return;
+  if(e.key==="Enter"){if(CQ.buf){e.preventDefault();const v=CQ.buf;CQ.buf="";if(!CQ.cod)cqEscaneo(v)}return}
+  if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){CQ.buf+=e.key;clearTimeout(CQ.bufT);CQ.bufT=setTimeout(()=>{CQ.buf=""},800)}
+});
+
 function renderAlisto(){
   const grid=$("#al-grid");if(!grid)return;
   iaRefrescar();
@@ -2080,7 +2410,7 @@ $("#rxform").addEventListener("submit",async e=>{
   const bultos=Math.max(0,parseInt($("#rx-bul").value)||0);
   let al=alPorClave($("#rx-pin").value);
   if(gas&&proforma&&nombre){
-    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,["registrar"],false,gasActor).catch(()=>({ok:false,error:"RED"}));
+    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,["registrar","alistar","chequear"],false,gasActor).catch(()=>({ok:false,error:"RED"}));
     if(!r.ok){err.textContent=r.error==="SIN_PERMISO"?"Esa persona no tiene permiso para registrar órdenes.":(ERR_TXT[r.error]||"Clave incorrecta")+".";$("#rx-pin").focus();return}
     al=r.persona;
   }
@@ -3929,7 +4259,7 @@ function abrirCondClientes(){
 }
 
  
-const PUESTOS=[["alistador","Alistador"],["jefealisto","Jefe de Alisto"],["bodega","Bodega (receptor de mercadería)"],["rutero","Chofer o rutero"],["ventas","Ventas Perfumería"],["ventasBodega","Ventas Bodega"],["contabilidad","Contabilidad"],["facturacion","Facturación"],["recepcion","Recepción (cobros en bodega)"],["rutas","Encargado de rutas"],["admin","Administrador"]];
+const PUESTOS=[["alistador","Alistador (registra en Recibir)"],["alistaTablet","Alistador en tablet (Alisto y Chequeo)"],["jefealisto","Jefe de Alisto"],["bodega","Bodega (receptor de mercadería)"],["rutero","Chofer o rutero"],["ventas","Ventas Perfumería"],["ventasBodega","Ventas Bodega"],["contabilidad","Contabilidad"],["facturacion","Facturación"],["recepcion","Recepción (cobros en bodega)"],["rutas","Encargado de rutas"],["admin","Administrador"]];
 const PUESTO_N=Object.fromEntries(PUESTOS);
 function puestoDeTexto(v){const t=norm(v);if(!t)return "";
   if(/alist/.test(t)&&/jefe|encarg|supervis|lider|prioridad/.test(t))return "jefealisto";
@@ -4087,7 +4417,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
@@ -9076,7 +9406,7 @@ async function refrescar0(){
     if(!j.igual){
       rev=j.rev;
       const wrap=o=>{const m={};for(const k in (o||{}))m[k]={id:k,...o[k]};return m};
-      S.aprob=wrap(j.aprob);S.panel=wrap(j.panel);S.clientes=wrap(j.clientes);S.ordenes=wrap(j.ordenes);S.cierres=wrap(j.cierres);S.alistadores=wrap(j.alistadores);S.usuarios=wrap(j.usuarios);S.etiquetas=wrap(j.etiquetas);S.cxc=wrap(j.cxc);S.tareas=wrap(j.tareas);S.talonarios=wrap(j.talonarios);S.devgar=wrap(j.devgar);
+      S.aprob=wrap(j.aprob);S.panel=wrap(j.panel);S.clientes=wrap(j.clientes);S.ordenes=wrap(j.ordenes);S.cierres=wrap(j.cierres);S.alistadores=wrap(j.alistadores);S.usuarios=wrap(j.usuarios);S.etiquetas=wrap(j.etiquetas);S.cxc=wrap(j.cxc);S.tareas=wrap(j.tareas);S.talonarios=wrap(j.talonarios);S.devgar=wrap(j.devgar);S.alistos=wrap(j.alistos);
       const cr=j.config&&j.config.rutas;if(cr&&Array.isArray(cr.rutas)&&cr.rutas.length)S.rutas=conBodega(cr.rutas);
       rutasRevisado=!!(cr&&cr.revisado);opcionesGuardadas=!!(j.config&&j.config.opciones);
       S.opciones={etiquetaModo:"orden",...((j.config&&j.config.opciones)||{})};
@@ -9370,6 +9700,7 @@ const GUIAS={
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Panel de pedidos",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
+  ["Debajo de cada proforma está <b>＋ Asignar</b>: tóquelo y escoja el alistador. Le sale en su pestaña <b>Alisto</b>, en la tablet. El botón cambia a 👤 su nombre, luego a ✓ Alistado (⚠ si hubo faltante) y a ✅ Chequeado.",null],
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
   ["Las rutas van en orden de salida. <b>Rojo</b>: alistar ya. <b>Amarillo</b>: sale hoy más tarde. <b>Gris</b>: sale otro día. Dentro de cada ruta, primero lo que el vendedor dijo que sale ya, luego lo más atrasado, luego lo más viejo; lo que es para otro día («📅 desde») va al final.",17.7],
   ["Se actualiza sola cada minuto. Cuando pasa a «En Alisto» se ve <b>punteada</b>; cuando pasa a «Listo», <b>verde</b>. Sale de aquí apenas un alistador la registra en Recibir.",28.7],
@@ -9386,6 +9717,17 @@ const GUIAS={
   ["Cuando todo está facturado y el chofer contó la carga, toque <b>Camión salió</b>.",29.0],
   ["Más abajo atiende a los clientes que retiran en bodega y recibe devoluciones y garantías.",37.5],
   ["Si el cliente que retira <b>paga de una vez</b> (contado), facture y toque <b>Facturado · avisar a Nicole</b>: revise la factura y el monto, y a Recepción le llega el aviso para cobrarle. Cuando Nicole cobra, a usted le sale en verde un minuto y se quita.",null]]},
+ alistar:{titulo:"Alisto",para:"Alistadores (en la tablet)",tab:"alistar",video:null,pasos:[
+  ["Aquí le salen las proformas que <b>Dixon le asignó</b> desde el Panel de pedidos. Toque una para empezar."],
+  ["Cada artículo sale con su <b>cantidad</b> y su <b>ubicación</b>: el cuadro azul grande es la <b>ubicación principal</b>; abajo, «También en», las demás (excedente, showroom). Van <b>ordenados por estante</b> para recorrer la bodega en orden."],
+  ["Cuando tenga el artículo, toque <b>✓ Alistado</b>. Si no lo encuentra completo, toque <b>Faltante</b> y escriba cuántas unidades <b>no</b> encontró. Si se equivoca, toque <b>Deshacer</b>."],
+  ["Con todo marcado, toque <b>Terminar alisto</b>. Si hubo faltantes, a Dixon le llega el aviso (y al vendedor, cuando se enciendan sus avisos). El pedido pasa a la pestaña <b>Chequeo</b>."]]},
+ chequeo:{titulo:"Chequeo",para:"Alistadores (en la tablet)",tab:"chequeo",video:null,pasos:[
+  ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
+  ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código no es de esa proforma, suena y le avisa."],
+  ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
+  ["Toque <b>Cerrar chequeo y grabar video</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si falta mercadería, avísele a Dixon para que en Interakzion bajen la cantidad."],
+  ["Último paso, obligatorio: <b>grabe el video del pedido</b> con la cámara de la tablet (⏺ Grabar y ⏹ Terminar video). El video se guarda solo en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>, y el chequeo queda cerrado."]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],

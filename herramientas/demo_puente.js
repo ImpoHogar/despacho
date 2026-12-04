@@ -184,11 +184,31 @@
     ops.push(U("d_vic", "Víctor (Chofer)", "victor", "1007", ["cargar"]));
     ops.push(U("d_dix", "Dixon (Jefe de Alisto)", "dixon", "1008", ["alisto"]));
     ops.push(U("d_nic", "Nicole (Recepción)", "nicole", "1009", ["recepcion"]));
+    ops.push(U("d_mta", "Marta (Alistadora)", "marta", "1010", ["alistar", "chequear"]));
+    ops.push(U("d_ped", "Pedro (Alistador)", "pedro", "1011", ["alistar", "chequear"]));
+    ops.push(U("d_als", "Alistadores (PC de despacho)", "alistadores", "1099", ["registrar", "devoluciones"]));
     var w = llamar("apiEscribir", [t, ops, null]);
     if (!w.ok) console.warn("demo: siembra", w);
     D.props.NF_ACTIVO = "si";
     llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: prof }]);
+    detalleDemo(prof);
     D.props.DEMO_LISTA = "1"; D.props.DEMO_PROF = JSON.stringify(prof); guardar();
+  }
+  // 6b) Detalle de cada proforma para Alisto y Chequeo: artículos y ubicaciones INVENTADOS
+  function detalleDemo(prof){
+    var artP = [["7700000100011","PERFUME AROMA AZUL EDT 100ML H"],["7700000100028","PERFUME FLOR DE LUNA EDP 100ML M"],["7700000100035","SPLASH BRISA 250ML"],["7700000100042","PERFUME NOCHE CLARA EDP 50ML M"],["7700000100059","CREMA CORPORAL DULCE 200ML"],["7700000100066","PERFUME VIENTO NORTE EDT 125ML H"]];
+    var artB = [["7700000200010","BATERIA ALCALINA AA 4PK"],["7700000200027","BATERIA ALCALINA AAA 4PK"],["7700000200034","CARGADOR USB-C 20W"],["7700000200041","CABLE USB-C 1M"],["7700000200058","AUDIFONOS INALAMBRICOS"],["7700000200065","LINTERNA LED PEQUENA"]];
+    var est = ["A","B","C","D","E"], vivos = /^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/;
+    var lista = prof.filter(function(x){ return vivos.test(x.e); }).map(function(x, i){
+      var arts = x.d === "P" ? artP : artB, n = 2 + (i % 3), l = [];
+      for (var j = 0; j < n; j++) {
+        var a = arts[(i + j) % arts.length], u = est[(i + j) % est.length] + (3 + ((i * 7 + j * 5) % 30));
+        l.push([a[0], a[1], (j + 1) * (x.d === "P" ? 2 : 6), (i + j) % 7 === 3 ? "" : u, (i + j) % 2 ? [est[(i + j + 2) % est.length] + (10 + j) + " EXC"] : []]);
+      }
+      return { k: x.d + "|" + x.n, l: l };
+    });
+    D.props.DEMO_DET = JSON.stringify(lista);
+    llamar("apiInteraDetalle", [CLAVE_AGENTE, { pc: "DEMO", todo: true, k: lista.map(function(x){ return x.k; }), p: lista }]);
   }
   // 7) «Recuperación de clientes»: clientes INVENTADOS (nada real) para enseñar el módulo
   function datosRecu(dep, hoy){
@@ -251,6 +271,11 @@
     estado: function(n, e, fa){ var p = this.proformas(); p.forEach(function(x){ if (String(x.n) === String(n)) { x.e = e; if (fa) { x.fa = String(fa); x.pl = x.pl || "0"; } } });
       D.props.DEMO_PROF = JSON.stringify(p); return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: p }]); },
     nueva: function(x){ var p = this.proformas(); p.push(Object.assign({ f: hoyC(), h: "10:00:00", cj: 0, fa: "", pl: "" }, x)); D.props.DEMO_PROF = JSON.stringify(p); return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: p }]); },
+    /* Cambia en «Interakzion» la cantidad de un artículo de una proforma: DEMO.cantidad("B", "28001", "7700000200010", 4) */
+    cantidad: function(dep, n, cod, q){ var l = JSON.parse(D.props.DEMO_DET || "[]");
+      l.forEach(function(x){ if (x.k === dep + "|" + n) x.l.forEach(function(a){ if (a[0] === cod) a[2] = q; }); });
+      D.props.DEMO_DET = JSON.stringify(l);
+      return llamar("apiInteraDetalle", [CLAVE_AGENTE, { pc: "DEMO", todo: true, k: l.map(function(x){ return x.k; }), p: l }]); },
     latido: function(){ return llamar("apiInteraSync", [CLAVE_AGENTE, { pc: "DEMO", p: this.proformas() }]); },
     reiniciar: function(){ LS.removeItem(GUARDA); window.localStorage.clear(); location.reload(); }
   };
