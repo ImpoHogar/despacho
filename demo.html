@@ -1033,9 +1033,115 @@ function apiLogin(usuario, password) {
     }
     limpiarFallos_('fl_' + u);
     if (per.activo === false) throw err_('INACTIVO');
+    if (!tieneP_(per, 'ajustes') && String(per.codigo || '').trim()) throw err_('USAR_CODIGO');
     limpiarSesionesVencidas_();
     anotarUna_(per, 'Sesión', 'Entró a la herramienta', '');
     return { ok: true, token: crearSesion_(per), persona: publico_(per) };
+  });
+}
+
+/* ======================= Entrada con código y clave (como Interakzion) =======================
+ * Código (número corto, el mismo de Interakzion) → el nombre aparece solo → clave de 4 a 6 números.
+ * 5 claves malas seguidas → ese código queda bloqueado 15 minutos y se avisa a Luis (campana) con
+ * «Dar acceso» (se libera ya) o «Negar» (queda bloqueado hasta que un administrador lo libere). */
+var COD_FALLOS = 5, COD_BLOQ_MIN = 15, COD_AVISO_A = ['luis'];
+function codNorm_(c) { c = String(c === null || c === undefined ? '' : c).trim(); return /^\d{1,4}$/.test(c) ? c : ''; }
+function personaPorCodigo_(c) {
+  c = codNorm_(c); if (!c) return null;
+  return personas_(leerFilas_(HOJA)).filter(function (p) { return String(p.codigo || '').trim() === c; })[0] || null;
+}
+function codBloq_(c) { var t = PropertiesService.getScriptProperties().getProperty('cb_' + c); try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+function codBloqGuardar_(c, o) { var pr = PropertiesService.getScriptProperties(); if (o) pr.setProperty('cb_' + c, JSON.stringify(o)); else pr.deleteProperty('cb_' + c); }
+/** Bloqueo vigente del código (o null). El de 15 minutos se libera solo; el negado, no. */
+function codBloqueado_(c) {
+  var b = codBloq_(c); if (!b) return null;
+  if (b.negado) return b;
+  if (b.hasta && b.hasta > Date.now()) return b;
+  codBloqGuardar_(c, null); return null;
+}
+function apiCodigoNombre(cod) {
+  return envolver_(function () {
+    var c = codNorm_(cod), p = personaPorCodigo_(c);
+    if (!p || p.activo === false) throw err_('CODIGO_MAL');
+    var b = codBloqueado_(c);
+    return { ok: true, nombre: String(p.nombre || '').toUpperCase(), bloqueado: b ? { hasta: b.hasta || 0, negado: !!b.negado } : null };
+  });
+}
+function apiLoginCodigo(cod, clave, equipo) {
+  return envolver_(function () {
+    var c = codNorm_(cod), p = personaPorCodigo_(c);
+    if (!p || p.activo === false) throw err_('CODIGO_MAL');
+    var b = codBloqueado_(c);
+    if (b) throw err_(b.negado ? 'COD_NEGADO' : 'COD_BLOQUEADO', String(b.hasta || ''));
+    var pin = String(clave || '').trim();
+    var bien = /^\d{4,6}$/.test(pin) && (p.claveHash === hmac_('pin|' + pin) || (p.clave && String(p.clave) === pin));
+    var cache = CacheService.getScriptCache(), kf = 'cf_' + c;
+    if (!bien) {
+      var n = Number(cache.get(kf) || 0) + 1;
+      cache.put(kf, String(n), COD_BLOQ_MIN * 60);
+      if (n >= COD_FALLOS) {
+        cache.remove(kf);
+        var o = { hasta: Date.now() + COD_BLOQ_MIN * 60000, ts: Date.now(), nombre: p.nombre, equipo: String(equipo || '').slice(0, 60) };
+        codBloqGuardar_(c, o);
+        avisarCodBloq_(c, o);
+        anotarUna_(p, 'Sesión', 'Código bloqueado por claves incorrectas', 'Código ' + c + (o.equipo ? ' · ' + o.equipo : ''));
+        throw err_('COD_BLOQUEADO', String(o.hasta));
+      }
+      throw err_('CLAVE_MAL', String(COD_FALLOS - n));
+    }
+    cache.remove(kf);
+    limpiarSesionesVencidas_();
+    anotarUna_(p, 'Sesión', 'Entró a la herramienta', 'Con su código');
+    return { ok: true, token: crearSesion_(p), persona: publico_(p) };
+  });
+}
+function horaCR_(ts) {
+  var hm = Utilities.formatDate(new Date(ts), 'America/Costa_Rica', 'HH:mm').split(':'), h = Number(hm[0]);
+  return ((h % 12) || 12) + ':' + hm[1] + (h < 12 ? ' a. m.' : ' p. m.');
+}
+function avisarCodBloq_(c, o) {
+  try {
+    var ps = personas_(leerFilas_(HOJA)).filter(function (x) { return x.activo !== false; });
+    var dest = ps.filter(function (x) { return COD_AVISO_A.indexOf(String(x.usuario || '').toLowerCase()) >= 0; });
+    if (!dest.length) dest = ps.filter(function (x) { return tieneP_(x, 'ajustes'); });
+    var hora = horaCR_(o.ts), libre = horaCR_(o.hasta);
+    nfAgregar_(dest.map(function (x) {
+      return { para: nfClave_(x), tipo: 'codBloq', clave: 'cb|' + c + '|' + o.ts, tab: '', titulo: 'Código ' + c + ' bloqueado',
+        texto: o.nombre + ' puso la clave mal ' + COD_FALLOS + ' veces. Se bloqueó a las ' + hora + (o.equipo ? ' · desde ' + o.equipo : '') + '. Si no hace nada, se desbloquea solo a las ' + libre };
+    }));
+  } catch (e) { console.error(e); }
+}
+/** Administrador: accion 'dar' (libera ya) o 'negar' (queda bloqueado hasta que lo liberen). */
+function apiCodigoDesbloquear(token, cod, accion, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
+    var c = codNorm_(cod); if (!c) throw err_('CODIGO_MAL');
+    var quien = ctx.actor || ctx.usuario, p = personaPorCodigo_(c), nom = p ? p.nombre : 'código ' + c;
+    if (accion === 'dar') {
+      codBloqGuardar_(c, null); CacheService.getScriptCache().remove('cf_' + c);
+      anotarUna_(quien, 'Sesión', 'Dio acceso a un código bloqueado', nom + ' · código ' + c);
+    } else if (accion === 'negar') {
+      var b = codBloq_(c) || { ts: Date.now(), nombre: nom };
+      b.negado = true; b.por = quien.nombre; b.negadoTs = Date.now();
+      codBloqGuardar_(c, b);
+      anotarUna_(quien, 'Sesión', 'Negó el acceso a un código bloqueado', nom + ' · código ' + c);
+    } else throw err_('DATOS');
+    return { ok: true };
+  });
+}
+/** Administrador: códigos bloqueados ahora (para liberarlos en Ajustes). */
+function apiCodigosBloqueados(token, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
+    var todo = PropertiesService.getScriptProperties().getProperties(), l = [];
+    Object.keys(todo).forEach(function (k) {
+      if (k.indexOf('cb_') !== 0) return;
+      var c = k.slice(3), b = codBloqueado_(c);
+      if (b) l.push({ codigo: c, nombre: b.nombre || '', hasta: b.hasta || 0, negado: !!b.negado, ts: b.ts || 0, por: b.por || '' });
+    });
+    return { ok: true, l: l };
   });
 }
 
@@ -2153,6 +2259,14 @@ function procesarSecretos_(col, id, data, idx) {
     data.claveHash = hash;
   }
   delete data.clave;
+  if (data.codigo !== undefined && data.codigo !== null) {
+    var cod = String(data.codigo).trim();
+    if (cod) {
+      if (!/^\d{1,4}$/.test(cod)) throw err_('CODIGO_FORMATO');
+      otros.forEach(function (f) { if (String(f.data.codigo || '').trim() === cod) throw err_('CODIGO_REPETIDO', String(f.data.nombre || '')); });
+    }
+    data.codigo = cod;
+  }
   if (data.usuario !== undefined && data.usuario !== null) {
     var u = String(data.usuario).trim().toLowerCase();
     if (u) {
@@ -3501,9 +3615,10 @@ function apiRechequeo(token, id, datos, actor) {
     var pend = prof.filter(function(x){ return x.e === "Proformado"; });
     if (pend.length > 3) { pend[pend.length - 1].f = atrasF(6); pend[pend.length - 2].f = atrasF(11); }
     var r = llamar("apiPrimerAdmin", [{ nombre: "Luis", usuario: "luis", password: "demo1234", clave: "1000" }]);
-    var t = llamar("apiLogin", ["luis", "demo1234"]).r.token;
-    var U = function(id, n, u, cl, perm){ return { op: "set", col: "usuarios", id: id, data: { nombre: n, usuario: u, password: "demo1234", clave: cl, permisos: Object.fromEntries(perm.map(function(k){ return [k, true]; })), activo: true } }; };
-    var ops = [{ op: "set", col: "config", id: "rutas", data: { rutas: rutas } }];
+    var lg = llamar("apiLogin", ["luis", "demo1234"]).r, t = lg.token;
+    // Código de entrada (como Interakzion): los dos últimos números de la clave de demostración; Luis = 00
+    var U = function(id, n, u, cl, perm){ return { op: "set", col: "usuarios", id: id, data: { nombre: n, usuario: u, password: "demo1234", clave: cl, codigo: cl.slice(-2), permisos: Object.fromEntries(perm.map(function(k){ return [k, true]; })), activo: true } }; };
+    var ops = [{ op: "set", col: "config", id: "rutas", data: { rutas: rutas } }, { op: "update", col: "usuarios", id: lg.persona.id, data: { codigo: "00" } }];
     clientes.forEach(function(c, i){ ops.push({ op: "set", col: "clientes", id: "dc" + i, data: c }); });
     ops.push(U("d_mar", "Maricela (Ventas Perfumería)", "maricela", "1001", ["aprobarV"]));
     ops.push(U("d_jen", "Jenny (Ventas Bodega)", "jenny", "1002", ["ventasB"]));
@@ -3710,6 +3825,25 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;text-wr
 #gas-login{position:fixed;inset:0;z-index:400;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
 #gas-login .gl-box{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:12px;box-shadow:var(--shadow)}
 #gas-login img{width:220px;max-width:70%;justify-self:center}
+#gas-login .ca-card{width:100%;max-width:900px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:grid;grid-template-columns:minmax(0,400px) 1px minmax(0,1fr);box-shadow:var(--shadow);overflow:hidden}
+#gas-login .ca-izq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;background:var(--sunk)}
+#gas-login .ca-izq img{width:300px;max-width:100%;background:#fff;border-radius:14px;padding:14px 18px}
+#gas-login .ca-izq b{font-family:var(--display);font-size:30px;letter-spacing:.04em;text-transform:uppercase}
+#gas-login .ca-izq i{width:300px;max-width:100%;height:5px;border-radius:5px;background:var(--accent)}
+#gas-login .ca-div{background:var(--line)}
+#gas-login .ca-der{padding:40px 50px;display:grid;gap:14px;align-content:center}
+#gas-login .ca-der h1{font-family:var(--body);text-transform:none;font-size:28px;font-weight:800;color:#a86f00;text-align:left;display:flex;gap:10px;align-items:center}
+:root:not([data-theme="light"]) #gas-login .ca-der h1{color:#F6D44A}
+#gas-login .ca-box{background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center}
+#gas-login .ca-box label{font-weight:600;color:var(--muted);text-align:right;font-size:16px}
+#gas-login .ca-box input{font-size:20px;letter-spacing:.15em;font-family:var(--mono)}
+#gas-login .ca-nom{min-height:46px;border-radius:8px;border:1.5px dashed var(--line);display:flex;align-items:center;padding:0 12px;font-weight:700;font-size:18px;color:var(--ok);letter-spacing:.03em}
+#gas-login .ca-nom.vacio{color:var(--muted);font-weight:500;font-size:15px}
+#gas-login .ca-pie{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+#gas-login .ca-pie button{background:none;border:0;color:var(--r1);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
+#gas-login .ca-bloq{border:1.5px solid var(--bad);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4;background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+#gas-login .ca-bloq b{color:var(--bad)}
+@media(max-width:760px){#gas-login .ca-card{grid-template-columns:1fr}#gas-login .ca-div{display:none}#gas-login .ca-izq{padding:18px}#gas-login .ca-izq img{width:220px}#gas-login .ca-der{padding:22px}}
 #gas-login h1{font-family:var(--display);text-transform:uppercase;font-size:30px;margin:0;text-align:center}
 #gas-login input{font-size:17px;padding:11px;width:100%}
 .brand-logo{height:22px;width:auto;align-self:center}
@@ -4594,7 +4728,7 @@ body.tablet .note{font-size:16px}
               </div>
             </div>
             <div class="field">
-              <label for="rx-pin">Clave del alistador</label>
+              <label for="rx-pin">Clave de quien registra</label>
               <input id="rx-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••">
               <div id="rx-who" class="note" aria-live="polite">Digite su clave personal.</div>
             </div>
@@ -4850,6 +4984,7 @@ body.tablet .note{font-size:16px}
         <textarea id="al-bulk" rows="4" style="font-size:15px" placeholder="María Solís ; 4821 ; alistador&#10;Pedro Mora ; 7316 ; chofer ; pedro.mora ; Ruta2026"></textarea>
         <div><button class="btn" id="al-import" type="button">Revisar y cargar</button></div></div></details>
       <div class="improw"><label class="btn small" style="position:relative;overflow:hidden">Importar personas (Excel)<input type="file" id="np-file" accept=".xlsx,.xls,.csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><button type="button" class="btn small" data-formato>Descargar formato de Excel</button><span class="note">Nombre, clave y puesto de cada persona (y usuario y contraseña para la versión de Google).</span></div>
+      <div id="cb-box" style="display:none"></div>
       <div class="tablewrap"><table id="perm-table" class="permt"></table></div>
       <div class="note">Los cambios en las casillas se guardan al instante. No se puede quitar «Ajustes» a la última persona que lo tiene.</div>
     </div>
@@ -4972,7 +5107,7 @@ let gasToken=lsGet("despacho.gas.token")||null, gasActor=null, gasUsuario=null, 
 const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",SIN_CHEQUEAR:"Ese pedido todavía no se terminó de chequear",YA_RECHEQUEADO:"Ese pedido ya se re-chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
   USUARIO_FORMATO:"El usuario solo puede tener letras, números, punto o guion (3 a 30, sin espacios)",PASSWORD_CORTA:"La contraseña debe tener al menos 4 caracteres",
   CLAVE_FORMATO:"La clave debe tener de 4 a 6 números",ULTIMO_ADMIN:"Debe quedar al menos una persona activa, con contraseña y con Ajustes",NO_EXISTE:"Ese registro ya no existe",
-  OCUPADO:"El sistema está ocupado; intente de nuevo",RED:"Sin conexión",LOGIN_MAL:"Usuario o contraseña incorrectos",INACTIVO:"Esta persona está desactivada. Hable con la administradora",
+  OCUPADO:"El sistema está ocupado; intente de nuevo",RED:"Sin conexión",LOGIN_MAL:"Usuario o contraseña incorrectos",CODIGO_MAL:"Código no encontrado. Revise el número",CODIGO_FORMATO:"El código debe tener de 1 a 4 números",CODIGO_REPETIDO:"Ese código ya lo tiene otra persona",COD_BLOQUEADO:"Código bloqueado por 15 minutos",COD_NEGADO:"Este código está bloqueado. Pídale a Luis Emilio que lo libere",USAR_CODIGO:"Entre con su código y su clave (pantalla anterior)",INACTIVO:"Esta persona está desactivada. Hable con la administradora",
   BLOQUEADO:"Demasiados intentos fallidos. Espere 10 minutos",YA_HAY_ADMIN:"Ya existe un administrador. Entre con su usuario",FALTA_NOMBRE:"Escriba el nombre",
   CLAVE_MAL:"Clave incorrecta",CLAVE_REQUERIDA:"Digite su clave para continuar",NO_ASIGNADA:"Esa ruta está asignada a otro rutero",YA_SALIO:"Esa ruta ya salió",SESION:"Su sesión venció",
   NO_SALIO:"Esa ruta todavía no ha salido",YA_CERRADA:"Esa ruta ya se cerró con el chofer",NO_ES_CHOFER:"Esa clave no es del chofer de esta ruta",MISMA_PERSONA:"El chofer y Contabilidad deben ser personas distintas",
@@ -5123,8 +5258,9 @@ async function nfCargar(){
 }
 function nfPintar(){
   const box=$("#nf-lista");if(!box)return;const l=NF.l||[];
-  box.innerHTML=(l.length?l.map(f=>`<div class="nf-item${f.leida?"":" nueva"}${f.tipo==="alisto7"?" urg":""}" data-nf="${esc(f.id)}">
+  box.innerHTML=(l.length?l.map(f=>`<div class="nf-item${f.leida?"":" nueva"}${f.tipo==="alisto7"||f.tipo==="codBloq"?" urg":""}" data-nf="${esc(f.id)}">
     <div class="nf-t">${f.leida?"":`<span class="nf-dot"></span>`}${esc(f.titulo)}</div><div class="nf-x">${esc(f.texto)}</div>
+    ${f.tipo==="codBloq"&&yo("ajustes")&&/C\u00f3digo (\d+)/.test(f.titulo)?`<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn small primary" data-nf-cb="${esc(f.titulo.match(/C\u00f3digo (\d+)/)[1])}" data-acc="dar" style="flex:1;background:var(--ok);border-color:var(--ok)">✓ Dar acceso</button><button type="button" class="btn small" data-nf-cb="${esc(f.titulo.match(/C\u00f3digo (\d+)/)[1])}" data-acc="negar" style="flex:1;color:var(--bad);border-color:var(--bad)">✕ Negar</button></div>`:""}
     <div class="nf-pie"><span>${esc(nfHace(f.ts))}</span>${f.tab&&permitido(f.tab)?`<button type="button" class="btn small" data-nf-ir="${esc(f.tab)}">Ver en ${esc($("#t-"+f.tab)?$("#t-"+f.tab).textContent:f.tab)}</button>`:""}</div></div>`).join("")
     :`<div class="nf-vacio">No tiene avisos.<br><span class="note">Aquí le llegan los avisos que son para usted, por ejemplo cuando un pedido de su cliente lleva días sin alistarse.</span></div>`)
     +(yo("ajustes")?`<div class="nf-adm"><button type="button" class="btn small" data-nf-vend>¿A quién le llegan los avisos de cada vendedor?</button><div id="nf-vend"></div></div>`:"");
@@ -5155,6 +5291,9 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-nf-cerrar]")){nfCerrar();return}
   if(e.target.closest("[data-nf-todas]")){nfLeer("todas");return}
   if(e.target.closest("[data-nf-vend]")){nfVendedores();return}
+  if((b=e.target.closest("[data-nf-cb]"))){const it=b.closest("[data-nf]"),c=b.dataset.nfCb,a=b.dataset.acc;b.disabled=true;
+    gcall("apiCodigoDesbloquear",gasToken,c,a,gasActor).then(r=>{if(!r||!r.ok)throw r;toast(a==="dar"?`Código ${c}: ya puede entrar.`:`Código ${c}: queda bloqueado hasta que lo libere en Ajustes.`);if(it)nfLeer([it.dataset.nf]);if(typeof cbCargar==="function")cbCargar()})
+      .catch(er=>{b.disabled=false;toast(ERR_TXT[er&&er.error]||"No se pudo. Intente de nuevo.")});return}
   if((b=e.target.closest("[data-nf-ir]"))){const it=b.closest("[data-nf]");if(it)nfLeer([it.dataset.nf]);nfCerrar();setTab(b.dataset.nfIr);return}
   if((b=e.target.closest("[data-nf]"))){const f=(NF.l||[]).find(x=>x.id===b.dataset.nf);if(f&&!f.leida)nfLeer([f.id]);return}
   if(NF.abierto&&!e.target.closest("#nf-panel"))nfCerrar();
@@ -5542,7 +5681,7 @@ function renderNuevoCliente(){
 $("#rx-cli").addEventListener("input",()=>{rxRutaMan=false;renderNuevoCliente()});
 $("#rx-rutas").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;rxRuta=b.dataset.r;rxRutaMan=true;renderNuevoCliente()});
 document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{const i=$("#rx-bul");i.value=Math.max(0,(parseInt(i.value)||0)+parseInt(b.dataset.step))}));
-const alPorClave=k=>{const x=personaPorClave(k);return x&&(tiene(x,"registrar")||tiene(x,"alistar")||tiene(x,"chequear"))?x:null};
+const alPorClave=k=>personaPorClave(k);   // Recibir: cualquier persona con usuario activo puede registrar con su clave (desde la PC de despacho)
 const hayRegistradores=()=>personas().some(x=>tiene(x,"registrar"));
 function renderWho(){
   const k=$("#rx-pin").value.trim(),w=$("#rx-who"),a=alPorClave(k);
@@ -6306,7 +6445,7 @@ $("#rxform").addEventListener("submit",async e=>{
   const bultos=Math.max(0,parseInt($("#rx-bul").value)||0);
   let al=alPorClave($("#rx-pin").value);
   if(gas&&proforma&&nombre){
-    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,["registrar","alistar","chequear"],false,gasActor).catch(()=>({ok:false,error:"RED"}));
+    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,[],false,gasActor).catch(()=>({ok:false,error:"RED"}));
     if(!r.ok){err.textContent=r.error==="SIN_PERMISO"?"Esa persona no tiene permiso para registrar órdenes.":(ERR_TXT[r.error]||"Clave incorrecta")+".";$("#rx-pin").focus();return}
     al=r.persona;
   }
@@ -11861,6 +12000,7 @@ function kaDevDespuesHtml(){const ls=devDespuesLista();if(!ls.length)return "";c
  
 let rutasDirty=false, armedCli=null;
 function renderAjustes(){
+  try{cbCargar()}catch(e){}
   if(!rutasDirty){
     $("#aj-rutas").innerHTML=S.rutas.map((r,i)=>`<div class="rutarow" data-rid="${r.id}"><span class="dot" style="--c:${rutaColor(r.id)}"></span>
       <input id="rn-${r.id}" value="${esc(r.nombre)}" aria-label="Nombre ruta ${i+1}"><input id="re-${r.id}" value="${esc(r.estante)}" maxlength="2" class="mono" aria-label="Letra de estante">
@@ -11955,7 +12095,7 @@ function renderPermisos(){
   t.innerHTML=`<thead><tr><th></th><th></th>${grupos.map(g=>`<th class="g" colspan="${g.n}">${esc(g.g.toUpperCase())}</th>`).join("")}<th></th></tr>
     <tr><th>Nombre</th><th>Clave</th>${PERMISOS.map(x=>`<th class="pl">${esc(x.t)}</th>`).join("")}<th></th></tr></thead><tbody>
     ${ps.length?ps.map(x=>{const pm=permisosDe(x);return `<tr><td style="white-space:nowrap"><b>${esc(x.nombre)}</b>${sesion&&sesion.id===x.id?' <span class="note">(usted)</span>':""}${x.ejemplo?' <span class="ex">Ejemplo</span>':""}</td>
-      <td class="mono">${gas?(x.tieneClave?"••••":"—"):"•".repeat(Math.max(0,String(x.clave).length-2))+String(x.clave).slice(-2)}${gas?`<div><button class="btn small" data-acceso="${esc(x.id)}" data-src="${x._src}">Acceso</button></div>`:""}${x.activo===false?'<div class="note" style="color:var(--bad)">Inactiva</div>':""}</td>
+      <td class="mono">${gas&&x.codigo?`<div class="note" title="Código de entrada">Código <b>${esc(x.codigo)}</b></div>`:""}${gas?(x.tieneClave?"••••":"—"):"•".repeat(Math.max(0,String(x.clave).length-2))+String(x.clave).slice(-2)}${gas?`<div><button class="btn small" data-acceso="${esc(x.id)}" data-src="${x._src}">Acceso</button></div>`:""}${x.activo===false?'<div class="note" style="color:var(--bad)">Inactiva</div>':""}</td>
       ${PERMISOS.map(k=>`<td><input type="checkbox" data-perm="${k.k}" data-pid="${esc(x.id)}" data-src="${x._src}" ${pm[k.k]?"checked":""} aria-label="${esc(x.nombre)}: ${esc(k.t)}"></td>`).join("")}
       <td><button class="iconbtn ${armedCli===x.id?"armed":""}" data-delp="${esc(x.id)}" data-src="${x._src}" aria-label="Borrar ${esc(x.nombre)}">${armedCli===x.id?"¿Borrar?":"✕"}</button></td></tr>`}).join("")
       :`<tr><td colspan="${PERMISOS.length+3}"><div class="empty">Sin personas todavía.</div></td></tr>`}</tbody>`;
@@ -11977,11 +12117,24 @@ $("#perm-table").addEventListener("change",async e=>{
   try{await patch(src,id,{permisos:pm});if(sesion&&sesion.id===id){sesion.permisos=pm;renderSesion();if(!permitido(tab))setTab("recibir")}}catch(er){fail(er)}
 });
 $("#perm-table").addEventListener("click",e=>{const b=e.target.closest("[data-acceso]");if(b)abrirAcceso(b.dataset.src,b.dataset.acceso)});
+/* Códigos de entrada bloqueados (5 claves malas): el administrador los libera aquí */
+let cbUlt=0;
+async function cbCargar(forzar){
+  const box=$("#cb-box");if(!box||!gas||!yo("ajustes"))return;
+  if(!forzar&&Date.now()-cbUlt<30000)return;cbUlt=Date.now();
+  try{const r=await gcall("apiCodigosBloqueados",gasToken,gasActor);if(!r||!r.ok)throw r;const l=r.l||[];
+    box.style.display=l.length?"":"none";
+    box.innerHTML=l.length?`<div style="border:1.5px solid var(--bad);border-radius:12px;padding:12px 14px;display:grid;gap:8px"><b style="color:var(--bad)">🔒 Códigos bloqueados (${l.length})</b>${l.map(x=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mono">Código ${esc(x.codigo)}</span><b>${esc(x.nombre)}</b><span class="note">${x.negado?"Acceso negado"+(x.por?" por "+esc(x.por):""):"Se libera solo a las "+esc(caHora(x.hasta))}</span><button class="btn small" data-cb-lib="${esc(x.codigo)}" style="margin-left:auto">Liberar</button></div>`).join("")}</div>`:"";
+  }catch(e){}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cb-lib]");if(!b)return;b.disabled=true;
+  gcall("apiCodigoDesbloquear",gasToken,b.dataset.cbLib,"dar",gasActor).then(r=>{if(!r||!r.ok)throw r;toast("Código "+b.dataset.cbLib+" liberado");cbCargar(true)}).catch(er=>{b.disabled=false;toast(ERR_TXT[er&&er.error]||"No se pudo liberar")})});
 function abrirAcceso(src,id){
   const x=personas().find(y=>y.id===id&&y._src===src);if(!x)return;const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Acceso" style="max-width:460px">
     <div><div class="eyebrow">Acceso</div><h3 style="font-size:24px">${esc(x.nombre)}</h3>
     <div class="note">El usuario y la contraseña sirven para entrar desde su propio celular o computadora. La clave corta sirve para firmar y para la tablet de la bodega.</div></div>
+    <div class="field"><label for="ac-cod">Código de entrada (el mismo de Interakzion)</label><input id="ac-cod" class="code" inputmode="numeric" maxlength="4" value="${esc(x.codigo||"")}" autocomplete="off" placeholder="Ej. 09"></div>
     <div class="field"><label for="ac-usr">Usuario (sin espacios)</label><input id="ac-usr" value="${esc(x.usuario||"")}" autocapitalize="none" autocomplete="off"></div>
     <div class="field"><label for="ac-pw">Contraseña nueva${x.tienePassword?" (vacía = no se cambia)":" (mínimo 4)"}</label><input id="ac-pw" type="password" autocomplete="new-password"></div>
     <div class="field"><label for="ac-pin">Clave corta nueva, 4 a 6 números${x.tieneClave?" (vacía = no se cambia)":""}</label><input id="ac-pin" class="code" inputmode="numeric" maxlength="6" autocomplete="off"></div>
@@ -11992,7 +12145,8 @@ function abrirAcceso(src,id){
   sh.onclick=async e=>{
     if(e.target===sh||e.target.closest("[data-x]")){sh.hidden=true;return}
     const b=e.target.closest("[data-acok]");if(!b)return;
-    const d={usuario:$("#ac-usr").value.trim(),activo:$("#ac-act").checked};
+    const d={usuario:$("#ac-usr").value.trim(),activo:$("#ac-act").checked,codigo:$("#ac-cod").value.trim()};
+    if(d.codigo&&!/^\d{1,4}$/.test(d.codigo)){$("#ac-err").textContent="El código debe tener de 1 a 4 números.";return}
     const pw=$("#ac-pw").value,pin=$("#ac-pin").value.trim();if(pw)d.password=pw;if(pin)d.clave=pin;
     b.disabled=true;
     try{await patch(src,id,d);sh.hidden=true;toast("Acceso de "+x.nombre+" guardado")}
@@ -13356,17 +13510,63 @@ function gasSalir(msg){
   if(t)google.script.run.apiLogout(t);
   gasPantalla("login",msg||"");
 }
+function caEquipo(){const ua=navigator.userAgent||"";const tab=/Android/i.test(ua)&&!/Mobile/i.test(ua)||/iPad|Tablet/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);return tab?"una tablet":/Mobi|Android|iPhone/i.test(ua)?"un celular":"una computadora"}
+function caHora(ts){try{return new Date(Number(ts)).toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"})}catch(e){return""}}
+function gasPantallaCodigo(msg){
+  let el=$("#gas-login");if(!el){el=document.createElement("div");el.id="gas-login";document.body.appendChild(el)}
+  el.innerHTML=`<form class="ca-card" autocomplete="off"><div class="ca-izq"><img src="${LOGO_SRC}" alt="Grupo IMPOHOGAR"><b>Despacho y Rutas</b><i></i></div><div class="ca-div"></div>
+    <div class="ca-der"><h1>Control de acceso <span aria-hidden="true">🔒</span></h1>
+    <div class="ca-box">
+      <label for="ca-cod">Código:</label><input id="ca-cod" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required>
+      <label>Usuario:</label><div class="ca-nom vacio" id="ca-nom" aria-live="polite">Se llena solo</div>
+      <label for="ca-pin">Clave:</label><input id="ca-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+    </div>
+    <button class="btn primary" type="submit" id="ca-ok" style="min-height:50px;font-size:18px">Entrar</button>
+    <div class="err" id="ca-err" role="alert">${esc(msg||"")}</div><div id="ca-bloq"></div>
+    <div class="ca-pie"><span>ImpoHogar · uso interno</span><button type="button" id="ca-admin">Entrar como administrador</button></div></div></form>`;
+  const cod=$("#ca-cod"),pin=$("#ca-pin"),nom=$("#ca-nom"),err=$("#ca-err"),bl=$("#ca-bloq");let pedido=0,valido=false;
+  const ponNom=(t,ok)=>{nom.textContent=t;nom.classList.toggle("vacio",!ok)};
+  const ponBloq=b=>{bl.innerHTML=b?`<div class="ca-bloq">${b.negado?`<b>Este código está bloqueado.</b><br>Pídale a Luis Emilio que lo libere.`:`<b>Código bloqueado por 15 minutos.</b><br>Se puso la clave mal 5 veces. Ya se le avisó a Luis Emilio; él puede darle acceso antes.${b.hasta?` Se libera solo a las ${esc(caHora(b.hasta))}`:""}`}</div>`:""};
+  const buscar=async()=>{const c=cod.value.trim();valido=false;ponBloq(null);err.textContent="";
+    if(!c){ponNom("Se llena solo",false);return}
+    const n=++pedido;ponNom("Buscando…",false);
+    try{const r=await gcall("apiCodigoNombre",c);if(n!==pedido)return;
+      if(!r||!r.ok){ponNom("Se llena solo",false);err.textContent=(ERR_TXT[r&&r.error]||"No se pudo revisar el código")+".";return}
+      valido=true;ponNom(r.nombre,true);if(r.bloqueado)ponBloq(r.bloqueado);else if(document.activeElement===cod)pin.focus()}
+    catch(e){if(n===pedido){ponNom("Se llena solo",false);err.textContent="Sin conexión. Intente de nuevo."}}};
+  let tmr=null;cod.addEventListener("input",()=>{cod.value=cod.value.replace(/\D/g,"");clearTimeout(tmr);valido=false;ponNom("Se llena solo",false);if(cod.value.length>=2)tmr=setTimeout(buscar,350)});
+  cod.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(tmr);buscar()}});
+  cod.addEventListener("blur",()=>{if(cod.value.trim()&&!valido){clearTimeout(tmr);buscar()}});
+  pin.addEventListener("input",()=>{pin.value=pin.value.replace(/\D/g,"")});
+  $("#ca-admin").onclick=()=>gasPantalla("admin","");
+  el.querySelector("form").onsubmit=async ev=>{
+    ev.preventDefault();const b=$("#ca-ok");err.textContent="";
+    if(!cod.value.trim()){err.textContent="Escriba su código.";cod.focus();return}
+    if(!/^\d{4,6}$/.test(pin.value.trim())){err.textContent="Escriba su clave (4 a 6 números).";pin.focus();return}
+    b.disabled=true;
+    try{const r=await gcall("apiLoginCodigo",cod.value.trim(),pin.value.trim(),caEquipo());
+      if(!r||!r.ok){const e=r&&r.error;pin.value="";b.disabled=false;
+        if(e==="COD_BLOQUEADO"||e==="COD_NEGADO"){ponBloq({negado:e==="COD_NEGADO",hasta:Number(r.detalle)||0});return}
+        if(e==="CLAVE_MAL"){const q=Number(r.detalle)||0;err.textContent="Clave incorrecta."+(q?` Le ${q===1?"queda 1 intento":"quedan "+q+" intentos"}.`:"");pin.focus();return}
+        err.textContent=(ERR_TXT[e]||"No se pudo entrar")+".";if(e==="CODIGO_MAL"){ponNom("Se llena solo",false);cod.focus()}return}
+      gasToken=r.token;lsSet("despacho.gas.token",r.token);gasEntrar(r.persona)}
+    catch(er){err.textContent="Sin conexión. Intente de nuevo.";b.disabled=false}
+  };
+  setTimeout(()=>cod.focus(),0);
+}
 function gasPantalla(modo,msg){
+  if(modo==="login"){gasPantallaCodigo(msg);return}
   let el=$("#gas-login");if(!el){el=document.createElement("div");el.id="gas-login";document.body.appendChild(el)}
   const prim=modo==="primera";
   el.innerHTML=`<form class="gl-box" autocomplete="on"><img src="${LOGO_SRC}" alt="Grupo IMPOHOGAR"><h1>Despacho y Rutas</h1>
-    <div class="note" style="text-align:center">${prim?"Primera vez: cree la cuenta de la administradora. Tendrá todos los permisos.":"Entre con su usuario y contraseña."}</div>
+    <div class="note" style="text-align:center">${prim?"Primera vez: cree la cuenta de la administradora. Tendrá todos los permisos.":"Entrada de administrador: usuario y contraseña. Es el respaldo por si falla la entrada con código."}</div>
     ${prim?`<div class="field"><label for="gl-nom">Nombre</label><input id="gl-nom" autocomplete="name" required></div>`:""}
     <div class="field"><label for="gl-usr">Usuario</label><input id="gl-usr" autocomplete="username" autocapitalize="none" required></div>
     <div class="field"><label for="gl-pw">Contraseña${prim?" (mínimo 4)":""}</label><input id="gl-pw" type="password" autocomplete="${prim?"new-password":"current-password"}" required></div>
     ${prim?`<div class="field"><label for="gl-pin">Clave corta para firmar (4 a 6 números)</label><input id="gl-pin" class="code" inputmode="numeric" maxlength="6" required></div>`:""}
     <div class="err" id="gl-err" role="alert">${esc(msg||"")}</div>
-    <button class="btn primary" type="submit" id="gl-ok">${prim?"Crear y entrar":"Entrar"}</button></form>`;
+    <button class="btn primary" type="submit" id="gl-ok">${prim?"Crear y entrar":"Entrar"}</button>${prim?"":`<button type="button" class="btn small" id="gl-cod" style="justify-self:center">← Volver a entrar con código</button>`}</form>`;
+  if(!prim)$("#gl-cod").onclick=()=>gasPantallaCodigo("");
   el.querySelector("form").onsubmit=async ev=>{
     ev.preventDefault();const b=$("#gl-ok");b.disabled=true;$("#gl-err").textContent="";
     try{

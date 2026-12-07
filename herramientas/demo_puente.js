@@ -175,9 +175,10 @@
     var pend = prof.filter(function(x){ return x.e === "Proformado"; });
     if (pend.length > 3) { pend[pend.length - 1].f = atrasF(6); pend[pend.length - 2].f = atrasF(11); }
     var r = llamar("apiPrimerAdmin", [{ nombre: "Luis", usuario: "luis", password: "demo1234", clave: "1000" }]);
-    var t = llamar("apiLogin", ["luis", "demo1234"]).r.token;
-    var U = function(id, n, u, cl, perm){ return { op: "set", col: "usuarios", id: id, data: { nombre: n, usuario: u, password: "demo1234", clave: cl, permisos: Object.fromEntries(perm.map(function(k){ return [k, true]; })), activo: true } }; };
-    var ops = [{ op: "set", col: "config", id: "rutas", data: { rutas: rutas } }];
+    var lg = llamar("apiLogin", ["luis", "demo1234"]).r, t = lg.token;
+    // Código de entrada (como Interakzion): los dos últimos números de la clave de demostración; Luis = 00
+    var U = function(id, n, u, cl, perm){ return { op: "set", col: "usuarios", id: id, data: { nombre: n, usuario: u, password: "demo1234", clave: cl, codigo: cl.slice(-2), permisos: Object.fromEntries(perm.map(function(k){ return [k, true]; })), activo: true } }; };
+    var ops = [{ op: "set", col: "config", id: "rutas", data: { rutas: rutas } }, { op: "update", col: "usuarios", id: lg.persona.id, data: { codigo: "00" } }];
     clientes.forEach(function(c, i){ ops.push({ op: "set", col: "clientes", id: "dc" + i, data: c }); });
     ops.push(U("d_mar", "Maricela (Ventas Perfumería)", "maricela", "1001", ["aprobarV"]));
     ops.push(U("d_jen", "Jenny (Ventas Bodega)", "jenny", "1002", ["ventasB"]));
