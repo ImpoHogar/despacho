@@ -5,7 +5,7 @@
 (function(){
   if (window.google && google.script && google.script.run) return;
   if (location.protocol !== "https:" && location.protocol !== "http:") return;
-  var URL_GAS = "https://script.google.com/macros/s/AKfycbw-ThNx1gmv2wDuH_1oGBebKQJnMajlQM4uQroywBSHP_ojn5z8JlNIb1sG3npM8fNJXA/exec";
+  var URL_GAS = "https://relleno-bodega.impoh.workers.dev/dr/exec";
   function corredor(ok, mal){
     return new Proxy({}, {get: function(_, k){
       if (k === "withSuccessHandler") return function(f){ return corredor(f, mal); };
