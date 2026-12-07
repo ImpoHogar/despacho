@@ -2445,6 +2445,8 @@ function apiAlistoAsignar(token, id, pid, actor) {
       var filas = leerFilas_(HOJA), prev = alFicha_(filas, id), a = prev ? prev.data : {};
       if (a.chequeo && a.chequeo.estado === 'hecho') throw err_('YA_CHEQUEADO');
       if (a.alisto && a.alisto.estado === 'hecho' && pid) throw err_('YA_ALISTADO');
+      // Dixon solo asigna lo que Contabilidad ya autorizó (Gerencia puede todo)
+      if (pid && !tiene_(ctx, 'ajustes')) { var ce0 = contaAlistoFilas_(filas, id); if (ce0 !== 'ok') throw err_(ce0 === 'ret' ? 'CONTA_RET' : 'CONTA_PEND'); }
       var p = null, asig = null;
       if (pid) {
         p = personas_(filas).filter(function (x) { return String(x.id) === String(pid); })[0];
@@ -5067,6 +5069,8 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 /* Alisto y Chequeo (alistadores) */
 .al-pfw{display:inline-flex;flex-direction:column;align-items:stretch;gap:3px;max-width:100%}
 .al-asig{font:700 12px/1.2 system-ui;border-radius:7px;padding:4px 7px;border:1px dashed var(--line);background:var(--panel);color:var(--muted);cursor:pointer;text-align:left}
+.al-ce{font:700 12px/1 system-ui;border-radius:999px;padding:4px 8px;margin-left:4px;white-space:nowrap}.al-ce.ok{background:#dcfce7;color:#166534;border:1px solid #22c55e}.al-ce.pe{background:#fef9c3;color:#854d0e;border:1px dashed #d4a017}.al-ce.rt{background:#fee2e2;color:#991b1b;border:1px solid var(--bad)}
+.al-chip.c-ok{outline:2px solid #22c55e;outline-offset:1px}.al-chip.c-pend{outline:2px dashed #d4a017;outline-offset:1px;opacity:.85}.al-chip.c-pend::before{content:"⏳";margin-right:3px}.al-chip.c-ret{outline:2px solid var(--bad);outline-offset:1px;opacity:.75}.al-chip.c-ret::before{content:"✕";margin-right:3px;color:var(--bad)}
 .al-asig.espera{border-style:solid;border-color:var(--t-warn-b,#e3b341);color:var(--t-warn-i,#8a5a00);background:var(--t-warn,#fff5d6)}.al-asig.ret{border-style:solid;border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
 .al-asig.asig{border-style:solid;border-color:var(--t-info-b);color:var(--t-info-i);background:var(--t-info)}.al-asig.ok{border-style:solid;border-color:var(--t-ok-b);color:var(--t-ok-i);background:var(--t-ok)}
 .al-asig:hover{filter:brightness(.96)}
@@ -6357,7 +6361,8 @@ function alGruposHtml(i,ahora,chip){
     const nen=g.l.filter(x=>x.fase==="en").length,nli=g.l.filter(x=>x.fase==="listo").length,atr=Math.max(0,...g.l.map(x=>x.hab||0));
     return `<div class="al-cli${ab?" open":""}"><button type="button" class="al-cli-h${esp?" "+esp.cls:""}" data-alc="${esc(id)}" aria-expanded="${ab}">
       <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
-      <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}</button>
+      <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
+        return (ok?`<span class="al-ce ok" title="Autorizadas por Contabilidad">✓ ${ok}</span>`:"")+(pe?`<span class="al-ce pe" title="Por aprobar en Contabilidad: Dixon no las ve">⏳ ${pe}</span>`:"")+(rt?`<span class="al-ce rt" title="Retenidas por Contabilidad: Dixon no las ve">✕ ${rt}</span>`:"")})():""}</button>
       <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
@@ -6957,7 +6962,9 @@ function renderAlisto(){
   const hoyF=(d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()))(new Date(ahora)),pri=[];
   // Ya registradas en Recibir (entregadas a Logística): salen del panel
   const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
+  const verTodo=yo("ajustes");   // Gerencia ve todo (verde lo autorizado, reloj lo que falta); Dixon solo lo autorizado por Contabilidad
   Object.values(IA.p).flat().filter(x=>{
+    if(!verTodo&&contaAl(alKey(x))!=="ok")return false;
     if(x.e==="Proformado")return true;
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
@@ -6965,7 +6972,7 @@ function renderAlisto(){
     const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
-    const y={...x,fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
+    const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
@@ -6995,7 +7002,7 @@ function renderAlisto(){
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
