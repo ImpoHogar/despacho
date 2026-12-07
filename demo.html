@@ -1,904 +1,5 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><script type="text/plain" id="demo-servidor">
-/* ======================= Enlace con Interakzion =======================
- * Un programa en una computadora de la empresa (el «agente») lee cada minuto las
- * proformas de Interakzion (Bodega y Perfumería) y las manda aquí.
- * La herramienta las usa para llenar sola el cliente al escribir la proforma
- * y, después, para el panel de Alisto.
- *
- * La clave del agente queda guardada sola en Propiedades del script (INTERA_CLAVE) la primera
- * vez que el agente envía datos. Para cambiar de computadora o de clave, ejecute olvidarClaveAgente.
- */
-
-var IA_TROZO = 90000;      // tamaño de cada pedazo en la caché (máx. 100 KB por valor)
-var IA_VIDA = 21600;       // 6 horas
-
-function apiInteraSync(clave, paquete) {
-  return envolver_(function () {
-    var props = PropertiesService.getScriptProperties();
-    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
-    var dada = String(clave || '').trim();
-    // La primera vez, el agente deja registrada su clave (larga y al azar). Después solo él puede enviar.
-    if (!k && dada.length >= 32) { props.setProperty('INTERA_CLAVE', dada); k = dada; }
-    if (!k || dada !== k) throw err_('SIN_PERMISO', 'agente');
-    if (!paquete || !Array.isArray(paquete.p)) throw err_('DATOS');
-    if (paquete.p.length > 20000) throw err_('LOTE_GRANDE');
-    var lista = paquete.p.map(function (x) {
-      return {
-        n: String(x.n || '').replace(/^0+/, ''),
-        d: x.d === 'P' ? 'P' : 'B',
-        c: String(x.c || ''),
-        nm: String(x.nm || '').slice(0, 80),
-        e: String(x.e || '').slice(0, 20),
-        f: String(x.f || '').slice(0, 8),
-        h: String(x.h || '').slice(0, 8),
-        cj: Number(x.cj) || 0,
-        fa: String(x.fa || '').replace(/\.0+$/, '').replace(/^0+/, '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 20),
-        mo: Math.round(Number(x.mo) || 0),
-        pl: (x.pl === '' || x.pl === null || x.pl === undefined || isNaN(Number(x.pl))) ? -1 : Math.max(0, Math.round(Number(x.pl)))
-      };
-    }).filter(function (x) { return x.n; });
-    var txt = JSON.stringify({ ts: Date.now(), p: lista });
-    var c = CacheService.getScriptCache(), o = {}, n = Math.ceil(txt.length / IA_TROZO) || 1;
-    for (var i = 0; i < n; i++) o['ia_' + i] = txt.slice(i * IA_TROZO, (i + 1) * IA_TROZO);
-    o['ia_n'] = String(n);
-    c.putAll(o, IA_VIDA);
-    props.setProperty('INTERA_ULT', JSON.stringify({ ts: Date.now(), n: lista.length, pc: String(paquete.pc || '').slice(0, 60) }));
-    try { iaHistorial_(lista); } catch (eh) { console.error(eh); }
-    try { nfAlisto_(lista); } catch (en) { console.error(en); }
-    var fac = null;
-    try { fac = iaFacturar_(lista); } catch (ef) { console.error(ef); fac = { error: String(ef && ef.message || ef) }; }
-    return { ok: true, n: lista.length, fac: fac };
-  });
-}
-
-/* ---- Historial de estados: Interakzion no guarda a qué hora cambia cada proforma; aquí se anota ----
- * Por proforma (d|n): [estado actual, desde cuándo está en ese estado, cuándo empezó el alisto, cuándo quedó lista, cuándo empezó el chequeo].
- * 0 = no se sabe (la proforma ya estaba así cuando se empezó a anotar). Se guarda en la hoja «ia_hist». */
-var IA_HIST_CELDA = 45000;
-function iaHistHoja_() {
-  var ss = libro_(), h = ss.getSheetByName('ia_hist');
-  if (!h) { h = ss.insertSheet('ia_hist'); try { h.hideSheet(); } catch (e) {} }
-  return h;
-}
-function iaHistLeer_() {
-  var h = iaHistHoja_(), n = h.getLastRow();
-  if (!n) return {};
-  var s = h.getRange(1, 1, n, 1).getValues().map(function (r) { return String(r[0] || ''); }).join('');
-  try { return JSON.parse(s || '{}') || {}; } catch (e) { return {}; }
-}
-function iaHistGuardar_(m) {
-  var h = iaHistHoja_(), s = JSON.stringify(m), filas = [];
-  for (var i = 0; i < s.length; i += IA_HIST_CELDA) filas.push([s.slice(i, i + IA_HIST_CELDA)]);
-  if (!filas.length) filas.push(['{}']);
-  h.clearContents();
-  h.getRange(1, 1, filas.length, 1).setNumberFormat('@').setValues(filas);
-}
-function iaCreada_(x) {
-  var f = String(x.f || ''), hh = String(x.h || '00:00:00');
-  if (f.length !== 8) return 0;
-  var d = new Date(Number(f.slice(0, 4)), Number(f.slice(4, 6)) - 1, Number(f.slice(6, 8)), Number(hh.slice(0, 2)) || 0, Number(hh.slice(3, 5)) || 0, Number(hh.slice(6, 8)) || 0);
-  return isNaN(d.getTime()) ? 0 : d.getTime();
-}
-function iaHistorial_(lista) {
-  var viejo = iaHistLeer_(), nuevo = {}, ahora = Date.now(), cambio = false;
-  var prim = !Object.keys(viejo).length;
-  lista.forEach(function (x) {
-    var k = x.d + '|' + x.n, e = String(x.e || ''), r = viejo[k];
-    var alisto = !/^proformad/i.test(e), lista_ = /^(listo|factur)/i.test(e) || (x.fa && x.fa !== '0');
-    if (!r) {
-      // Primera vez que se ve. En «Proformado» su inicio es la hora de creación.
-      // Si ya venía en otro estado: al empezar a anotar (prim) no se sabe (0); después, es de este minuto.
-      var t = prim ? 0 : ahora;
-      if (/^proformad/i.test(e)) r = [e, iaCreada_(x) || t, 0, 0, 0];
-      else r = [e, t, alisto ? t : 0, lista_ ? t : 0, /chequeo/i.test(e) ? t : 0];
-      cambio = true;
-    } else if (r[0] !== e) {
-      // El alisto empieza al salir de «Proformado»; queda lista al llegar a «Listo»/facturada.
-      var antesProf = /^proformad/i.test(r[0]), antesLista = /^(listo|factur)/i.test(r[0]);
-      var antesCheq = /chequeo/i.test(r[0]);
-      r = [e, ahora, r[2] || (alisto && antesProf ? ahora : 0), r[3] || (lista_ && !antesLista ? ahora : 0), r[4] || (/chequeo/i.test(e) && !antesCheq && !antesLista ? ahora : 0)];
-      cambio = true;
-    }
-    nuevo[k] = r;
-  });
-  // Si el agente manda una lista incompleta (menos de la mitad), no se borra lo anotado.
-  var nv = Object.keys(viejo).length;
-  if (lista.length < nv * 0.5) Object.keys(viejo).forEach(function (k) { if (!nuevo[k]) nuevo[k] = viejo[k]; });
-  if (Object.keys(viejo).length !== Object.keys(nuevo).length) cambio = true;
-  if (cambio) iaHistGuardar_(nuevo);
-}
-
-function interaLeer_() {
-  var c = CacheService.getScriptCache();
-  var n = Number(c.get('ia_n')) || 0;
-  if (!n) return null;
-  var ks = [];
-  for (var i = 0; i < n; i++) ks.push('ia_' + i);
-  var g = c.getAll(ks), s = '';
-  for (var j = 0; j < n; j++) { if (g['ia_' + j] == null) return null; s += g['ia_' + j]; }
-  try { return JSON.parse(s); } catch (e) { return null; }
-}
-
-/** Lista de proformas recientes de Interakzion (para Recibir y Alisto). */
-function apiInteraIndice(token, actor) {
-  return envolver_(function () {
-    var d = interaLeer_();
-    var ult = {};
-    try { ult = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_ULT') || '{}'); } catch (e) {}
-    var ctx = contexto_(token, actor);
-    var p = d ? d.p : [];
-    var verDinero = ['montos', 'facturar', 'liquidar', 'aprobarV', 'ventasB', 'aprobarC', 'ajustes', 'mover', 'cerrar'].some(function (k) { return tiene_(ctx, k); });
-    // Un vendedor (sin otras tareas) solo recibe las proformas de su departamento.
-    var soloVend = !['registrar', 'devoluciones', 'alisto', 'mover', 'cerrar', 'entregar', 'cargar', 'chofer', 'facturar', 'liquidar', 'aprobarC', 'ajustes', 'reportes', 'inventario'].some(function (k) { return tiene_(ctx, k); });
-    if (soloVend) {
-      var deps = { P: tiene_(ctx, 'aprobarV'), B: tiene_(ctx, 'ventasB') };
-      p = p.filter(function (x) { return deps[x.d]; });
-    }
-    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, e: x.e, f: x.f, h: x.h, cj: x.cj }; });
-    var hi = {};
-    try { hi = iaHistLeer_(); } catch (eh) { hi = {}; }
-    p = p.map(function (x) { var r = hi[x.d + '|' + x.n]; return r ? Object.assign({}, x, { te: r[1] || 0, ta: r[2] || 0, tl: r[3] || 0, tc: r[4] || 0 }) : x; });
-    return { ok: true, ts: d ? d.ts : 0, p: p, ult: ult.ts || 0, pc: ult.pc || '' };
-  });
-}
-
-/** Ejecútela desde el editor solo si hay que instalar el agente con otra clave. */
-function olvidarClaveAgente() {
-  PropertiesService.getScriptProperties().deleteProperty('INTERA_CLAVE');
-  return 'Listo: el próximo agente que envíe datos queda registrado.';
-}
-
-/* ======================= Facturación desde Interakzion =======================
- * Con cada envío del agente, los pedidos que están en Despacho se ponen al día con Interakzion:
- *  - Monto de la proforma (total con impuesto), aunque todavía no esté facturada.
- *  - Cuando Interakzion la factura: número de factura, condición (contado si el plazo es 0, crédito
- *    si es 1 o más, según cuentas por cobrar) y la marca de facturada en su ruta cerrada.
- * Esos datos quedan bloqueados en Despacho (iaFac / iaMon / iaCond): solo se escriben a mano si el
- * agente lleva más de IA_LIBRE_MIN minutos sin reportarse.
- */
-var IA_LIBRE_MIN = 10;
-var IA_QUIEN = { id: 'interakzion', nombre: 'Interakzion (automático)' };
-
-function iaAgenteVivo_() {
-  try {
-    var u = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_ULT') || '{}');
-    return !!u.ts && (Date.now() - u.ts) < IA_LIBRE_MIN * 60000;
-  } catch (e) { return false; }
-}
-
-function iaFacturar_(lista) {
-  var mapa = {};
-  lista.forEach(function (x) { if (x.n) (mapa[x.n] = mapa[x.n] || []).push(x); });
-  var lock = bloquear_();
-  try {
-    var filas = leerFilas_(HOJA);
-    var ordenes = [], cierres = {};
-    filas.forEach(function (f) {
-      if (f.col === 'ordenes' && f.data && f.data.proforma) ordenes.push(f);
-      else if (f.col === 'cierres' && f.data) cierres[f.id] = f.data;
-    });
-    if (!ordenes.length) return { revisados: 0, cambios: 0 };
-    var ops = [], facturadas = {}, ahora = Date.now();
-    ordenes.forEach(function (f) {
-      var o = f.data;
-      if (o.estado === 'cancelada' || o.ejemplo) return;
-      var num = String(o.proforma).trim().replace(/^0+/, '');
-      var hits = mapa[num] || [];
-      if (!hits.length) return;
-      var dep = o.depto === 'P' || o.depto === 'B' ? o.depto : (/^P\d/.test(String(o.clienteCodigo || '')) ? 'P' : (/^\d/.test(String(o.clienteCodigo || '')) ? 'B' : ''));
-      var x = null;
-      if (dep) x = hits.filter(function (h) { return h.d === dep; })[0] || null;
-      else if (hits.length === 1) x = hits[0];
-      if (!x) return;
-      var codIa = (x.d === 'P' ? 'P' : '') + String(x.c || '');
-      if (o.clienteCodigo && codIa && String(o.clienteCodigo) !== codIa) return;   // misma proforma, otro cliente: no tocar
-      var u = {};
-      if (x.mo > 0 && (Number(o.monto) !== x.mo || !o.iaMon)) { u.monto = x.mo; u.iaMon = true; }
-      if (x.fa && x.fa !== '0') {
-        if (String(o.factura || '') !== x.fa || !o.iaFac) { u.factura = x.fa; u.iaFac = true; if (String(o.factura || '') !== x.fa) { u.facturaTs = ahora; u.facturaPor = IA_QUIEN.nombre; } }
-        if (x.pl >= 0) {
-          var cond = x.pl > 0 ? 'credito' : 'contado';
-          if (o.condicion !== cond || !o.iaCond || Number(o.plazo) !== x.pl) { u.condicion = cond; u.plazo = x.pl; u.iaCond = true; }
-        }
-        // Facturada en Interakzion = ya se aprobó: queda autorizada para despacho
-        if (!(o.conta && o.conta.estado === 'ok')) u.conta = { estado: 'ok', motivo: '', por: IA_QUIEN.nombre, porId: IA_QUIEN.id, ts: ahora, auto: true, nota: 'Facturada en Interakzion' };
-        if (o.cierreId) (facturadas[o.cierreId] = facturadas[o.cierreId] || []).push(f.id);
-      }
-      if (Object.keys(u).length) ops.push({ op: 'update', col: 'ordenes', id: f.id, data: u });
-    });
-    Object.keys(facturadas).forEach(function (cid) {
-      var c = cierres[cid];
-      if (!c || c.estado === 'despachado' || !Array.isArray(c.items)) return;
-      var fa = Object.assign({}, c.facturadas || {}), cambio = false;
-      facturadas[cid].forEach(function (oid) { if (!fa[oid]) { fa[oid] = true; cambio = true; } });
-      if (!cambio) return;
-      var todas = c.items.every(function (i) { return fa[i.id]; });
-      ops.push({ op: 'update', col: 'cierres', id: cid, data: { facturadas: fa, estado: todas ? 'facturado' : 'por_facturar' } });
-    });
-    if (ops.length) aplicarOps_(ops, { sistema: true, quien: IA_QUIEN }, filas);
-    return { revisados: ordenes.length, cambios: ops.length };
-  } finally { lock.releaseLock(); }
-}
-
-/* ======================= Clientes desde Interakzion =======================
- * El agente manda la lista de clientes de Interakzion (Bodega y Perfumería) cuando cambia la tabla
- * de clientes. Aquí se mantiene Despacho al día SIN pisar lo que se arregló a mano en la herramienta:
- *  - Cliente de Interakzion que no está en Despacho y ya tiene una proforma reciente:
- *    se crea con ruta sugerida por cantón/dirección (rutaAuto), para que Carlos la revise.
- *  - Nombre, teléfono o dirección que CAMBIAN en Interakzion: se actualizan en Despacho.
- *    Lo que solo se cambió en Despacho (y no en Interakzion) se respeta.
- *  - Teléfono o dirección vacíos en Despacho: se llenan con lo de Interakzion si es un dato válido.
- * Nunca borra clientes ni cambia rutas ni condición de pago de los que ya existen.
- */
-
-function apiInteraClientes(clave, paquete) {
-  return envolver_(function () {
-    var k = String(PropertiesService.getScriptProperties().getProperty('INTERA_CLAVE') || '').trim();
-    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
-    if (!paquete || !Array.isArray(paquete.c)) throw err_('DATOS');
-    if (paquete.c.length > 20000) throw err_('LOTE_GRANDE');
-    var lock = bloquear_();
-    try {
-      var filas = leerFilas_(HOJA);
-      var rutas = [], porCod = {}, nombres = {};
-      filas.forEach(function (f) {
-        if (f.col === 'config' && f.id === 'rutas') rutas = ((f.data || {}).rutas || []).map(function (r) { return r.id; });
-        if (f.col === 'clientes' && f.data && f.data.codigo) {
-          porCod[String(f.data.codigo)] = f;
-          nombres[iaNorm_(String(f.data.nombre || '').replace(/\s*\(.*\)\s*$/, ''))] = true;
-        }
-      });
-      // Clientes con proformas recientes (lo que manda el agente cada minuto)
-      var conProforma = {};
-      var ia = interaLeer_();
-      ((ia && ia.p) || []).forEach(function (x) { if (x.c) conProforma[(x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, '')] = true; });
-      var ops = [], nuevos = 0, cambiados = 0;
-      paquete.c.forEach(function (x) {
-        var cod = String(x.k || '').trim();
-        if (!/^P?\d+$/.test(cod)) return;
-        var nm = iaTxt_(x.nm, 120), tel = iaTel_(x.t), dir = iaDir_(x.d1, x.d2);
-        var ve = iaTxt_(x.ve, 60);
-        if (!nm) return;
-        var f = porCod[cod];
-        if (!f) {
-          if (!conProforma[cod]) return;   // se agrega cuando tiene una proforma reciente
-          var nombre = nm;
-          if (nombres[iaNorm_(nm)]) nombre = nm + (cod.charAt(0) === 'P' ? ' (Perfumería)' : ' (N.º ' + cod + ')');
-          nombres[iaNorm_(nm)] = true;
-          var ruta = iaRuta_(x.z, dir, rutas);
-          var d = { codigo: cod, nombre: nombre, ruta: ruta, condicion: 'contado', direcciones: dir ? [{ direccion: dir, link: '', local: 'Principal' }] : [],
-            iaNombre: nm, iaTel: tel, iaDir: dir };
-          if (ve) d.iaVend = ve;
-          if (ruta) d.rutaAuto = true;
-          if (tel) d.telefono = tel;
-          ops.push({ op: 'set', col: 'clientes', id: 'c' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), data: d });
-          nuevos++;
-          return;
-        }
-        var c = f.data, u = {};
-        // Nombre: solo si cambió en Interakzion desde la última vez (se respeta el que se puso a mano en Despacho)
-        if (c.iaNombre === undefined) u.iaNombre = nm;
-        else if (nm !== c.iaNombre) {
-          var suf = (String(c.nombre || '').match(/\s*\((Perfumer[ií]a|N\.º[^)]*)\)\s*$/) || [''])[0];
-          u.nombre = nm + suf; u.iaNombre = nm;
-        }
-        // Teléfono
-        if (tel) {
-          if (!String(c.telefono || '').trim()) { u.telefono = tel; u.iaTel = tel; }
-          else if (c.iaTel === undefined) u.iaTel = tel;
-          else if (tel !== c.iaTel) { if (iaDig_(c.telefono) === iaDig_(c.iaTel)) u.telefono = tel; u.iaTel = tel; }
-        }
-        // Dirección principal
-        if (dir) {
-          var ds = Array.isArray(c.direcciones) ? c.direcciones : [];
-          var d0 = ds[0] && String(ds[0].direccion || '').trim();
-          if (!ds.length || !d0) {
-            var nd = ds.length ? ds.slice() : [{ link: '', local: 'Principal' }];
-            nd[0] = Object.assign({}, nd[0], { direccion: dir });
-            u.direcciones = nd; u.iaDir = dir;
-          } else if (c.iaDir === undefined) u.iaDir = dir;
-          else if (dir !== c.iaDir) {
-            if (iaNorm_(d0) === iaNorm_(c.iaDir)) { var nd2 = ds.slice(); nd2[0] = Object.assign({}, nd2[0], { direccion: dir }); u.direcciones = nd2; }
-            u.iaDir = dir;
-          }
-        }
-        // Vendedor asignado en Interakzion (solo si el agente lo manda: versión 4.7 en adelante)
-        if (x.ve !== undefined && ve !== String(c.iaVend || '')) u.iaVend = ve;
-        if (Object.keys(u).length) {
-          ops.push({ op: 'update', col: 'clientes', id: f.id, data: u });
-          if (u.nombre || u.telefono || u.direcciones) cambiados++;
-        }
-      });
-      for (var i = 0; i < ops.length; i += 300) {
-        aplicarOps_(ops.slice(i, i + 300), { sistema: true, quien: { id: 'interakzion', nombre: 'Interakzion (automático)' } });
-      }
-      PropertiesService.getScriptProperties().setProperty('INTERA_CLI_ULT', JSON.stringify({ ts: Date.now(), n: paquete.c.length, nuevos: nuevos, cambiados: cambiados }));
-      return { ok: true, recibidos: paquete.c.length, nuevos: nuevos, cambiados: cambiados };
-    } finally { lock.releaseLock(); }
-  });
-}
-
-function iaDig_(t) { return String(t || '').replace(/\D/g, ''); }
-function iaTxt_(v, n) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200); }
-function iaNorm_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-function iaTel_(t) {
-  var s = iaTxt_(t, 40), d = s.replace(/\D/g, '');
-  if (d.length < 8) return '';
-  var dist = {}; d.split('').forEach(function (ch) { dist[ch] = 1; });
-  return Object.keys(dist).length > 2 ? s : '';
-}
-function iaDir_(a, b) {
-  var s = [iaTxt_(a, 200), iaTxt_(b, 200)].filter(function (x) { return x; }).join(' ').slice(0, 200);
-  var u = iaNorm_(s);
-  if (s.length < 5 || /^(ABCDE?F?|NA|NOTIENE|SINDIRECCION|X+|\.+|-+)$/.test(u)) return '';
-  return s;
-}
-/** Ruta sugerida para un cliente nuevo: primero por lugar escrito en la dirección, después por cantón del código de zona. */
-function iaRuta_(zona, dir, rutas) {
-  var ok = function (r) { return rutas.indexOf(r) >= 0 ? r : ''; };
-  var u = ' ' + String(dir || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
-  var LUGARES = [
-    [/ PALMARES /, 'R10'], [/ NARANJO /, 'R4'], [/ SAN RAMON /, 'R5'], [/ (GRECIA|SARCHI) /, 'R6'],
-    [/ (GUANACASTE|LIBERIA|NICOYA|SANTA CRUZ|CANAS|BAGACES|TILARAN|SAN CARLOS|CIUDAD QUESADA|FORTUNA|UPALA|LIMON|GUAPILES|SIQUIRRES|POCOCI|COTO BRUS|SAN VITO|PEREZ ZELEDON|SAN ISIDRO DEL GENERAL|GOLFITO|CORREDORES|OSA|BUENOS AIRES|HUACAS|TAMARINDO|SARAPIQUI) /, 'R9'],
-    [/ (PUNTARENAS|ESPARZA|QUEPOS|PARRITA|GARABITO|JACO|MIRAMAR|OROTINA|SAN MATEO) /, 'R8'],
-    [/ (CARTAGO|PARAISO|TURRIALBA|TRES RIOS|LA UNION|OREAMUNO|EL GUARCO) /, 'R7'],
-    [/ (HEREDIA|SANTO DOMINGO|SAN PABLO|BARVA|SAN RAFAEL DE HEREDIA|BELEN|FLORES|SAN ISIDRO DE HEREDIA) /, 'R3'],
-    [/ (SAN JOSE|TIBAS|MORAVIA|CURRIDABAT|ESCAZU|DESAMPARADOS|GOICOECHEA|GUADALUPE|MONTES DE OCA|SAN PEDRO|SANTA ANA|PAVAS|HATILLO|ALAJUELITA|ASERRI|COLON|MORA|ZAPOTE|CORONADO) /, 'R1'],
-    [/ (ALAJUELA|POAS|ATENAS) /, 'R2']
-  ];
-  for (var i = 0; i < LUGARES.length; i++) if (LUGARES[i][0].test(u)) return ok(LUGARES[i][1]);
-  var z = String(zona || '').replace(/\D/g, '');
-  if (!z || z === '0101001001' || z === '0207001001') return '';
-  var c4 = z.slice(0, 4), p = z.slice(0, 2);
-  var CANTON = { '0119': 'R9', '0201': 'R2', '0202': 'R5', '0203': 'R6', '0204': 'R8', '0205': 'R4', '0206': 'R4', '0207': 'R10', '0208': 'R2', '0209': 'R8',
-    '0210': 'R9', '0212': 'R6', '0213': 'R9', '0214': 'R9', '0215': 'R9',
-    '0601': 'R8', '0602': 'R8', '0604': 'R8', '0606': 'R8', '0609': 'R8', '0611': 'R8' };
-  if (CANTON[c4]) return ok(CANTON[c4]);
-  var PROV = { '01': 'R1', '03': 'R7', '04': 'R3', '05': 'R9', '06': 'R9', '07': 'R9' };
-  return ok(PROV[p] || '');
-}
-
-/* ======================= Tiempos de alisto y chequeo (desde Interakzion) =======================
- * El agente lee la tabla «tiempoalisto» de Interakzion (inicio y fin de cada alisto y chequeo),
- * quién alistó y quién chequeó, y las unidades y productos de cada proforma. Aquí se guarda una fila
- * por proforma en la hoja «ia_alisto» (se actualiza si vuelve a llegar). Solo lo usa el reporte de Alisto.
- */
-var IA_AL_COLS = ['clave', 'depto', 'proforma', 'cliente', 'alistoInicio', 'alistoFin', 'alistoMin', 'chequeoInicio', 'chequeoFin', 'chequeoMin', 'unidades', 'productos', 'alistador', 'chequeador', 'actualizado'];
-function iaAlHoja_() {
-  var ss = libro_(), h = ss.getSheetByName('ia_alisto');
-  if (!h) {
-    h = ss.insertSheet('ia_alisto');
-    h.getRange(1, 1, 1, IA_AL_COLS.length).setValues([IA_AL_COLS]);
-    h.getRange('A:F').setNumberFormat('@'); h.getRange('H:I').setNumberFormat('@'); h.getRange('M:N').setNumberFormat('@');
-    try { h.hideSheet(); } catch (e) {}
-  }
-  return h;
-}
-function iaTxt14_(s) { s = String(s || '').replace(/[^0-9]/g, ''); return s.length === 14 ? s : ''; }
-
-function apiInteraTiempos(clave, paquete) {
-  return envolver_(function () {
-    var props = PropertiesService.getScriptProperties();
-    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
-    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
-    if (!paquete || !Array.isArray(paquete.t)) throw err_('DATOS');
-    if (paquete.t.length > 5000) throw err_('LOTE_GRANDE');
-    // Nombres de usuarios de Interakzion (depto|código → nombre)
-    if (paquete.us && typeof paquete.us === 'object') {
-      var us = {}; try { us = JSON.parse(props.getProperty('INTERA_USU') || '{}'); } catch (e) { us = {}; }
-      Object.keys(paquete.us).slice(0, 500).forEach(function (c) { if (/^[PB]\|[0-9]{1,6}$/.test(c)) us[c] = String(paquete.us[c] || '').slice(0, 40); });
-      props.setProperty('INTERA_USU', JSON.stringify(us));
-    }
-    var filas = paquete.t.map(function (x) {
-      var d = x.d === 'P' ? 'P' : 'B', n = String(x.n || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
-      if (!n) return null;
-      return [d + '|' + n, d, n, String(x.nm || '').slice(0, 80), iaTxt14_(x.ai), iaTxt14_(x.af), Math.round((Number(x.am) || 0) * 100) / 100,
-        iaTxt14_(x.ci), iaTxt14_(x.cf), Math.round((Number(x.cm) || 0) * 100) / 100, Math.round((Number(x.u) || 0) * 100) / 100, Math.round(Number(x.l) || 0),
-        String(x.ua || '').replace(/[^0-9]/g, ''), String(x.uc || '').replace(/[^0-9]/g, ''), Date.now()];
-    }).filter(function (f) { return f; });
-    if (!filas.length) return { ok: true, n: 0 };
-    var lock = bloquear_();
-    try {
-      var h = iaAlHoja_(), nf = h.getLastRow(), pos = {};
-      if (nf >= 2) h.getRange(2, 1, nf - 1, 1).getValues().forEach(function (v, i) { pos[String(v[0])] = i + 2; });
-      var nuevas = [];
-      filas.forEach(function (f) {
-        var p = pos[f[0]];
-        if (p) h.getRange(p, 1, 1, f.length).setValues([f]); else { pos[f[0]] = -1; nuevas.push(f); }
-      });
-      if (nuevas.length) h.getRange(h.getLastRow() + 1, 1, nuevas.length, IA_AL_COLS.length).setValues(nuevas);
-    } finally { lock.releaseLock(); }
-    return { ok: true, n: filas.length };
-  });
-}
-
-/** Reporte «Tiempos de Alisto»: solo administración. desde = milisegundos. */
-function apiTiemposAlisto(token, desde, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
-    desde = Number(desde) || (Date.now() - 31 * 86400000);
-    var dd = Utilities.formatDate(new Date(desde), 'America/Costa_Rica', 'yyyyMMddHHmmss');
-    var us = {}; try { us = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_USU') || '{}'); } catch (e) { us = {}; }
-    var h = iaAlHoja_(), n = h.getLastRow(), out = [];
-    if (n >= 2) h.getRange(2, 1, n - 1, IA_AL_COLS.length).getValues().forEach(function (v) {
-      var fin = String(v[8] || v[5] || ''), ini = String(v[4] || v[7] || '');
-      if ((fin || ini) < dd) return;
-      out.push({ d: String(v[1]), n: String(v[2]), nm: String(v[3]), ai: String(v[4]), af: String(v[5]), am: Number(v[6]) || 0, ci: String(v[7]), cf: String(v[8]), cm: Number(v[9]) || 0,
-        u: Number(v[10]) || 0, l: Number(v[11]) || 0, ua: us[v[1] + '|' + v[12]] || (v[12] ? 'Usuario ' + v[12] : ''), uc: us[v[1] + '|' + v[13]] || (v[13] ? 'Usuario ' + v[13] : '') });
-    });
-    return { ok: true, p: out };
-  });
-}
-
-/* ===================== RECUPERACIÓN DE CLIENTES =====================
-   El agente manda una vez al día, por departamento, los clientes en fuga, en caída y perdidos (JSON).
-   Ventas Perfumería (aprobarV) ve Perfumería; Ventas Bodega (ventasB) ve Bodega; administración ve los dos.
-   La gestión (le escribí, notas, motivo, ignorar) queda en el servidor con el nombre de quién lo hizo. */
-var REC_PARTE = 45000;
-function recHoja_(nombre, cols) {
-  var ss = libro_(), h = ss.getSheetByName(nombre);
-  if (!h) {
-    h = ss.insertSheet(nombre);
-    h.getRange(1, 1, 1, cols.length).setValues([cols]);
-    h.getRange('A:C').setNumberFormat('@');
-    try { h.hideSheet(); } catch (e) {}
-  }
-  return h;
-}
-function recDatosHoja_() { return recHoja_('rec_datos', ['depto', 'parte', 'texto']); }
-function recGesHoja_() { return recHoja_('rec_gestion', ['clave', 'depto', 'cod', 'json', 'actualizado']); }
-function recDeptoOk_(ctx, d) { return (d === 'P' && tiene_(ctx, 'aprobarV')) || (d === 'B' && tiene_(ctx, 'ventasB')); }
-function recHoy_() { return Utilities.formatDate(new Date(), 'America/Costa_Rica', 'yyyy-MM-dd'); }
-
-function apiInteraRecuperacion(clave, paquete) {
-  return envolver_(function () {
-    var props = PropertiesService.getScriptProperties();
-    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
-    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
-    if (!paquete || (paquete.depto !== 'P' && paquete.depto !== 'B') || !paquete.datos || !Array.isArray(paquete.datos.fuga)) throw err_('DATOS');
-    var d = paquete.depto, txt = JSON.stringify(paquete.datos), partes = [];
-    for (var i = 0; i < txt.length; i += REC_PARTE) partes.push([d, String(partes.length), txt.slice(i, i + REC_PARTE)]);
-    var lock = bloquear_();
-    try {
-      var h = recDatosHoja_(), nf = h.getLastRow();
-      if (nf >= 2) {
-        var col = h.getRange(2, 1, nf - 1, 1).getValues();
-        for (var f = col.length - 1; f >= 0; f--) if (String(col[f][0]) === d) h.deleteRow(f + 2);
-      }
-      h.getRange(h.getLastRow() + 1, 1, partes.length, 3).setNumberFormat('@').setValues(partes);
-      props.setProperty('REC_INFO_' + d, JSON.stringify({ hoy: String(paquete.hoy || ''), ts: Date.now(), pc: String(paquete.pc || '').slice(0, 40),
-        partes: partes.length, nfuga: paquete.datos.fuga.length }));
-    } finally { lock.releaseLock(); }
-    return { ok: true, nfuga: paquete.datos.fuga.length };
-  });
-}
-
-/** Datos del día y gestión de un departamento ('P' o 'B'). */
-function apiRecuperacion(token, depto, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    var d = depto === 'B' ? 'B' : 'P';
-    if (!recDeptoOk_(ctx, d)) throw err_('SIN_PERMISO');
-    var props = PropertiesService.getScriptProperties();
-    var info = null; try { info = JSON.parse(props.getProperty('REC_INFO_' + d) || 'null'); } catch (e) { info = null; }
-    var h = recDatosHoja_(), nf = h.getLastRow(), partes = [];
-    if (nf >= 2) h.getRange(2, 1, nf - 1, 3).getValues().forEach(function (r) { if (String(r[0]) === d) partes.push([Number(r[1]), String(r[2])]); });
-    partes.sort(function (a, b) { return a[0] - b[0]; });
-    var ges = {}, hg = recGesHoja_(), ng = hg.getLastRow();
-    if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
-      if (String(r[1]) === d) { try { ges[String(r[2])] = JSON.parse(String(r[3]) || '{}'); } catch (e) {} }
-    });
-    // La lista «Dejaron de comprar con saldo pendiente» es solo para Gerencia: a Ventas no le llega.
-    var ger = tiene_(ctx, 'ajustes'), datos = partes.map(function (p) { return p[1]; }).join('');
-    if (datos && !ger) { try { var o = JSON.parse(datos); if (o.saldo) { delete o.saldo; if (o.kpi) { delete o.kpi.nsaldo; delete o.kpi.msaldo; } datos = JSON.stringify(o); } } catch (e) {} }
-    return { ok: true, depto: d, info: info, datos: datos, gestion: ges, gerencia: ger,
-      deptos: ['P', 'B'].filter(function (x) { return recDeptoOk_(ctx, x); }) };
-  });
-}
-
-/** Aprobaciones (solo Gerencia): todas las promociones propuestas en «Mercadería sin movimiento», de los dos departamentos. */
-function apiRecPromos(token, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
-    var out = [], hg = recGesHoja_(), ng = hg.getLastRow();
-    if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
-      var cod = String(r[2]); if (!/^a:/.test(cod)) return;
-      var g; try { g = JSON.parse(String(r[3]) || '{}'); } catch (e) { return; }
-      if (g.promo) out.push({ depto: String(r[1]), cod: cod, promo: g.promo });
-    });
-    return { ok: true, promos: out };
-  });
-}
-
-/** Gestión de un cliente: op = {depto, cod, nom, accion, valor}. Queda con el nombre de quién lo hizo. */
-function apiRecGestion(token, op, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    op = op || {};
-    var d = op.depto === 'B' ? 'B' : 'P';
-    if (!recDeptoOk_(ctx, d)) throw err_('SIN_PERMISO');
-    var esArt = /^a:/.test(String(op.cod || ''));
-    var cod = esArt ? 'a:' + String(op.cod).slice(2).replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 40) : String(op.cod || '').replace(/[^0-9]/g, '');
-    if (!cod || cod === 'a:') throw err_('DATOS');
-    var ger = tiene_(ctx, 'ajustes');
-    var q = ctx.actor || ctx.usuario || {}, quien = String(q.nombre || ''), hoy = recHoy_(), ac = String(op.accion || ''), v = op.valor;
-    var MOT = { '': 1, cerro: 1, competencia: 1, precio: 1, molesto: 1, otro: 1 };
-    var lock = bloquear_(), g;
-    try {
-      var h = recGesHoja_(), n = h.getLastRow(), fila = 0;
-      if (n >= 2) { var ks = h.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < ks.length; i++) if (String(ks[i][0]) === d + '|' + cod) { fila = i + 2; break; } }
-      g = {}; if (fila) { try { g = JSON.parse(String(h.getRange(fila, 4).getValue()) || '{}'); } catch (e) { g = {}; } }
-      if (ac === 'escribi') { g.notif = hoy; g.notifPor = quien; g.notifTs = Date.now(); g.veces = (g.veces || 0) + 1; }
-      else if (ac === 'deshacer') { delete g.notif; delete g.notifPor; delete g.notifTs; }
-      else if (ac === 'nota') { g.nota = String(v || '').slice(0, 500); g.notaPor = quien; g.notaFecha = hoy; }
-      else if (ac === 'notaTransito') { g.notaTransito = String(v || '').slice(0, 500); g.notaTransitoFecha = hoy; g.notaTransitoPor = quien; }
-      else if (ac === 'motivo') { if (!MOT[String(v || '')]) throw err_('DATOS'); g.motivo = String(v || ''); g.motivoPor = quien; if (!g.motivo) delete g.motivo; }
-      else if (ac === 'ignorar') { g.ign = true; g.ignPor = quien; g.ignFecha = hoy; }
-      else if (ac === 'restaurar') { delete g.ign; delete g.ignPor; delete g.ignFecha; }
-      // Mercadería sin movimiento (cod = 'a:' + código del artículo)
-      // El vendedor propone el precio; Gerencia acepta o rechaza.
-      else if (esArt && ac === 'promo') { var pv = v && typeof v === 'object' ? v : { precio: v }, pr = Math.round(Number(pv.precio));
-        if (!(pr > 0)) throw err_('DATOS'); if (g.promo && g.promo.estado === 'aprobada') throw err_('DATOS');
-        var inf = pv.info && typeof pv.info === 'object' ? pv.info : {};
-        g.promo = { estado: 'pedida', precio: pr, nota: String(pv.nota || '').slice(0, 200), por: quien, fecha: hoy, ts: Date.now(),
-          info: { a: String(inf.a || op.nom || '').slice(0, 80), costo: Number(inf.costo) || 0, pv: Number(inf.pv) || 0, q: Number(inf.q) || 0, d: inf.d == null ? null : Number(inf.d), v: Number(inf.v) || 0 } }; }
-      else if (esArt && ac === 'promoAprobar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
-        g.promo.estado = 'aprobada'; g.promo.resp = quien; g.promo.respFecha = hoy; }
-      else if (esArt && ac === 'promoRechazar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
-        g.promo.estado = 'rechazada'; g.promo.resp = quien; g.promo.respFecha = hoy; g.promo.motivo = String(v || '').slice(0, 200); }
-      else if (esArt && ac === 'promoQuitar') { if (!ger) throw err_('SIN_PERMISO'); delete g.promo; }
-      else if (esArt && ac === 'moviendo') { g.moviendo = hoy; g.movPor = quien; }
-      else if (esArt && ac === 'nomoviendo') { delete g.moviendo; delete g.movPor; }
-      else throw err_('DATOS');
-      var fila5 = [d + '|' + cod, d, cod, JSON.stringify(g), String(Date.now())];
-      if (fila) h.getRange(fila, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
-      else h.getRange(h.getLastRow() + 1, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
-    } finally { lock.releaseLock(); }
-    var TXT = { escribi: 'Le escribió al cliente', deshacer: 'Deshizo «le escribí»', nota: 'Nota del cliente', notaTransito: 'Nota del tránsito',
-      motivo: 'Motivo de fuga', ignorar: 'Ignoró al cliente', restaurar: 'Restauró al cliente',
-      promo: 'Pidió promoción', promoAprobar: 'Aprobó promoción', promoRechazar: 'Rechazó promoción', promoQuitar: 'Quitó la promoción',
-      moviendo: 'Marcó «ya se está moviendo»', nomoviendo: 'Deshizo «ya se está moviendo»' };
-    var det = esArt ? String(op.nom || cod.slice(2)).slice(0, 80) + ' (' + cod.slice(2) + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' + (ac === 'promo' ? ': propuso ₡' + (g.promo || {}).precio : ac === 'promoAprobar' ? ': ₡' + (g.promo || {}).precio : ac === 'promoRechazar' && v ? ': ' + String(v).slice(0, 120) : '')
-      : String(op.nom || ('cliente ' + cod)).slice(0, 80) + ' (#' + cod + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' +
-      (ac === 'nota' || ac === 'notaTransito' ? ': ' + String(v || '').slice(0, 200) : ac === 'motivo' ? ': ' + String(v || '—') : '');
-    anotarBitacora_([[esArt ? 'Mercadería sin movimiento' : 'Recuperación de clientes', TXT[ac], det, '']], ctx);
-    return { ok: true, cod: cod, gestion: g };
-  });
-}
-
-
-/* ======================= Centro de notificaciones =======================
- * Cada persona tiene sus avisos en la hoja «notif» (una fila por aviso). La cantidad sin leer se guarda en
- * caché por persona, para que apiEstado la devuelva sin leer la hoja.
- * Avisos de Alisto: una proforma en «Proformado» con más de 3 días hábiles (lunes a sábado) sin alistar le
- * avisa al vendedor asignado del cliente en Interakzion; otro aviso al pasar 7 días hábiles.
- */
-var NF_COLS = ['id', 'para', 'ts', 'tipo', 'clave', 'titulo', 'texto', 'leida', 'tab'];
-var NF_GUARDAR_DIAS = 60;
-var NF_TZ = 'America/Costa_Rica';
-function nfHoja_() {
-  var ss = libro_(), h = ss.getSheetByName('notif');
-  if (!h) {
-    h = ss.insertSheet('notif');
-    h.getRange(1, 1, 1, NF_COLS.length).setValues([NF_COLS]);
-    h.getRange('A:I').setNumberFormat('@');
-    try { h.hideSheet(); } catch (e) {}
-  }
-  return h;
-}
-function nfFilas_() {
-  var h = nfHoja_(), n = h.getLastRow();
-  if (n < 2) return [];
-  return h.getRange(2, 1, n - 1, NF_COLS.length).getValues().map(function (r, i) {
-    var o = { _fila: i + 2 };
-    NF_COLS.forEach(function (k, j) { o[k] = String(r[j] === null || r[j] === undefined ? '' : r[j]); });
-    o.ts = Number(o.ts) || 0; o.leida = Number(o.leida) || 0;
-    return o;
-  });
-}
-function nfClave_(p) { return p ? String(p._col || 'usuarios') + ':' + String(p.id) : ''; }
-function nfContar_(para, filas) {
-  var n = 0; (filas || nfFilas_()).forEach(function (f) { if (f.para === para && !f.leida) n++; });
-  CacheService.getScriptCache().put('nfc_' + para, String(n), 21600);
-  return n;
-}
-/** Cantidad sin leer (para apiEstado). Lee la caché; solo si no está, cuenta en la hoja. */
-function nfSinLeer_(ctx) {
-  var ks = [nfClave_(ctx.usuario)]; if (ctx.actor) ks.push(nfClave_(ctx.actor));
-  var c = CacheService.getScriptCache(), g = c.getAll(ks.map(function (k) { return 'nfc_' + k; })), n = 0, filas = null;
-  ks.forEach(function (k) {
-    var v = g['nfc_' + k];
-    if (v === null || v === undefined) { if (!filas) filas = nfFilas_(); v = nfContar_(k, filas); }
-    n += Number(v) || 0;
-  });
-  return n;
-}
-/** Agrega avisos: [{para, tipo, clave, titulo, texto, tab}]. No repite una clave que ya existe. */
-function nfAgregar_(lista, filas) {
-  if (!lista.length) return 0;
-  filas = filas || nfFilas_();
-  var hay = {}; filas.forEach(function (f) { if (f.clave) hay[f.clave] = true; });
-  var ts = Date.now(), filasN = [], tocadas = {};
-  lista.forEach(function (a) {
-    if (!a.para || (a.clave && hay[a.clave])) return;
-    if (a.clave) hay[a.clave] = true;
-    filasN.push(['n' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), a.para, String(ts), a.tipo || '', a.clave || '', a.titulo || '', a.texto || '', '', a.tab || '']);
-    tocadas[a.para] = true;
-  });
-  if (!filasN.length) return 0;
-  var h = nfHoja_();
-  h.getRange(h.getLastRow() + 1, 1, filasN.length, NF_COLS.length).setValues(filasN);
-  var todas = filas.concat(filasN.map(function (r) { return { para: r[1], leida: 0 }; }));
-  Object.keys(tocadas).forEach(function (k) { nfContar_(k, todas); });
-  return filasN.length;
-}
-/** Días hábiles (lunes a sábado) desde la fecha f (aaaammdd) hasta hoy, sin contar el día f. */
-function nfHabiles_(f, hoy) {
-  if (!/^\d{8}$/.test(f) || !/^\d{8}$/.test(hoy) || f >= hoy) return 0;
-  var d = new Date(Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8)));
-  var fin = new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(4, 6) - 1, +hoy.slice(6, 8))), n = 0;
-  while (d < fin) { d = new Date(d.getTime() + 864e5); if (d.getUTCDay() !== 0) n++; if (n > 400) break; }
-  return n;
-}
-function nfNormV_(s) {
-  return String(s || '').replace(/\s*\(.*\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
-    .replace(/[^A-Z ]+/g, ' ').trim().split(/\s+/).filter(function (x) { return x; });
-}
-var NF_NO_PERSONA = { BODEGA: 1, IMPOHOGAR: 1, INACTIVO: 1, PROSPECTO: 1, OTROS: 1 };
-/** Persona de la herramienta que corresponde a un vendedor de Interakzion, en ese departamento (o null). */
-function nfVendedor_(vend, depto, personas) {
-  var vt = nfNormV_(vend);
-  if (!vt.length || NF_NO_PERSONA[vt.join(' ')]) return null;
-  var perm = depto === 'P' ? 'aprobarV' : 'ventasB';
-  var cand = personas.filter(function (p) { return p.activo !== false && p.permisos && p.permisos[perm]; });
-  var igual = function (a, b) { return a === b || (a.length >= 4 && b.length >= 4 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); };
-  var c1 = cand.filter(function (p) { var pt = nfNormV_(p.nombre); return pt.length && igual(pt[0], vt[0]); });
-  if (c1.length > 1 && vt[1]) {
-    var c2 = c1.filter(function (p) { var pt = nfNormV_(p.nombre); return pt[1] && igual(pt[1], vt[1]); });
-    if (c2.length) c1 = c2;
-  }
-  return c1.length === 1 ? c1[0] : null;
-}
-/** Cada 10 minutos (con los avisos encendidos):
- *  - proformas en «Proformado» con más de 3 y de 7 días hábiles → aviso al vendedor asignado del cliente;
- *  - pedidos con prioridad de Ventas (urgente o para una hora): si pasó la hora y siguen en «Proformado» → aviso a quien
- *    la pidió; cuando quedan «Listo» (o facturados) → aviso a quien la pidió. */
-function nfAlisto_(lista) {
-  // Apagado hasta el lanzamiento a toda la empresa: Gerencia lo enciende con apiNotifActivar.
-  if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return;
-  var cache = CacheService.getScriptCache();
-  if (cache.get('nf_gen')) return;
-  cache.put('nf_gen', '1', 600);
-  var hoy = Utilities.formatDate(new Date(), NF_TZ, 'yyyyMMdd'), ahora = Date.now();
-  var porK = {}; (lista || []).forEach(function (x) { porK[x.d + '_' + x.n] = x; });
-  var tarde = (lista || []).map(function (x) {
-    var h = x.e === 'Proformado' ? nfHabiles_(x.f, hoy) : 0;
-    return { x: x, h: h, nivel: h > 7 ? 7 : h > 3 ? 3 : 0 };
-  }).filter(function (t) { return t.nivel; });
-  var filas = leerFilas_(HOJA), porCod = {}, rutas = {}, prios = [];
-  filas.forEach(function (f) {
-    if (f.col === 'clientes' && f.data && f.data.codigo) porCod[String(f.data.codigo)] = f.data;
-    if (f.col === 'config' && f.id === 'rutas') ((f.data || {}).rutas || []).forEach(function (r) { rutas[r.id] = r.nombre; });
-    if (f.col === 'aprob' && f.data && f.data.ventas && f.data.ventas.prio && f.data.ventas.prio.tipo) prios.push(f);
-  });
-  var personas = personas_(filas), avisos = [], sin = {};
-  tarde.forEach(function (t) {
-    var x = t.x, cod = (x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, ''), cl = porCod[cod];
-    var vend = cl && cl.iaVend, p = vend ? nfVendedor_(vend, x.d, personas) : null;
-    if (!p) { var k = (x.d === 'P' ? 'Perfumería' : 'Bodega') + ': ' + (vend || 'sin vendedor'); sin[k] = (sin[k] || 0) + 1; return; }
-    var nombre = (cl && cl.nombre) || x.nm || ('cliente ' + cod);
-    var ruta = cl && cl.ruta && rutas[cl.ruta] ? ' (ruta ' + rutas[cl.ruta] + ')' : '';
-    avisos.push({
-      para: nfClave_(p), tipo: 'alisto' + t.nivel, clave: 'al' + t.nivel + '|' + x.d + '|' + x.n, tab: 'alisto',
-      titulo: t.nivel === 7 ? 'Pedido con más de 7 días sin alistar' : 'Pedido atrasado en Alisto',
-      texto: 'El pedido ' + x.n + ' del cliente ' + nombre + ruta + ' sigue sin alistarse: lleva ' + t.h + ' días hábiles en «Proformado». Comuníquese con Dixon.'
-    });
-  });
-  // Prioridad de Ventas
-  prios.forEach(function (f) {
-    var a = f.data, pr = a.ventas.prio, x = porK[f.id];
-    if (!x || ahora - (Number(pr.ts) || 0) > 14 * 864e5) return;
-    var quien = personas.filter(function (p) { return String(p.id) === String(a.ventas.porId || ''); })[0];
-    if (!quien) return;
-    var cli = a.cliente || x.nm || '', est = String(x.e || '');
-    if (/^listo/i.test(est) || (x.fa && x.fa !== '0') || /factur/i.test(est)) {
-      avisos.push({ para: nfClave_(quien), tipo: 'prioListo', clave: 'prl|' + f.id + '|' + pr.ts, tab: 'aprobar',
-        titulo: 'Pedido listo', texto: 'Su pedido ' + x.n + ' de ' + cli + ' ya está listo en Alisto. Puede avisarle al cliente.' });
-      return;
-    }
-    var lim = prioLimite_(pr);
-    if (pr.tipo === 'hora' && lim && ahora > lim && est === 'Proformado') {
-      avisos.push({ para: nfClave_(quien), tipo: 'prioVencida', clave: 'prv|' + f.id + '|' + pr.ts, tab: 'aprobar',
-        titulo: 'Pasó la hora y no está alistado', texto: 'Pasó la hora (' + prioTxt_(pr) + ') y el pedido ' + x.n + ' de ' + cli + ' sigue sin alistarse en «Proformado». Comuníquese con Dixon.' });
-    }
-  });
-  // Logística: un cliente aprobado por Contabilidad que todavía tiene otros pedidos sin alistar
-  var logi = personas.filter(function (p) { return p.activo !== false && p.permisos && (p.permisos.mover || p.permisos.cerrar) && !p.permisos.ajustes; });
-  if (logi.length) filas.forEach(function (f) {
-    if (f.col !== 'aprob' || !f.data || !f.data.conta || f.data.conta.estado !== 'ok') return;
-    var a = f.data, ts = Number(a.conta.ts) || 0, dep = String(f.id).charAt(0);
-    if (ahora - ts > 2 * 864e5) return;
-    var cod = String(a.codigo || '').trim(); if (!cod) return;
-    var n = 0, est = {};
-    (lista || []).forEach(function (x) {
-      if (x.d !== dep || (x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, '') !== cod || x.d + '_' + x.n === f.id) return;
-      if (x.e !== 'Proformado' && x.e !== 'En Alisto') return;
-      n++; est[x.e] = (est[x.e] || 0) + 1;
-    });
-    if (!n) return;
-    var cli = a.cliente || ('cliente ' + cod), fe = a.ventas && a.ventas.fecha ? ' para el ' + String(a.ventas.fecha).slice(8, 10) + '/' + String(a.ventas.fecha).slice(5, 7) : '';
-    var det = Object.keys(est).map(function (e) { return est[e] + ' en «' + e + '»'; }).join(', ');
-    logi.forEach(function (p) {
-      avisos.push({ para: nfClave_(p), tipo: 'logPend', clave: 'lgp|' + nfClave_(p) + '|' + f.id + '|' + ts, tab: 'rutas',
-        titulo: 'Cliente aprobado con pedidos sin alistar',
-        texto: cli + ' fue aprobado' + fe + ' (pedido ' + (a.proforma || f.id.slice(2)) + '), pero tiene ' + n + ' pedido' + (n === 1 ? '' : 's') + ' esperando ser alistado' + (n === 1 ? '' : 's') + ' (' + det + '). Comuníquese con Dixon.' });
-    });
-  });
-  // Hoja de ruta: lo que Ventas anotó sin fecha y lleva más de 2 días sin cambiarse → aviso al vendedor que lo anotó
-  filas.forEach(function (f) {
-    if (f.col !== 'panel' || !f.data || f.data.tipo !== 'cli') return;
-    var v = f.data.ventas || {}, ts = Number(v.ts) || 0;
-    if (v.fecha || !(v.nota) || !ts || ahora - ts < 2 * 864e5 || ahora - ts > 30 * 864e5) return;
-    var vivo = (f.data.pf || []).some(function (k) { var x = porK[k]; return x && !(x.fa && x.fa !== '0') && !/factur/i.test(String(x.e || '')); });
-    if (!vivo) return;
-    var quien = personas.filter(function (p) { return String(p.id) === String(v.porId || ''); })[0];
-    if (!quien) return;
-    var cli = f.data.cliente || ('cliente ' + (f.data.codigo || ''));
-    avisos.push({ para: nfClave_(quien), tipo: 'hojaSinFecha', clave: 'hsf|' + f.id + '|' + ts, tab: 'aprobar',
-      titulo: 'Pedido sin fecha de salida', texto: 'Lo que anotó para ' + cli + ' en la Hoja de ruta lleva más de 2 días sin fecha. Póngale la fecha en que sale (Ventas y Contabilidad → Ruta → Editar detalle o proformas).' });
-  });
-  PropertiesService.getScriptProperties().setProperty('NF_SIN', JSON.stringify({ ts: Date.now(), sin: sin }));
-  if (!avisos.length) return;
-  var lock = bloquear_();
-  try { nfAgregar_(avisos); } finally { lock.releaseLock(); }
-}
-/** Hora límite de una prioridad «para una hora» (fecha aaaa-mm-dd + hora hh:mm, hora de Costa Rica), en milisegundos. */
-function prioLimite_(pr) {
-  if (!pr || pr.tipo !== 'hora' || !/^\d{4}-\d{2}-\d{2}$/.test(pr.fecha || '') || !/^\d{2}:\d{2}$/.test(pr.hora || '')) return 0;
-  return Date.parse(pr.fecha + 'T' + pr.hora + ':00-06:00') || 0;
-}
-function prioTxt_(pr) {
-  if (!pr) return '';
-  if (pr.tipo === 'urg') return 'urgente';
-  var h = +pr.hora.slice(0, 2), m = pr.hora.slice(3, 5), hoy = Utilities.formatDate(new Date(), NF_TZ, 'yyyy-MM-dd');
-  var t = (h % 12 || 12) + ':' + m + (h < 12 ? ' a. m.' : ' p. m.');
-  return 'antes de las ' + t + (pr.fecha && pr.fecha !== hoy ? ' del ' + pr.fecha.slice(8, 10) + '/' + pr.fecha.slice(5, 7) : '');
-}
-/** Personas de Alisto que reciben los avisos de prioridad (no Gerencia, para no llenarla de avisos). */
-function prioAlisto_(personas) {
-  return personas.filter(function (p) { return p.activo !== false && p.permisos && p.permisos.alisto && !p.permisos.ajustes; });
-}
-/** Avisos de la persona (y de quien entró con clave en esta pantalla): los últimos 100. */
-function apiNotif(token, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    var ks = {}; ks[nfClave_(ctx.usuario)] = ctx.usuario.nombre; if (ctx.actor) ks[nfClave_(ctx.actor)] = ctx.actor.nombre;
-    var lim = Date.now() - NF_GUARDAR_DIAS * 864e5;
-    var l = nfFilas_().filter(function (f) { return ks[f.para] !== undefined && f.ts >= lim; })
-      .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 100)
-      .map(function (f) { return { id: f.id, ts: f.ts, tipo: f.tipo, titulo: f.titulo, texto: f.texto, leida: f.leida, tab: f.tab, para: ks[f.para] }; });
-    return { ok: true, l: l, sinLeer: l.filter(function (f) { return !f.leida; }).length };
-  });
-}
-/** Marca avisos como leídos: ids = lista de id, o 'todas'. */
-function apiNotifLeer(token, ids, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    var ks = {}; ks[nfClave_(ctx.usuario)] = 1; if (ctx.actor) ks[nfClave_(ctx.actor)] = 1;
-    var todas = ids === 'todas', set = {}; if (!todas) (ids || []).forEach(function (i) { set[String(i)] = 1; });
-    var lock = bloquear_();
-    try {
-      var filas = nfFilas_(), h = nfHoja_(), ts = String(Date.now()), n = 0;
-      filas.forEach(function (f) {
-        if (!ks[f.para] || f.leida || !(todas || set[f.id])) return;
-        h.getRange(f._fila, 8).setValue(ts); f.leida = Number(ts); n++;
-      });
-      Object.keys(ks).forEach(function (k) { nfContar_(k, filas); });
-      // Limpieza: borra los avisos de más de 60 días (de abajo hacia arriba)
-      var lim = Date.now() - NF_GUARDAR_DIAS * 864e5;
-      filas.filter(function (f) { return f.ts && f.ts < lim; }).map(function (f) { return f._fila; }).sort(function (a, b) { return b - a; })
-        .forEach(function (r) { h.deleteRow(r); });
-      return { ok: true, n: n };
-    } finally { lock.releaseLock(); }
-  });
-}
-/** Para Gerencia: a quién le llegan los avisos de cada vendedor de Interakzion. */
-function apiNotifVendedores(token, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
-    var filas = leerFilas_(HOJA), personas = personas_(filas), cuenta = {};
-    filas.forEach(function (f) {
-      if (f.col !== 'clientes' || !f.data || !f.data.codigo) return;
-      var d = String(f.data.codigo).charAt(0) === 'P' ? 'P' : 'B', v = String(f.data.iaVend || '').trim();
-      var k = d + '|' + v; cuenta[k] = (cuenta[k] || 0) + 1;
-    });
-    var l = Object.keys(cuenta).map(function (k) {
-      var d = k.charAt(0), v = k.slice(2), p = v ? nfVendedor_(v, d, personas) : null;
-      return { depto: d, vendedor: v, clientes: cuenta[k], persona: p ? p.nombre : '' };
-    }).sort(function (a, b) { return a.depto.localeCompare(b.depto) || b.clientes - a.clientes; });
-    var sin = {}; try { sin = JSON.parse(PropertiesService.getScriptProperties().getProperty('NF_SIN') || '{}'); } catch (e) {}
-    return { ok: true, l: l, sin: sin };
-  });
-}
-/** Gerencia: enciende o apaga los avisos automáticos a los vendedores (si = true/false). Sin «si», solo dice cómo está. */
-function apiNotifActivar(token, si, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
-    var pr = PropertiesService.getScriptProperties();
-    if (si === true || si === false) pr.setProperty('NF_ACTIVO', si ? 'si' : 'no');
-    return { ok: true, activo: pr.getProperty('NF_ACTIVO') === 'si' };
-  });
-}
-/** Ventas marcó prioridad (urgente o para una hora): avisa a Alisto.
- *  info = { prio:{tipo,hora,fecha,ts}, nota, items:[{k:'P_44706', n:'44706', cliente:'…'}] } (lo manda la pantalla del vendedor). */
-function apiPrioAviso(token, info, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!(tiene_(ctx, 'aprobarV') || tiene_(ctx, 'ventasB') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'prio');
-    if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return { ok: true, avisos: 0, apagado: true };
-    info = info || {};
-    var pr = info.prio || {}, quien = (ctx.actor || ctx.usuario).nombre;
-    if (pr.tipo !== 'urg' && pr.tipo !== 'hora') return { ok: true, avisos: 0 };
-    var nota = iaTxt_(info.nota, 200), dest = prioAlisto_(personas_(leerFilas_(HOJA))), avisos = [];
-    (info.items || []).slice(0, 40).forEach(function (it) {
-      var k = iaTxt_(it.k, 20), n = iaTxt_(it.n, 20), cli = iaTxt_(it.cliente, 120);
-      if (!/^[PB]_/.test(k)) return;
-      dest.forEach(function (p) {
-        avisos.push({ para: nfClave_(p), tipo: pr.tipo === 'urg' ? 'prioUrg' : 'prioHora', clave: 'pr|' + nfClave_(p) + '|' + k + '|' + pr.ts, tab: 'alisto',
-          titulo: pr.tipo === 'urg' ? '🚨 Pedido urgente' : '🕓 Pedido con hora',
-          texto: 'Pedido ' + n + ' de ' + cli + ': ' + (pr.tipo === 'urg' ? 'urgente' : 'alistar ' + prioTxt_(pr)) + '. Lo pidió ' + quien + (nota ? ' · ' + nota : '') + '.' });
-      });
-    });
-    var lock = bloquear_();
-    try { return { ok: true, avisos: nfAgregar_(avisos) }; } finally { lock.releaseLock(); }
-  });
-}
-/** Dixon (Alisto) marca «Visto» un pedido con prioridad. Le avisa a quien lo pidió. */
-function apiAlistoVisto(token, k, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
-    var quien = ctx.actor || ctx.usuario;
-    var lock = bloquear_();
-    try {
-      var filas = leerFilas_(HOJA), f = filas.filter(function (x) { return x.col === 'aprob' && x.id === String(k); })[0];
-      if (!f || !f.data || !f.data.ventas || !f.data.ventas.prio) throw err_('NO_EXISTE', 'aprob');
-      var pr = f.data.ventas.prio, visto = { por: quien.nombre, porId: quien.id, ts: Date.now(), prioTs: pr.ts };
-      aplicarOps_([{ op: 'update', col: 'aprob', id: f.id, data: { visto: visto } }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
-      if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') === 'si') {
-        var v = personas_(filas).filter(function (p) { return String(p.id) === String(f.data.ventas.porId || ''); })[0];
-        if (v) nfAgregar_([{ para: nfClave_(v), tipo: 'prioVisto', clave: 'prvi|' + f.id + '|' + pr.ts, tab: 'aprobar',
-          titulo: 'Alisto ya vio su pedido', texto: quien.nombre + ' ya vio su pedido ' + (f.data.proforma || f.id.slice(2)) + ' de ' + (f.data.cliente || '') + ' (' + prioTxt_(pr) + ').' }]);
-      }
-      return { ok: true, visto: visto, rev: revActual_() };
-    } finally { lock.releaseLock(); }
-  });
-}
-/** Reporte de tiempos de alisto: pedidos registrados en Recibir entre desde y hasta (ms), con la hora en que pasaron a
- *  «En Alisto» (iaTa), a «Chequeo» (iaTc) y a «Listo» (iaTl), según Interakzion, y la hora del registro (recibido).
- *  Lo ven Alisto (Dixon), Reportes y Gerencia. Los pedidos de más de 45 días ya están archivados. */
-function apiTiemposAlisto(token, desde, hasta, actor) {
-  return envolver_(function () {
-    var ctx = contexto_(token, actor);
-    if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'reportes') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
-    desde = Number(desde) || (Date.now() - 864e5); hasta = Number(hasta) || Date.now();
-    var l = [];
-    leerFilas_(HOJA).forEach(function (f) {
-      if (f.col !== 'ordenes' || !f.data) return;
-      var d = f.data, r = Number(d.recibido) || 0;
-      if (r < desde || r > hasta || d.ejemplo) return;
-      l.push({ id: f.id, p: String(d.proforma || ''), d: d.depto || (/^P\d/.test(String(d.clienteCodigo || '')) ? 'P' : 'B'), cli: d.cliente || '',
-        al: d.alistador || '', r: r, ta: Number(d.iaTa) || 0, tc: Number(d.iaTc) || 0, tl: Number(d.iaTl) || 0, cj: Number(d.bultos) || 0 });
-    });
-    l.sort(function (a, b) { return b.r - a.r; });
-    return { ok: true, l: l };
-  });
-}
 /**
  * Despacho y Rutas · Grupo IMPOHOGAR
  * Servidor en Google Apps Script. Guarda todo en la hoja de cálculo donde está instalado.
@@ -2082,7 +1183,7 @@ function aplicarOps_(ops, ctx, filas) {
   filas = filas || leerFilas_(HOJA);
   var idx = {};
   filas.forEach(function (f) { idx[f.col + '\u0001' + f.id] = f; });
-  var cambios = [], borrar = [], tocaPersonas = false, bit = [];
+  var cambios = [], borrar = [], tocaPersonas = false, bit = [], avisos = [];
   ops.forEach(function (o) {
     var col = String(o && o.col || ''), id = String(o && o.id || '');
     if (COLECCIONES.indexOf(col) < 0) throw err_('COLECCION');
@@ -2118,6 +1219,7 @@ function aplicarOps_(ops, ctx, filas) {
     } else throw err_('OP');
     if (esPersona_(col)) data = procesarSecretos_(col, id, data, idx);
     if (col === 'ordenes' && !prev) { try { copiarAprob_(data, idx); } catch (ec) { console.error(ec); } }
+    if (col === 'aprob') { try { avisosAprob_(id, prev ? prev.data : null, data, idx, avisos); } catch (ea) { console.error(ea); } }
     try { bit = bit.concat(describir_(col, o.op, prev ? prev.data : null, data, o.data, idx, id)); } catch (eb) { console.error(eb); }
     var nuevo = { col: col, id: id, data: data, fila: prev ? prev.fila : null };
     idx[k] = nuevo;
@@ -2146,6 +1248,34 @@ function aplicarOps_(ops, ctx, filas) {
   subirRev_();
   if (tocaPersonas) subirVersionPersonas_();
   try { anotarBitacora_(bit, ctx); } catch (eb) { console.error(eb); }
+  if (avisos.length) { try { nfAgregar_(avisos); } catch (en) { console.error(en); } }
+}
+
+/** Avisos del flujo al cambiar una ficha de aprobación:
+ *  - Contabilidad la aprueba y ya tiene alistador → al alistador le sale que ya puede alistarla;
+ *  - Ventas la marca urgente o de retiro a una hora y Contabilidad aún no la aprueba → aviso a Contabilidad. */
+function avisosAprob_(id, pd, d, idx, avisos) {
+  pd = pd || {};
+  var antes = (pd.conta || {}).estado || '', ahora = (d.conta || {}).estado || '';
+  var gente = null, pers = function () { if (!gente) gente = personas_(Object.keys(idx).map(function (k) { return idx[k]; })).filter(function (x) { return x.activo !== false; }); return gente; };
+  var etq = 'la proforma ' + (d.proforma || id.slice(2)) + (d.cliente ? ' de ' + d.cliente : '');
+  if (ahora === 'ok' && antes !== 'ok') {
+    var al = idx['alistos\u0001' + id];
+    var as = al && al.data.asig, hecho = al && al.data.alisto && al.data.alisto.estado === 'hecho';
+    if (as && !hecho) {
+      var p = pers().filter(function (x) { return String(x.id) === String(as.id); })[0];
+      if (p) avisos.push({ para: nfClave_(p), tipo: 'alAsig', clave: 'alok|' + id + '|' + (d.conta.ts || ''), tab: 'alistar', titulo: 'Ya puede alistar un pedido',
+        texto: 'Contabilidad aprobó ' + etq + '. Ya le aparece en Alisto.' });
+    }
+  }
+  var pa = ((pd.ventas || {}).prio || {}).tipo || '', pb = ((d.ventas || {}).prio || {}).tipo || '';
+  if (pb && pb !== pa && ahora !== 'ok') {
+    var pr = d.ventas.prio, que = pb === 'urg' ? 'URGENTE' : 'para retirar' + (pr.hora ? ' a las ' + pr.hora : '') + (pr.fecha ? ' (' + pr.fecha.slice(8) + '/' + pr.fecha.slice(5, 7) + ')' : '');
+    pers().filter(function (x) { return tieneP_(x, 'aprobarC') || COD_AVISO_A.indexOf(String(x.usuario || '').toLowerCase()) >= 0; }).forEach(function (x) {
+      avisos.push({ para: nfClave_(x), tipo: 'contaUrg', clave: 'curg|' + id + '|' + pb + '|' + nfClave_(x), tab: 'aprobar', titulo: 'Pedido ' + (pb === 'urg' ? 'urgente' : 'de retiro') + ' por aprobar',
+        texto: (d.ventas.por || 'Ventas') + ' marcó ' + etq + ' ' + que + '. Apruébelo de primero para que se pueda alistar.' });
+    });
+  }
 }
 
 /**
@@ -2322,6 +1452,12 @@ function estadoCompleto_(filas) {
     if (f.col === 'devgar' && (d.anulado || (d.original && d.merc)) && Math.max(Number(d.ts) || 0, Number((d.original || {}).ts) || 0, Number((d.merc || {}).ts) || 0) < hace150) return;
     out[f.col][f.id] = d;
   });
+  // Flujo correcto (dic 2026): el alistador solo alista lo que Contabilidad ya aprobó → cada ficha lleva «conta»
+  var retCod = {};
+  Object.keys(out.clientes).forEach(function (id) { var c = out.clientes[id]; if (c.retenido && c.codigo) retCod[String(c.codigo)] = true; });
+  Object.keys(out.alistos).forEach(function (id) {
+    out.alistos[id] = Object.assign({}, out.alistos[id], { conta: contaAlisto_(out.aprob[id], out.alistos[id], retCod) });
+  });
   var cs = Object.keys(out.cierres).map(function (k) { return [k, out.cierres[k]]; })
     .sort(function (a, b) { return (b[1].fecha || 0) - (a[1].fecha || 0); });
   out.cierres = {};
@@ -2391,9 +1527,12 @@ function filtrarPara_(e, ctx) {
       var a = e.aprob[id];
       if (!depOk(a.dep)) {
         // Alisto (Dixon) solo ve la prioridad que pidió Ventas (urgente o para una hora) y si ya la vio
-        if (alisto && a.ventas && a.ventas.prio && a.ventas.prio.tipo) {
+        // y si Contabilidad ya la aprobó (para asignar sabiendo qué se puede alistar)
+        if (alisto) {
+          var pr = a.ventas && a.ventas.prio && a.ventas.prio.tipo;
           e.aprob[id] = { dep: a.dep, proforma: a.proforma, codigo: a.codigo, cliente: a.cliente, visto: a.visto,
-            ventas: { prio: a.ventas.prio, nota: a.ventas.nota || '', por: a.ventas.por || '', ts: a.ventas.ts } };
+            conta: a.conta ? { estado: a.conta.estado } : null,
+            ventas: pr ? { prio: a.ventas.prio, nota: a.ventas.nota || '', por: a.ventas.por || '', ts: a.ventas.ts } : null };
           return;
         }
         delete e.aprob[id]; return;
@@ -3265,6 +2404,22 @@ function alIa_(id) {
   return (d.p || []).filter(function (x) { return x.d === dep && String(x.n) === n; })[0] || null;
 }
 function alFicha_(filas, id) { return filas.filter(function (x) { return x.col === 'alistos' && x.id === id; })[0] || null; }
+/** Estado de Contabilidad de una proforma para Alisto: 'ok' (aprobada), 'ret' (retenida o cliente retenido) o 'pend'. */
+function contaAlisto_(ap, al, retCod) {
+  var cod = String((ap && ap.codigo) || (al && al.codigo) || '');
+  if (cod && retCod[cod]) return 'ret';
+  var e = ap && ap.conta && ap.conta.estado;
+  return e === 'ok' ? 'ok' : e === 'retenido' ? 'ret' : 'pend';
+}
+function contaAlistoFilas_(filas, id) {
+  var ap = null, al = null, retCod = {};
+  filas.forEach(function (f) {
+    if (f.col === 'aprob' && f.id === id) ap = f.data;
+    else if (f.col === 'alistos' && f.id === id) al = f.data;
+    else if (f.col === 'clientes' && f.data.retenido && f.data.codigo) retCod[String(f.data.codigo)] = true;
+  });
+  return contaAlisto_(ap, al, retCod);
+}
 function alVendedor_(filas, a, personas) {
   if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return null;   // avisos a vendedores: hasta el lanzamiento
   var cod = (a.dep === 'P' ? 'P' : '') + String(a.codigo || '').replace(/\.0+$/, '');
@@ -3296,7 +2451,7 @@ function apiAlistoAsignar(token, id, pid, actor) {
       // Si cambia de alistador antes de terminar, el alisto empieza de nuevo
       if (data.alisto && data.alisto.estado !== 'hecho' && (!asig || String((a.asig || {}).id) !== String(asig.id))) delete data.alisto;
       aplicarOps_([{ op: 'set', col: 'alistos', id: id, data: data }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
-      if (p) { try { nfAgregar_([{ para: nfClave_(p), tipo: 'alAsig', clave: 'alas|' + id + '|' + asig.ts, tab: 'alistar', titulo: 'Le asignaron un pedido',
+      if (p && contaAlistoFilas_(filas, id) === 'ok') { try { nfAgregar_([{ para: nfClave_(p), tipo: 'alAsig', clave: 'alas|' + id + '|' + asig.ts, tab: 'alistar', titulo: 'Le asignaron un pedido',
         texto: quien.nombre + ' le asignó alistar la proforma ' + data.proforma + (data.cliente ? ' de ' + data.cliente : '') + '.' }]); } catch (en) { console.error(en); } }
       return { ok: true, rev: revActual_() };
     } finally { lock.releaseLock(); }
@@ -3317,6 +2472,7 @@ function apiAlistoMarcar(token, id, datos, actor) {
       var a = prev.data;
       if (String(a.asig.id) !== String(quien.id) && !tiene_(ctx, 'ajustes')) throw err_('NO_ES_SUYO', a.asig.nombre);
       if (a.alisto && a.alisto.estado === 'hecho') throw err_('YA_ALISTADO');
+      if (!tiene_(ctx, 'ajustes')) { var ce = contaAlistoFilas_(filas, id); if (ce !== 'ok') throw err_(ce === 'ret' ? 'CONTA_RET' : 'CONTA_PEND'); }
       var lineas = alDetalle_(id); if (!lineas || !lineas.length) throw err_('SIN_DETALLE');
       var ahora = Date.now(), validos = {}, marcas = {}, viejas = (a.alisto && a.alisto.marcas) || {};
       lineas.forEach(function (l) { validos[l[0]] = l; });
@@ -3449,6 +2605,1309 @@ function apiRechequeo(token, id, datos, actor) {
     } finally { lock.releaseLock(); }
   });
 }
+/* ======================= Enlace con Interakzion =======================
+ * Un programa en una computadora de la empresa (el «agente») lee cada minuto las
+ * proformas de Interakzion (Bodega y Perfumería) y las manda aquí.
+ * La herramienta las usa para llenar sola el cliente al escribir la proforma
+ * y, después, para el panel de Alisto.
+ *
+ * La clave del agente queda guardada sola en Propiedades del script (INTERA_CLAVE) la primera
+ * vez que el agente envía datos. Para cambiar de computadora o de clave, ejecute olvidarClaveAgente.
+ */
+
+var IA_TROZO = 90000;      // tamaño de cada pedazo en la caché (máx. 100 KB por valor)
+var IA_VIDA = 21600;       // 6 horas
+
+function apiInteraSync(clave, paquete) {
+  return envolver_(function () {
+    var props = PropertiesService.getScriptProperties();
+    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
+    var dada = String(clave || '').trim();
+    // La primera vez, el agente deja registrada su clave (larga y al azar). Después solo él puede enviar.
+    if (!k && dada.length >= 32) { props.setProperty('INTERA_CLAVE', dada); k = dada; }
+    if (!k || dada !== k) throw err_('SIN_PERMISO', 'agente');
+    if (!paquete || !Array.isArray(paquete.p)) throw err_('DATOS');
+    if (paquete.p.length > 20000) throw err_('LOTE_GRANDE');
+    var lista = paquete.p.map(function (x) {
+      return {
+        n: String(x.n || '').replace(/^0+/, ''),
+        d: x.d === 'P' ? 'P' : 'B',
+        c: String(x.c || ''),
+        nm: String(x.nm || '').slice(0, 80),
+        e: String(x.e || '').slice(0, 20),
+        f: String(x.f || '').slice(0, 8),
+        h: String(x.h || '').slice(0, 8),
+        cj: Number(x.cj) || 0,
+        fa: String(x.fa || '').replace(/\.0+$/, '').replace(/^0+/, '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 20),
+        mo: Math.round(Number(x.mo) || 0),
+        pl: (x.pl === '' || x.pl === null || x.pl === undefined || isNaN(Number(x.pl))) ? -1 : Math.max(0, Math.round(Number(x.pl)))
+      };
+    }).filter(function (x) { return x.n; });
+    var txt = JSON.stringify({ ts: Date.now(), p: lista });
+    var c = CacheService.getScriptCache(), o = {}, n = Math.ceil(txt.length / IA_TROZO) || 1;
+    for (var i = 0; i < n; i++) o['ia_' + i] = txt.slice(i * IA_TROZO, (i + 1) * IA_TROZO);
+    o['ia_n'] = String(n);
+    c.putAll(o, IA_VIDA);
+    props.setProperty('INTERA_ULT', JSON.stringify({ ts: Date.now(), n: lista.length, pc: String(paquete.pc || '').slice(0, 60) }));
+    try { iaHistorial_(lista); } catch (eh) { console.error(eh); }
+    try { nfAlisto_(lista); } catch (en) { console.error(en); }
+    try { nfConta2h_(lista); } catch (en2) { console.error(en2); }
+    var fac = null;
+    try { fac = iaFacturar_(lista); } catch (ef) { console.error(ef); fac = { error: String(ef && ef.message || ef) }; }
+    return { ok: true, n: lista.length, fac: fac };
+  });
+}
+
+/* ---- Historial de estados: Interakzion no guarda a qué hora cambia cada proforma; aquí se anota ----
+ * Por proforma (d|n): [estado actual, desde cuándo está en ese estado, cuándo empezó el alisto, cuándo quedó lista, cuándo empezó el chequeo].
+ * 0 = no se sabe (la proforma ya estaba así cuando se empezó a anotar). Se guarda en la hoja «ia_hist». */
+var IA_HIST_CELDA = 45000;
+function iaHistHoja_() {
+  var ss = libro_(), h = ss.getSheetByName('ia_hist');
+  if (!h) { h = ss.insertSheet('ia_hist'); try { h.hideSheet(); } catch (e) {} }
+  return h;
+}
+function iaHistLeer_() {
+  var h = iaHistHoja_(), n = h.getLastRow();
+  if (!n) return {};
+  var s = h.getRange(1, 1, n, 1).getValues().map(function (r) { return String(r[0] || ''); }).join('');
+  try { return JSON.parse(s || '{}') || {}; } catch (e) { return {}; }
+}
+function iaHistGuardar_(m) {
+  var h = iaHistHoja_(), s = JSON.stringify(m), filas = [];
+  for (var i = 0; i < s.length; i += IA_HIST_CELDA) filas.push([s.slice(i, i + IA_HIST_CELDA)]);
+  if (!filas.length) filas.push(['{}']);
+  h.clearContents();
+  h.getRange(1, 1, filas.length, 1).setNumberFormat('@').setValues(filas);
+}
+function iaCreada_(x) {
+  var f = String(x.f || ''), hh = String(x.h || '00:00:00');
+  if (f.length !== 8) return 0;
+  var d = new Date(Number(f.slice(0, 4)), Number(f.slice(4, 6)) - 1, Number(f.slice(6, 8)), Number(hh.slice(0, 2)) || 0, Number(hh.slice(3, 5)) || 0, Number(hh.slice(6, 8)) || 0);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+function iaHistorial_(lista) {
+  var viejo = iaHistLeer_(), nuevo = {}, ahora = Date.now(), cambio = false;
+  var prim = !Object.keys(viejo).length;
+  lista.forEach(function (x) {
+    var k = x.d + '|' + x.n, e = String(x.e || ''), r = viejo[k];
+    var alisto = !/^proformad/i.test(e), lista_ = /^(listo|factur)/i.test(e) || (x.fa && x.fa !== '0');
+    if (!r) {
+      // Primera vez que se ve. En «Proformado» su inicio es la hora de creación.
+      // Si ya venía en otro estado: al empezar a anotar (prim) no se sabe (0); después, es de este minuto.
+      var t = prim ? 0 : ahora;
+      if (/^proformad/i.test(e)) r = [e, iaCreada_(x) || t, 0, 0, 0];
+      else r = [e, t, alisto ? t : 0, lista_ ? t : 0, /chequeo/i.test(e) ? t : 0];
+      cambio = true;
+    } else if (r[0] !== e) {
+      // El alisto empieza al salir de «Proformado»; queda lista al llegar a «Listo»/facturada.
+      var antesProf = /^proformad/i.test(r[0]), antesLista = /^(listo|factur)/i.test(r[0]);
+      var antesCheq = /chequeo/i.test(r[0]);
+      r = [e, ahora, r[2] || (alisto && antesProf ? ahora : 0), r[3] || (lista_ && !antesLista ? ahora : 0), r[4] || (/chequeo/i.test(e) && !antesCheq && !antesLista ? ahora : 0)];
+      cambio = true;
+    }
+    nuevo[k] = r;
+  });
+  // Si el agente manda una lista incompleta (menos de la mitad), no se borra lo anotado.
+  var nv = Object.keys(viejo).length;
+  if (lista.length < nv * 0.5) Object.keys(viejo).forEach(function (k) { if (!nuevo[k]) nuevo[k] = viejo[k]; });
+  if (Object.keys(viejo).length !== Object.keys(nuevo).length) cambio = true;
+  if (cambio) iaHistGuardar_(nuevo);
+}
+
+function interaLeer_() {
+  var c = CacheService.getScriptCache();
+  var n = Number(c.get('ia_n')) || 0;
+  if (!n) return null;
+  var ks = [];
+  for (var i = 0; i < n; i++) ks.push('ia_' + i);
+  var g = c.getAll(ks), s = '';
+  for (var j = 0; j < n; j++) { if (g['ia_' + j] == null) return null; s += g['ia_' + j]; }
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+/** Lista de proformas recientes de Interakzion (para Recibir y Alisto). */
+function apiInteraIndice(token, actor) {
+  return envolver_(function () {
+    var d = interaLeer_();
+    var ult = {};
+    try { ult = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_ULT') || '{}'); } catch (e) {}
+    var ctx = contexto_(token, actor);
+    var p = d ? d.p : [];
+    var verDinero = ['montos', 'facturar', 'liquidar', 'aprobarV', 'ventasB', 'aprobarC', 'ajustes', 'mover', 'cerrar'].some(function (k) { return tiene_(ctx, k); });
+    // Un vendedor (sin otras tareas) solo recibe las proformas de su departamento.
+    var soloVend = !['registrar', 'devoluciones', 'alisto', 'mover', 'cerrar', 'entregar', 'cargar', 'chofer', 'facturar', 'liquidar', 'aprobarC', 'ajustes', 'reportes', 'inventario'].some(function (k) { return tiene_(ctx, k); });
+    if (soloVend) {
+      var deps = { P: tiene_(ctx, 'aprobarV'), B: tiene_(ctx, 'ventasB') };
+      p = p.filter(function (x) { return deps[x.d]; });
+    }
+    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, e: x.e, f: x.f, h: x.h, cj: x.cj }; });
+    var hi = {};
+    try { hi = iaHistLeer_(); } catch (eh) { hi = {}; }
+    p = p.map(function (x) { var r = hi[x.d + '|' + x.n]; return r ? Object.assign({}, x, { te: r[1] || 0, ta: r[2] || 0, tl: r[3] || 0, tc: r[4] || 0 }) : x; });
+    return { ok: true, ts: d ? d.ts : 0, p: p, ult: ult.ts || 0, pc: ult.pc || '' };
+  });
+}
+
+/** Ejecútela desde el editor solo si hay que instalar el agente con otra clave. */
+function olvidarClaveAgente() {
+  PropertiesService.getScriptProperties().deleteProperty('INTERA_CLAVE');
+  return 'Listo: el próximo agente que envíe datos queda registrado.';
+}
+
+/* ======================= Facturación desde Interakzion =======================
+ * Con cada envío del agente, los pedidos que están en Despacho se ponen al día con Interakzion:
+ *  - Monto de la proforma (total con impuesto), aunque todavía no esté facturada.
+ *  - Cuando Interakzion la factura: número de factura, condición (contado si el plazo es 0, crédito
+ *    si es 1 o más, según cuentas por cobrar) y la marca de facturada en su ruta cerrada.
+ * Esos datos quedan bloqueados en Despacho (iaFac / iaMon / iaCond): solo se escriben a mano si el
+ * agente lleva más de IA_LIBRE_MIN minutos sin reportarse.
+ */
+var IA_LIBRE_MIN = 10;
+var IA_QUIEN = { id: 'interakzion', nombre: 'Interakzion (automático)' };
+
+function iaAgenteVivo_() {
+  try {
+    var u = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_ULT') || '{}');
+    return !!u.ts && (Date.now() - u.ts) < IA_LIBRE_MIN * 60000;
+  } catch (e) { return false; }
+}
+
+function iaFacturar_(lista) {
+  var mapa = {};
+  lista.forEach(function (x) { if (x.n) (mapa[x.n] = mapa[x.n] || []).push(x); });
+  var lock = bloquear_();
+  try {
+    var filas = leerFilas_(HOJA);
+    var ordenes = [], cierres = {};
+    filas.forEach(function (f) {
+      if (f.col === 'ordenes' && f.data && f.data.proforma) ordenes.push(f);
+      else if (f.col === 'cierres' && f.data) cierres[f.id] = f.data;
+    });
+    if (!ordenes.length) return { revisados: 0, cambios: 0 };
+    var ops = [], facturadas = {}, ahora = Date.now();
+    ordenes.forEach(function (f) {
+      var o = f.data;
+      if (o.estado === 'cancelada' || o.ejemplo) return;
+      var num = String(o.proforma).trim().replace(/^0+/, '');
+      var hits = mapa[num] || [];
+      if (!hits.length) return;
+      var dep = o.depto === 'P' || o.depto === 'B' ? o.depto : (/^P\d/.test(String(o.clienteCodigo || '')) ? 'P' : (/^\d/.test(String(o.clienteCodigo || '')) ? 'B' : ''));
+      var x = null;
+      if (dep) x = hits.filter(function (h) { return h.d === dep; })[0] || null;
+      else if (hits.length === 1) x = hits[0];
+      if (!x) return;
+      var codIa = (x.d === 'P' ? 'P' : '') + String(x.c || '');
+      if (o.clienteCodigo && codIa && String(o.clienteCodigo) !== codIa) return;   // misma proforma, otro cliente: no tocar
+      var u = {};
+      if (x.mo > 0 && (Number(o.monto) !== x.mo || !o.iaMon)) { u.monto = x.mo; u.iaMon = true; }
+      if (x.fa && x.fa !== '0') {
+        if (String(o.factura || '') !== x.fa || !o.iaFac) { u.factura = x.fa; u.iaFac = true; if (String(o.factura || '') !== x.fa) { u.facturaTs = ahora; u.facturaPor = IA_QUIEN.nombre; } }
+        if (x.pl >= 0) {
+          var cond = x.pl > 0 ? 'credito' : 'contado';
+          if (o.condicion !== cond || !o.iaCond || Number(o.plazo) !== x.pl) { u.condicion = cond; u.plazo = x.pl; u.iaCond = true; }
+        }
+        // Facturada en Interakzion = ya se aprobó: queda autorizada para despacho
+        if (!(o.conta && o.conta.estado === 'ok')) u.conta = { estado: 'ok', motivo: '', por: IA_QUIEN.nombre, porId: IA_QUIEN.id, ts: ahora, auto: true, nota: 'Facturada en Interakzion' };
+        if (o.cierreId) (facturadas[o.cierreId] = facturadas[o.cierreId] || []).push(f.id);
+      }
+      if (Object.keys(u).length) ops.push({ op: 'update', col: 'ordenes', id: f.id, data: u });
+    });
+    Object.keys(facturadas).forEach(function (cid) {
+      var c = cierres[cid];
+      if (!c || c.estado === 'despachado' || !Array.isArray(c.items)) return;
+      var fa = Object.assign({}, c.facturadas || {}), cambio = false;
+      facturadas[cid].forEach(function (oid) { if (!fa[oid]) { fa[oid] = true; cambio = true; } });
+      if (!cambio) return;
+      var todas = c.items.every(function (i) { return fa[i.id]; });
+      ops.push({ op: 'update', col: 'cierres', id: cid, data: { facturadas: fa, estado: todas ? 'facturado' : 'por_facturar' } });
+    });
+    if (ops.length) aplicarOps_(ops, { sistema: true, quien: IA_QUIEN }, filas);
+    return { revisados: ordenes.length, cambios: ops.length };
+  } finally { lock.releaseLock(); }
+}
+
+/* ======================= Clientes desde Interakzion =======================
+ * El agente manda la lista de clientes de Interakzion (Bodega y Perfumería) cuando cambia la tabla
+ * de clientes. Aquí se mantiene Despacho al día SIN pisar lo que se arregló a mano en la herramienta:
+ *  - Cliente de Interakzion que no está en Despacho y ya tiene una proforma reciente:
+ *    se crea con ruta sugerida por cantón/dirección (rutaAuto), para que Carlos la revise.
+ *  - Nombre, teléfono o dirección que CAMBIAN en Interakzion: se actualizan en Despacho.
+ *    Lo que solo se cambió en Despacho (y no en Interakzion) se respeta.
+ *  - Teléfono o dirección vacíos en Despacho: se llenan con lo de Interakzion si es un dato válido.
+ * Nunca borra clientes ni cambia rutas ni condición de pago de los que ya existen.
+ */
+
+function apiInteraClientes(clave, paquete) {
+  return envolver_(function () {
+    var k = String(PropertiesService.getScriptProperties().getProperty('INTERA_CLAVE') || '').trim();
+    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
+    if (!paquete || !Array.isArray(paquete.c)) throw err_('DATOS');
+    if (paquete.c.length > 20000) throw err_('LOTE_GRANDE');
+    var lock = bloquear_();
+    try {
+      var filas = leerFilas_(HOJA);
+      var rutas = [], porCod = {}, nombres = {};
+      filas.forEach(function (f) {
+        if (f.col === 'config' && f.id === 'rutas') rutas = ((f.data || {}).rutas || []).map(function (r) { return r.id; });
+        if (f.col === 'clientes' && f.data && f.data.codigo) {
+          porCod[String(f.data.codigo)] = f;
+          nombres[iaNorm_(String(f.data.nombre || '').replace(/\s*\(.*\)\s*$/, ''))] = true;
+        }
+      });
+      // Clientes con proformas recientes (lo que manda el agente cada minuto)
+      var conProforma = {};
+      var ia = interaLeer_();
+      ((ia && ia.p) || []).forEach(function (x) { if (x.c) conProforma[(x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, '')] = true; });
+      var ops = [], nuevos = 0, cambiados = 0;
+      paquete.c.forEach(function (x) {
+        var cod = String(x.k || '').trim();
+        if (!/^P?\d+$/.test(cod)) return;
+        var nm = iaTxt_(x.nm, 120), tel = iaTel_(x.t), dir = iaDir_(x.d1, x.d2);
+        var ve = iaTxt_(x.ve, 60);
+        if (!nm) return;
+        var f = porCod[cod];
+        if (!f) {
+          if (!conProforma[cod]) return;   // se agrega cuando tiene una proforma reciente
+          var nombre = nm;
+          if (nombres[iaNorm_(nm)]) nombre = nm + (cod.charAt(0) === 'P' ? ' (Perfumería)' : ' (N.º ' + cod + ')');
+          nombres[iaNorm_(nm)] = true;
+          var ruta = iaRuta_(x.z, dir, rutas);
+          var d = { codigo: cod, nombre: nombre, ruta: ruta, condicion: 'contado', direcciones: dir ? [{ direccion: dir, link: '', local: 'Principal' }] : [],
+            iaNombre: nm, iaTel: tel, iaDir: dir };
+          if (ve) d.iaVend = ve;
+          if (ruta) d.rutaAuto = true;
+          if (tel) d.telefono = tel;
+          ops.push({ op: 'set', col: 'clientes', id: 'c' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), data: d });
+          nuevos++;
+          return;
+        }
+        var c = f.data, u = {};
+        // Nombre: solo si cambió en Interakzion desde la última vez (se respeta el que se puso a mano en Despacho)
+        if (c.iaNombre === undefined) u.iaNombre = nm;
+        else if (nm !== c.iaNombre) {
+          var suf = (String(c.nombre || '').match(/\s*\((Perfumer[ií]a|N\.º[^)]*)\)\s*$/) || [''])[0];
+          u.nombre = nm + suf; u.iaNombre = nm;
+        }
+        // Teléfono
+        if (tel) {
+          if (!String(c.telefono || '').trim()) { u.telefono = tel; u.iaTel = tel; }
+          else if (c.iaTel === undefined) u.iaTel = tel;
+          else if (tel !== c.iaTel) { if (iaDig_(c.telefono) === iaDig_(c.iaTel)) u.telefono = tel; u.iaTel = tel; }
+        }
+        // Dirección principal
+        if (dir) {
+          var ds = Array.isArray(c.direcciones) ? c.direcciones : [];
+          var d0 = ds[0] && String(ds[0].direccion || '').trim();
+          if (!ds.length || !d0) {
+            var nd = ds.length ? ds.slice() : [{ link: '', local: 'Principal' }];
+            nd[0] = Object.assign({}, nd[0], { direccion: dir });
+            u.direcciones = nd; u.iaDir = dir;
+          } else if (c.iaDir === undefined) u.iaDir = dir;
+          else if (dir !== c.iaDir) {
+            if (iaNorm_(d0) === iaNorm_(c.iaDir)) { var nd2 = ds.slice(); nd2[0] = Object.assign({}, nd2[0], { direccion: dir }); u.direcciones = nd2; }
+            u.iaDir = dir;
+          }
+        }
+        // Vendedor asignado en Interakzion (solo si el agente lo manda: versión 4.7 en adelante)
+        if (x.ve !== undefined && ve !== String(c.iaVend || '')) u.iaVend = ve;
+        if (Object.keys(u).length) {
+          ops.push({ op: 'update', col: 'clientes', id: f.id, data: u });
+          if (u.nombre || u.telefono || u.direcciones) cambiados++;
+        }
+      });
+      for (var i = 0; i < ops.length; i += 300) {
+        aplicarOps_(ops.slice(i, i + 300), { sistema: true, quien: { id: 'interakzion', nombre: 'Interakzion (automático)' } });
+      }
+      PropertiesService.getScriptProperties().setProperty('INTERA_CLI_ULT', JSON.stringify({ ts: Date.now(), n: paquete.c.length, nuevos: nuevos, cambiados: cambiados }));
+      return { ok: true, recibidos: paquete.c.length, nuevos: nuevos, cambiados: cambiados };
+    } finally { lock.releaseLock(); }
+  });
+}
+
+function iaDig_(t) { return String(t || '').replace(/\D/g, ''); }
+function iaTxt_(v, n) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200); }
+function iaNorm_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function iaTel_(t) {
+  var s = iaTxt_(t, 40), d = s.replace(/\D/g, '');
+  if (d.length < 8) return '';
+  var dist = {}; d.split('').forEach(function (ch) { dist[ch] = 1; });
+  return Object.keys(dist).length > 2 ? s : '';
+}
+function iaDir_(a, b) {
+  var s = [iaTxt_(a, 200), iaTxt_(b, 200)].filter(function (x) { return x; }).join(' ').slice(0, 200);
+  var u = iaNorm_(s);
+  if (s.length < 5 || /^(ABCDE?F?|NA|NOTIENE|SINDIRECCION|X+|\.+|-+)$/.test(u)) return '';
+  return s;
+}
+/** Ruta sugerida para un cliente nuevo: primero por lugar escrito en la dirección, después por cantón del código de zona. */
+function iaRuta_(zona, dir, rutas) {
+  var ok = function (r) { return rutas.indexOf(r) >= 0 ? r : ''; };
+  var u = ' ' + String(dir || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
+  var LUGARES = [
+    [/ PALMARES /, 'R10'], [/ NARANJO /, 'R4'], [/ SAN RAMON /, 'R5'], [/ (GRECIA|SARCHI) /, 'R6'],
+    [/ (GUANACASTE|LIBERIA|NICOYA|SANTA CRUZ|CANAS|BAGACES|TILARAN|SAN CARLOS|CIUDAD QUESADA|FORTUNA|UPALA|LIMON|GUAPILES|SIQUIRRES|POCOCI|COTO BRUS|SAN VITO|PEREZ ZELEDON|SAN ISIDRO DEL GENERAL|GOLFITO|CORREDORES|OSA|BUENOS AIRES|HUACAS|TAMARINDO|SARAPIQUI) /, 'R9'],
+    [/ (PUNTARENAS|ESPARZA|QUEPOS|PARRITA|GARABITO|JACO|MIRAMAR|OROTINA|SAN MATEO) /, 'R8'],
+    [/ (CARTAGO|PARAISO|TURRIALBA|TRES RIOS|LA UNION|OREAMUNO|EL GUARCO) /, 'R7'],
+    [/ (HEREDIA|SANTO DOMINGO|SAN PABLO|BARVA|SAN RAFAEL DE HEREDIA|BELEN|FLORES|SAN ISIDRO DE HEREDIA) /, 'R3'],
+    [/ (SAN JOSE|TIBAS|MORAVIA|CURRIDABAT|ESCAZU|DESAMPARADOS|GOICOECHEA|GUADALUPE|MONTES DE OCA|SAN PEDRO|SANTA ANA|PAVAS|HATILLO|ALAJUELITA|ASERRI|COLON|MORA|ZAPOTE|CORONADO) /, 'R1'],
+    [/ (ALAJUELA|POAS|ATENAS) /, 'R2']
+  ];
+  for (var i = 0; i < LUGARES.length; i++) if (LUGARES[i][0].test(u)) return ok(LUGARES[i][1]);
+  var z = String(zona || '').replace(/\D/g, '');
+  if (!z || z === '0101001001' || z === '0207001001') return '';
+  var c4 = z.slice(0, 4), p = z.slice(0, 2);
+  var CANTON = { '0119': 'R9', '0201': 'R2', '0202': 'R5', '0203': 'R6', '0204': 'R8', '0205': 'R4', '0206': 'R4', '0207': 'R10', '0208': 'R2', '0209': 'R8',
+    '0210': 'R9', '0212': 'R6', '0213': 'R9', '0214': 'R9', '0215': 'R9',
+    '0601': 'R8', '0602': 'R8', '0604': 'R8', '0606': 'R8', '0609': 'R8', '0611': 'R8' };
+  if (CANTON[c4]) return ok(CANTON[c4]);
+  var PROV = { '01': 'R1', '03': 'R7', '04': 'R3', '05': 'R9', '06': 'R9', '07': 'R9' };
+  return ok(PROV[p] || '');
+}
+
+/* ======================= Tiempos de alisto y chequeo (desde Interakzion) =======================
+ * El agente lee la tabla «tiempoalisto» de Interakzion (inicio y fin de cada alisto y chequeo),
+ * quién alistó y quién chequeó, y las unidades y productos de cada proforma. Aquí se guarda una fila
+ * por proforma en la hoja «ia_alisto» (se actualiza si vuelve a llegar). Solo lo usa el reporte de Alisto.
+ */
+var IA_AL_COLS = ['clave', 'depto', 'proforma', 'cliente', 'alistoInicio', 'alistoFin', 'alistoMin', 'chequeoInicio', 'chequeoFin', 'chequeoMin', 'unidades', 'productos', 'alistador', 'chequeador', 'actualizado'];
+function iaAlHoja_() {
+  var ss = libro_(), h = ss.getSheetByName('ia_alisto');
+  if (!h) {
+    h = ss.insertSheet('ia_alisto');
+    h.getRange(1, 1, 1, IA_AL_COLS.length).setValues([IA_AL_COLS]);
+    h.getRange('A:F').setNumberFormat('@'); h.getRange('H:I').setNumberFormat('@'); h.getRange('M:N').setNumberFormat('@');
+    try { h.hideSheet(); } catch (e) {}
+  }
+  return h;
+}
+function iaTxt14_(s) { s = String(s || '').replace(/[^0-9]/g, ''); return s.length === 14 ? s : ''; }
+
+function apiInteraTiempos(clave, paquete) {
+  return envolver_(function () {
+    var props = PropertiesService.getScriptProperties();
+    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
+    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
+    if (!paquete || !Array.isArray(paquete.t)) throw err_('DATOS');
+    if (paquete.t.length > 5000) throw err_('LOTE_GRANDE');
+    // Nombres de usuarios de Interakzion (depto|código → nombre)
+    if (paquete.us && typeof paquete.us === 'object') {
+      var us = {}; try { us = JSON.parse(props.getProperty('INTERA_USU') || '{}'); } catch (e) { us = {}; }
+      Object.keys(paquete.us).slice(0, 500).forEach(function (c) { if (/^[PB]\|[0-9]{1,6}$/.test(c)) us[c] = String(paquete.us[c] || '').slice(0, 40); });
+      props.setProperty('INTERA_USU', JSON.stringify(us));
+    }
+    var filas = paquete.t.map(function (x) {
+      var d = x.d === 'P' ? 'P' : 'B', n = String(x.n || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+      if (!n) return null;
+      return [d + '|' + n, d, n, String(x.nm || '').slice(0, 80), iaTxt14_(x.ai), iaTxt14_(x.af), Math.round((Number(x.am) || 0) * 100) / 100,
+        iaTxt14_(x.ci), iaTxt14_(x.cf), Math.round((Number(x.cm) || 0) * 100) / 100, Math.round((Number(x.u) || 0) * 100) / 100, Math.round(Number(x.l) || 0),
+        String(x.ua || '').replace(/[^0-9]/g, ''), String(x.uc || '').replace(/[^0-9]/g, ''), Date.now()];
+    }).filter(function (f) { return f; });
+    if (!filas.length) return { ok: true, n: 0 };
+    var lock = bloquear_();
+    try {
+      var h = iaAlHoja_(), nf = h.getLastRow(), pos = {};
+      if (nf >= 2) h.getRange(2, 1, nf - 1, 1).getValues().forEach(function (v, i) { pos[String(v[0])] = i + 2; });
+      var nuevas = [];
+      filas.forEach(function (f) {
+        var p = pos[f[0]];
+        if (p) h.getRange(p, 1, 1, f.length).setValues([f]); else { pos[f[0]] = -1; nuevas.push(f); }
+      });
+      if (nuevas.length) h.getRange(h.getLastRow() + 1, 1, nuevas.length, IA_AL_COLS.length).setValues(nuevas);
+    } finally { lock.releaseLock(); }
+    return { ok: true, n: filas.length };
+  });
+}
+
+/** Reporte «Tiempos de Alisto»: solo administración. desde = milisegundos. */
+function apiTiemposAlisto(token, desde, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
+    desde = Number(desde) || (Date.now() - 31 * 86400000);
+    var dd = Utilities.formatDate(new Date(desde), 'America/Costa_Rica', 'yyyyMMddHHmmss');
+    var us = {}; try { us = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_USU') || '{}'); } catch (e) { us = {}; }
+    var h = iaAlHoja_(), n = h.getLastRow(), out = [];
+    if (n >= 2) h.getRange(2, 1, n - 1, IA_AL_COLS.length).getValues().forEach(function (v) {
+      var fin = String(v[8] || v[5] || ''), ini = String(v[4] || v[7] || '');
+      if ((fin || ini) < dd) return;
+      out.push({ d: String(v[1]), n: String(v[2]), nm: String(v[3]), ai: String(v[4]), af: String(v[5]), am: Number(v[6]) || 0, ci: String(v[7]), cf: String(v[8]), cm: Number(v[9]) || 0,
+        u: Number(v[10]) || 0, l: Number(v[11]) || 0, ua: us[v[1] + '|' + v[12]] || (v[12] ? 'Usuario ' + v[12] : ''), uc: us[v[1] + '|' + v[13]] || (v[13] ? 'Usuario ' + v[13] : '') });
+    });
+    return { ok: true, p: out };
+  });
+}
+
+/* ===================== RECUPERACIÓN DE CLIENTES =====================
+   El agente manda una vez al día, por departamento, los clientes en fuga, en caída y perdidos (JSON).
+   Ventas Perfumería (aprobarV) ve Perfumería; Ventas Bodega (ventasB) ve Bodega; administración ve los dos.
+   La gestión (le escribí, notas, motivo, ignorar) queda en el servidor con el nombre de quién lo hizo. */
+var REC_PARTE = 45000;
+function recHoja_(nombre, cols) {
+  var ss = libro_(), h = ss.getSheetByName(nombre);
+  if (!h) {
+    h = ss.insertSheet(nombre);
+    h.getRange(1, 1, 1, cols.length).setValues([cols]);
+    h.getRange('A:C').setNumberFormat('@');
+    try { h.hideSheet(); } catch (e) {}
+  }
+  return h;
+}
+function recDatosHoja_() { return recHoja_('rec_datos', ['depto', 'parte', 'texto']); }
+function recGesHoja_() { return recHoja_('rec_gestion', ['clave', 'depto', 'cod', 'json', 'actualizado']); }
+function recDeptoOk_(ctx, d) { return (d === 'P' && tiene_(ctx, 'aprobarV')) || (d === 'B' && tiene_(ctx, 'ventasB')); }
+function recHoy_() { return Utilities.formatDate(new Date(), 'America/Costa_Rica', 'yyyy-MM-dd'); }
+
+function apiInteraRecuperacion(clave, paquete) {
+  return envolver_(function () {
+    var props = PropertiesService.getScriptProperties();
+    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
+    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
+    if (!paquete || (paquete.depto !== 'P' && paquete.depto !== 'B') || !paquete.datos || !Array.isArray(paquete.datos.fuga)) throw err_('DATOS');
+    var d = paquete.depto, txt = JSON.stringify(paquete.datos), partes = [];
+    for (var i = 0; i < txt.length; i += REC_PARTE) partes.push([d, String(partes.length), txt.slice(i, i + REC_PARTE)]);
+    var lock = bloquear_();
+    try {
+      var h = recDatosHoja_(), nf = h.getLastRow();
+      if (nf >= 2) {
+        var col = h.getRange(2, 1, nf - 1, 1).getValues();
+        for (var f = col.length - 1; f >= 0; f--) if (String(col[f][0]) === d) h.deleteRow(f + 2);
+      }
+      h.getRange(h.getLastRow() + 1, 1, partes.length, 3).setNumberFormat('@').setValues(partes);
+      props.setProperty('REC_INFO_' + d, JSON.stringify({ hoy: String(paquete.hoy || ''), ts: Date.now(), pc: String(paquete.pc || '').slice(0, 40),
+        partes: partes.length, nfuga: paquete.datos.fuga.length }));
+    } finally { lock.releaseLock(); }
+    return { ok: true, nfuga: paquete.datos.fuga.length };
+  });
+}
+
+/** Datos del día y gestión de un departamento ('P' o 'B'). */
+function apiRecuperacion(token, depto, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    var d = depto === 'B' ? 'B' : 'P';
+    if (!recDeptoOk_(ctx, d)) throw err_('SIN_PERMISO');
+    var props = PropertiesService.getScriptProperties();
+    var info = null; try { info = JSON.parse(props.getProperty('REC_INFO_' + d) || 'null'); } catch (e) { info = null; }
+    var h = recDatosHoja_(), nf = h.getLastRow(), partes = [];
+    if (nf >= 2) h.getRange(2, 1, nf - 1, 3).getValues().forEach(function (r) { if (String(r[0]) === d) partes.push([Number(r[1]), String(r[2])]); });
+    partes.sort(function (a, b) { return a[0] - b[0]; });
+    var ges = {}, hg = recGesHoja_(), ng = hg.getLastRow();
+    if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
+      if (String(r[1]) === d) { try { ges[String(r[2])] = JSON.parse(String(r[3]) || '{}'); } catch (e) {} }
+    });
+    // La lista «Dejaron de comprar con saldo pendiente» es solo para Gerencia: a Ventas no le llega.
+    var ger = tiene_(ctx, 'ajustes'), datos = partes.map(function (p) { return p[1]; }).join('');
+    if (datos && !ger) { try { var o = JSON.parse(datos); if (o.saldo) { delete o.saldo; if (o.kpi) { delete o.kpi.nsaldo; delete o.kpi.msaldo; } datos = JSON.stringify(o); } } catch (e) {} }
+    return { ok: true, depto: d, info: info, datos: datos, gestion: ges, gerencia: ger,
+      deptos: ['P', 'B'].filter(function (x) { return recDeptoOk_(ctx, x); }) };
+  });
+}
+
+/** Aprobaciones (solo Gerencia): todas las promociones propuestas en «Mercadería sin movimiento», de los dos departamentos. */
+function apiRecPromos(token, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
+    var out = [], hg = recGesHoja_(), ng = hg.getLastRow();
+    if (ng >= 2) hg.getRange(2, 1, ng - 1, 4).getValues().forEach(function (r) {
+      var cod = String(r[2]); if (!/^a:/.test(cod)) return;
+      var g; try { g = JSON.parse(String(r[3]) || '{}'); } catch (e) { return; }
+      if (g.promo) out.push({ depto: String(r[1]), cod: cod, promo: g.promo });
+    });
+    return { ok: true, promos: out };
+  });
+}
+
+/** Gestión de un cliente: op = {depto, cod, nom, accion, valor}. Queda con el nombre de quién lo hizo. */
+function apiRecGestion(token, op, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    op = op || {};
+    var d = op.depto === 'B' ? 'B' : 'P';
+    if (!recDeptoOk_(ctx, d)) throw err_('SIN_PERMISO');
+    var esArt = /^a:/.test(String(op.cod || ''));
+    var cod = esArt ? 'a:' + String(op.cod).slice(2).replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 40) : String(op.cod || '').replace(/[^0-9]/g, '');
+    if (!cod || cod === 'a:') throw err_('DATOS');
+    var ger = tiene_(ctx, 'ajustes');
+    var q = ctx.actor || ctx.usuario || {}, quien = String(q.nombre || ''), hoy = recHoy_(), ac = String(op.accion || ''), v = op.valor;
+    var MOT = { '': 1, cerro: 1, competencia: 1, precio: 1, molesto: 1, otro: 1 };
+    var lock = bloquear_(), g;
+    try {
+      var h = recGesHoja_(), n = h.getLastRow(), fila = 0;
+      if (n >= 2) { var ks = h.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < ks.length; i++) if (String(ks[i][0]) === d + '|' + cod) { fila = i + 2; break; } }
+      g = {}; if (fila) { try { g = JSON.parse(String(h.getRange(fila, 4).getValue()) || '{}'); } catch (e) { g = {}; } }
+      if (ac === 'escribi') { g.notif = hoy; g.notifPor = quien; g.notifTs = Date.now(); g.veces = (g.veces || 0) + 1; }
+      else if (ac === 'deshacer') { delete g.notif; delete g.notifPor; delete g.notifTs; }
+      else if (ac === 'nota') { g.nota = String(v || '').slice(0, 500); g.notaPor = quien; g.notaFecha = hoy; }
+      else if (ac === 'notaTransito') { g.notaTransito = String(v || '').slice(0, 500); g.notaTransitoFecha = hoy; g.notaTransitoPor = quien; }
+      else if (ac === 'motivo') { if (!MOT[String(v || '')]) throw err_('DATOS'); g.motivo = String(v || ''); g.motivoPor = quien; if (!g.motivo) delete g.motivo; }
+      else if (ac === 'ignorar') { g.ign = true; g.ignPor = quien; g.ignFecha = hoy; }
+      else if (ac === 'restaurar') { delete g.ign; delete g.ignPor; delete g.ignFecha; }
+      // Mercadería sin movimiento (cod = 'a:' + código del artículo)
+      // El vendedor propone el precio; Gerencia acepta o rechaza.
+      else if (esArt && ac === 'promo') { var pv = v && typeof v === 'object' ? v : { precio: v }, pr = Math.round(Number(pv.precio));
+        if (!(pr > 0)) throw err_('DATOS'); if (g.promo && g.promo.estado === 'aprobada') throw err_('DATOS');
+        var inf = pv.info && typeof pv.info === 'object' ? pv.info : {};
+        g.promo = { estado: 'pedida', precio: pr, nota: String(pv.nota || '').slice(0, 200), por: quien, fecha: hoy, ts: Date.now(),
+          info: { a: String(inf.a || op.nom || '').slice(0, 80), costo: Number(inf.costo) || 0, pv: Number(inf.pv) || 0, q: Number(inf.q) || 0, d: inf.d == null ? null : Number(inf.d), v: Number(inf.v) || 0 } }; }
+      else if (esArt && ac === 'promoAprobar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
+        g.promo.estado = 'aprobada'; g.promo.resp = quien; g.promo.respFecha = hoy; }
+      else if (esArt && ac === 'promoRechazar') { if (!ger) throw err_('SIN_PERMISO'); if (!g.promo || g.promo.estado !== 'pedida') throw err_('DATOS');
+        g.promo.estado = 'rechazada'; g.promo.resp = quien; g.promo.respFecha = hoy; g.promo.motivo = String(v || '').slice(0, 200); }
+      else if (esArt && ac === 'promoQuitar') { if (!ger) throw err_('SIN_PERMISO'); delete g.promo; }
+      else if (esArt && ac === 'moviendo') { g.moviendo = hoy; g.movPor = quien; }
+      else if (esArt && ac === 'nomoviendo') { delete g.moviendo; delete g.movPor; }
+      else throw err_('DATOS');
+      var fila5 = [d + '|' + cod, d, cod, JSON.stringify(g), String(Date.now())];
+      if (fila) h.getRange(fila, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
+      else h.getRange(h.getLastRow() + 1, 1, 1, 5).setNumberFormat('@').setValues([fila5]);
+    } finally { lock.releaseLock(); }
+    var TXT = { escribi: 'Le escribió al cliente', deshacer: 'Deshizo «le escribí»', nota: 'Nota del cliente', notaTransito: 'Nota del tránsito',
+      motivo: 'Motivo de fuga', ignorar: 'Ignoró al cliente', restaurar: 'Restauró al cliente',
+      promo: 'Pidió promoción', promoAprobar: 'Aprobó promoción', promoRechazar: 'Rechazó promoción', promoQuitar: 'Quitó la promoción',
+      moviendo: 'Marcó «ya se está moviendo»', nomoviendo: 'Deshizo «ya se está moviendo»' };
+    var det = esArt ? String(op.nom || cod.slice(2)).slice(0, 80) + ' (' + cod.slice(2) + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' + (ac === 'promo' ? ': propuso ₡' + (g.promo || {}).precio : ac === 'promoAprobar' ? ': ₡' + (g.promo || {}).precio : ac === 'promoRechazar' && v ? ': ' + String(v).slice(0, 120) : '')
+      : String(op.nom || ('cliente ' + cod)).slice(0, 80) + ' (#' + cod + ', ' + (d === 'P' ? 'Perfumería' : 'Bodega') + ')' +
+      (ac === 'nota' || ac === 'notaTransito' ? ': ' + String(v || '').slice(0, 200) : ac === 'motivo' ? ': ' + String(v || '—') : '');
+    anotarBitacora_([[esArt ? 'Mercadería sin movimiento' : 'Recuperación de clientes', TXT[ac], det, '']], ctx);
+    return { ok: true, cod: cod, gestion: g };
+  });
+}
+
+
+/* ======================= Centro de notificaciones =======================
+ * Cada persona tiene sus avisos en la hoja «notif» (una fila por aviso). La cantidad sin leer se guarda en
+ * caché por persona, para que apiEstado la devuelva sin leer la hoja.
+ * Avisos de Alisto: una proforma en «Proformado» con más de 3 días hábiles (lunes a sábado) sin alistar le
+ * avisa al vendedor asignado del cliente en Interakzion; otro aviso al pasar 7 días hábiles.
+ */
+var NF_COLS = ['id', 'para', 'ts', 'tipo', 'clave', 'titulo', 'texto', 'leida', 'tab'];
+var NF_GUARDAR_DIAS = 60;
+var NF_TZ = 'America/Costa_Rica';
+function nfHoja_() {
+  var ss = libro_(), h = ss.getSheetByName('notif');
+  if (!h) {
+    h = ss.insertSheet('notif');
+    h.getRange(1, 1, 1, NF_COLS.length).setValues([NF_COLS]);
+    h.getRange('A:I').setNumberFormat('@');
+    try { h.hideSheet(); } catch (e) {}
+  }
+  return h;
+}
+function nfFilas_() {
+  var h = nfHoja_(), n = h.getLastRow();
+  if (n < 2) return [];
+  return h.getRange(2, 1, n - 1, NF_COLS.length).getValues().map(function (r, i) {
+    var o = { _fila: i + 2 };
+    NF_COLS.forEach(function (k, j) { o[k] = String(r[j] === null || r[j] === undefined ? '' : r[j]); });
+    o.ts = Number(o.ts) || 0; o.leida = Number(o.leida) || 0;
+    return o;
+  });
+}
+function nfClave_(p) { return p ? String(p._col || 'usuarios') + ':' + String(p.id) : ''; }
+function nfContar_(para, filas) {
+  var n = 0; (filas || nfFilas_()).forEach(function (f) { if (f.para === para && !f.leida) n++; });
+  CacheService.getScriptCache().put('nfc_' + para, String(n), 21600);
+  return n;
+}
+/** Cantidad sin leer (para apiEstado). Lee la caché; solo si no está, cuenta en la hoja. */
+function nfSinLeer_(ctx) {
+  var ks = [nfClave_(ctx.usuario)]; if (ctx.actor) ks.push(nfClave_(ctx.actor));
+  var c = CacheService.getScriptCache(), g = c.getAll(ks.map(function (k) { return 'nfc_' + k; })), n = 0, filas = null;
+  ks.forEach(function (k) {
+    var v = g['nfc_' + k];
+    if (v === null || v === undefined) { if (!filas) filas = nfFilas_(); v = nfContar_(k, filas); }
+    n += Number(v) || 0;
+  });
+  return n;
+}
+/** Agrega avisos: [{para, tipo, clave, titulo, texto, tab}]. No repite una clave que ya existe. */
+function nfAgregar_(lista, filas) {
+  if (!lista.length) return 0;
+  filas = filas || nfFilas_();
+  var hay = {}; filas.forEach(function (f) { if (f.clave) hay[f.clave] = true; });
+  var ts = Date.now(), filasN = [], tocadas = {};
+  lista.forEach(function (a) {
+    if (!a.para || (a.clave && hay[a.clave])) return;
+    if (a.clave) hay[a.clave] = true;
+    filasN.push(['n' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), a.para, String(ts), a.tipo || '', a.clave || '', a.titulo || '', a.texto || '', '', a.tab || '']);
+    tocadas[a.para] = true;
+  });
+  if (!filasN.length) return 0;
+  var h = nfHoja_();
+  h.getRange(h.getLastRow() + 1, 1, filasN.length, NF_COLS.length).setValues(filasN);
+  var todas = filas.concat(filasN.map(function (r) { return { para: r[1], leida: 0 }; }));
+  Object.keys(tocadas).forEach(function (k) { nfContar_(k, todas); });
+  return filasN.length;
+}
+/** Días hábiles (lunes a sábado) desde la fecha f (aaaammdd) hasta hoy, sin contar el día f. */
+function nfHabiles_(f, hoy) {
+  if (!/^\d{8}$/.test(f) || !/^\d{8}$/.test(hoy) || f >= hoy) return 0;
+  var d = new Date(Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8)));
+  var fin = new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(4, 6) - 1, +hoy.slice(6, 8))), n = 0;
+  while (d < fin) { d = new Date(d.getTime() + 864e5); if (d.getUTCDay() !== 0) n++; if (n > 400) break; }
+  return n;
+}
+function nfNormV_(s) {
+  return String(s || '').replace(/\s*\(.*\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/[^A-Z ]+/g, ' ').trim().split(/\s+/).filter(function (x) { return x; });
+}
+var NF_NO_PERSONA = { BODEGA: 1, IMPOHOGAR: 1, INACTIVO: 1, PROSPECTO: 1, OTROS: 1 };
+/** Persona de la herramienta que corresponde a un vendedor de Interakzion, en ese departamento (o null). */
+function nfVendedor_(vend, depto, personas) {
+  var vt = nfNormV_(vend);
+  if (!vt.length || NF_NO_PERSONA[vt.join(' ')]) return null;
+  var perm = depto === 'P' ? 'aprobarV' : 'ventasB';
+  var cand = personas.filter(function (p) { return p.activo !== false && p.permisos && p.permisos[perm]; });
+  var igual = function (a, b) { return a === b || (a.length >= 4 && b.length >= 4 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); };
+  var c1 = cand.filter(function (p) { var pt = nfNormV_(p.nombre); return pt.length && igual(pt[0], vt[0]); });
+  if (c1.length > 1 && vt[1]) {
+    var c2 = c1.filter(function (p) { var pt = nfNormV_(p.nombre); return pt[1] && igual(pt[1], vt[1]); });
+    if (c2.length) c1 = c2;
+  }
+  return c1.length === 1 ? c1[0] : null;
+}
+/** Cada 10 minutos (con los avisos encendidos):
+ *  - proformas en «Proformado» con más de 3 y de 7 días hábiles → aviso al vendedor asignado del cliente;
+ *  - pedidos con prioridad de Ventas (urgente o para una hora): si pasó la hora y siguen en «Proformado» → aviso a quien
+ *    la pidió; cuando quedan «Listo» (o facturados) → aviso a quien la pidió. */
+function nfAlisto_(lista) {
+  // Apagado hasta el lanzamiento a toda la empresa: Gerencia lo enciende con apiNotifActivar.
+  if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return;
+  var cache = CacheService.getScriptCache();
+  if (cache.get('nf_gen')) return;
+  cache.put('nf_gen', '1', 600);
+  var hoy = Utilities.formatDate(new Date(), NF_TZ, 'yyyyMMdd'), ahora = Date.now();
+  var porK = {}; (lista || []).forEach(function (x) { porK[x.d + '_' + x.n] = x; });
+  var tarde = (lista || []).map(function (x) {
+    var h = x.e === 'Proformado' ? nfHabiles_(x.f, hoy) : 0;
+    return { x: x, h: h, nivel: h > 7 ? 7 : h > 3 ? 3 : 0 };
+  }).filter(function (t) { return t.nivel; });
+  var filas = leerFilas_(HOJA), porCod = {}, rutas = {}, prios = [];
+  filas.forEach(function (f) {
+    if (f.col === 'clientes' && f.data && f.data.codigo) porCod[String(f.data.codigo)] = f.data;
+    if (f.col === 'config' && f.id === 'rutas') ((f.data || {}).rutas || []).forEach(function (r) { rutas[r.id] = r.nombre; });
+    if (f.col === 'aprob' && f.data && f.data.ventas && f.data.ventas.prio && f.data.ventas.prio.tipo) prios.push(f);
+  });
+  var personas = personas_(filas), avisos = [], sin = {};
+  tarde.forEach(function (t) {
+    var x = t.x, cod = (x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, ''), cl = porCod[cod];
+    var vend = cl && cl.iaVend, p = vend ? nfVendedor_(vend, x.d, personas) : null;
+    if (!p) { var k = (x.d === 'P' ? 'Perfumería' : 'Bodega') + ': ' + (vend || 'sin vendedor'); sin[k] = (sin[k] || 0) + 1; return; }
+    var nombre = (cl && cl.nombre) || x.nm || ('cliente ' + cod);
+    var ruta = cl && cl.ruta && rutas[cl.ruta] ? ' (ruta ' + rutas[cl.ruta] + ')' : '';
+    avisos.push({
+      para: nfClave_(p), tipo: 'alisto' + t.nivel, clave: 'al' + t.nivel + '|' + x.d + '|' + x.n, tab: 'alisto',
+      titulo: t.nivel === 7 ? 'Pedido con más de 7 días sin alistar' : 'Pedido atrasado en Alisto',
+      texto: 'El pedido ' + x.n + ' del cliente ' + nombre + ruta + ' sigue sin alistarse: lleva ' + t.h + ' días hábiles en «Proformado». Comuníquese con Dixon.'
+    });
+  });
+  // Prioridad de Ventas
+  prios.forEach(function (f) {
+    var a = f.data, pr = a.ventas.prio, x = porK[f.id];
+    if (!x || ahora - (Number(pr.ts) || 0) > 14 * 864e5) return;
+    var quien = personas.filter(function (p) { return String(p.id) === String(a.ventas.porId || ''); })[0];
+    if (!quien) return;
+    var cli = a.cliente || x.nm || '', est = String(x.e || '');
+    if (/^listo/i.test(est) || (x.fa && x.fa !== '0') || /factur/i.test(est)) {
+      avisos.push({ para: nfClave_(quien), tipo: 'prioListo', clave: 'prl|' + f.id + '|' + pr.ts, tab: 'aprobar',
+        titulo: 'Pedido listo', texto: 'Su pedido ' + x.n + ' de ' + cli + ' ya está listo en Alisto. Puede avisarle al cliente.' });
+      return;
+    }
+    var lim = prioLimite_(pr);
+    if (pr.tipo === 'hora' && lim && ahora > lim && est === 'Proformado') {
+      avisos.push({ para: nfClave_(quien), tipo: 'prioVencida', clave: 'prv|' + f.id + '|' + pr.ts, tab: 'aprobar',
+        titulo: 'Pasó la hora y no está alistado', texto: 'Pasó la hora (' + prioTxt_(pr) + ') y el pedido ' + x.n + ' de ' + cli + ' sigue sin alistarse en «Proformado». Comuníquese con Dixon.' });
+    }
+  });
+  // Logística: un cliente aprobado por Contabilidad que todavía tiene otros pedidos sin alistar
+  var logi = personas.filter(function (p) { return p.activo !== false && p.permisos && (p.permisos.mover || p.permisos.cerrar) && !p.permisos.ajustes; });
+  if (logi.length) filas.forEach(function (f) {
+    if (f.col !== 'aprob' || !f.data || !f.data.conta || f.data.conta.estado !== 'ok') return;
+    var a = f.data, ts = Number(a.conta.ts) || 0, dep = String(f.id).charAt(0);
+    if (ahora - ts > 2 * 864e5) return;
+    var cod = String(a.codigo || '').trim(); if (!cod) return;
+    var n = 0, est = {};
+    (lista || []).forEach(function (x) {
+      if (x.d !== dep || (x.d === 'P' ? 'P' : '') + String(x.c).replace(/\.0+$/, '') !== cod || x.d + '_' + x.n === f.id) return;
+      if (x.e !== 'Proformado' && x.e !== 'En Alisto') return;
+      n++; est[x.e] = (est[x.e] || 0) + 1;
+    });
+    if (!n) return;
+    var cli = a.cliente || ('cliente ' + cod), fe = a.ventas && a.ventas.fecha ? ' para el ' + String(a.ventas.fecha).slice(8, 10) + '/' + String(a.ventas.fecha).slice(5, 7) : '';
+    var det = Object.keys(est).map(function (e) { return est[e] + ' en «' + e + '»'; }).join(', ');
+    logi.forEach(function (p) {
+      avisos.push({ para: nfClave_(p), tipo: 'logPend', clave: 'lgp|' + nfClave_(p) + '|' + f.id + '|' + ts, tab: 'rutas',
+        titulo: 'Cliente aprobado con pedidos sin alistar',
+        texto: cli + ' fue aprobado' + fe + ' (pedido ' + (a.proforma || f.id.slice(2)) + '), pero tiene ' + n + ' pedido' + (n === 1 ? '' : 's') + ' esperando ser alistado' + (n === 1 ? '' : 's') + ' (' + det + '). Comuníquese con Dixon.' });
+    });
+  });
+  // Hoja de ruta: lo que Ventas anotó sin fecha y lleva más de 2 días sin cambiarse → aviso al vendedor que lo anotó
+  filas.forEach(function (f) {
+    if (f.col !== 'panel' || !f.data || f.data.tipo !== 'cli') return;
+    var v = f.data.ventas || {}, ts = Number(v.ts) || 0;
+    if (v.fecha || !(v.nota) || !ts || ahora - ts < 2 * 864e5 || ahora - ts > 30 * 864e5) return;
+    var vivo = (f.data.pf || []).some(function (k) { var x = porK[k]; return x && !(x.fa && x.fa !== '0') && !/factur/i.test(String(x.e || '')); });
+    if (!vivo) return;
+    var quien = personas.filter(function (p) { return String(p.id) === String(v.porId || ''); })[0];
+    if (!quien) return;
+    var cli = f.data.cliente || ('cliente ' + (f.data.codigo || ''));
+    avisos.push({ para: nfClave_(quien), tipo: 'hojaSinFecha', clave: 'hsf|' + f.id + '|' + ts, tab: 'aprobar',
+      titulo: 'Pedido sin fecha de salida', texto: 'Lo que anotó para ' + cli + ' en la Hoja de ruta lleva más de 2 días sin fecha. Póngale la fecha en que sale (Ventas y Contabilidad → Ruta → Editar detalle o proformas).' });
+  });
+  PropertiesService.getScriptProperties().setProperty('NF_SIN', JSON.stringify({ ts: Date.now(), sin: sin }));
+  if (!avisos.length) return;
+  var lock = bloquear_();
+  try { nfAgregar_(avisos); } finally { lock.releaseLock(); }
+}
+/** Hora límite de una prioridad «para una hora» (fecha aaaa-mm-dd + hora hh:mm, hora de Costa Rica), en milisegundos. */
+function prioLimite_(pr) {
+  if (!pr || pr.tipo !== 'hora' || !/^\d{4}-\d{2}-\d{2}$/.test(pr.fecha || '') || !/^\d{2}:\d{2}$/.test(pr.hora || '')) return 0;
+  return Date.parse(pr.fecha + 'T' + pr.hora + ':00-06:00') || 0;
+}
+function prioTxt_(pr) {
+  if (!pr) return '';
+  if (pr.tipo === 'urg') return 'urgente';
+  var h = +pr.hora.slice(0, 2), m = pr.hora.slice(3, 5), hoy = Utilities.formatDate(new Date(), NF_TZ, 'yyyy-MM-dd');
+  var t = (h % 12 || 12) + ':' + m + (h < 12 ? ' a. m.' : ' p. m.');
+  return 'antes de las ' + t + (pr.fecha && pr.fecha !== hoy ? ' del ' + pr.fecha.slice(8, 10) + '/' + pr.fecha.slice(5, 7) : '');
+}
+/** Personas de Alisto que reciben los avisos de prioridad (no Gerencia, para no llenarla de avisos). */
+function prioAlisto_(personas) {
+  return personas.filter(function (p) { return p.activo !== false && p.permisos && p.permisos.alisto && !p.permisos.ajustes; });
+}
+/** Avisos de la persona (y de quien entró con clave en esta pantalla): los últimos 100. */
+function apiNotif(token, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    var ks = {}; ks[nfClave_(ctx.usuario)] = ctx.usuario.nombre; if (ctx.actor) ks[nfClave_(ctx.actor)] = ctx.actor.nombre;
+    var lim = Date.now() - NF_GUARDAR_DIAS * 864e5;
+    var l = nfFilas_().filter(function (f) { return ks[f.para] !== undefined && f.ts >= lim; })
+      .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 100)
+      .map(function (f) { return { id: f.id, ts: f.ts, tipo: f.tipo, titulo: f.titulo, texto: f.texto, leida: f.leida, tab: f.tab, para: ks[f.para] }; });
+    return { ok: true, l: l, sinLeer: l.filter(function (f) { return !f.leida; }).length };
+  });
+}
+/** Marca avisos como leídos: ids = lista de id, o 'todas'. */
+function apiNotifLeer(token, ids, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    var ks = {}; ks[nfClave_(ctx.usuario)] = 1; if (ctx.actor) ks[nfClave_(ctx.actor)] = 1;
+    var todas = ids === 'todas', set = {}; if (!todas) (ids || []).forEach(function (i) { set[String(i)] = 1; });
+    var lock = bloquear_();
+    try {
+      var filas = nfFilas_(), h = nfHoja_(), ts = String(Date.now()), n = 0;
+      filas.forEach(function (f) {
+        if (!ks[f.para] || f.leida || !(todas || set[f.id])) return;
+        h.getRange(f._fila, 8).setValue(ts); f.leida = Number(ts); n++;
+      });
+      Object.keys(ks).forEach(function (k) { nfContar_(k, filas); });
+      // Limpieza: borra los avisos de más de 60 días (de abajo hacia arriba)
+      var lim = Date.now() - NF_GUARDAR_DIAS * 864e5;
+      filas.filter(function (f) { return f.ts && f.ts < lim; }).map(function (f) { return f._fila; }).sort(function (a, b) { return b - a; })
+        .forEach(function (r) { h.deleteRow(r); });
+      return { ok: true, n: n };
+    } finally { lock.releaseLock(); }
+  });
+}
+/** Para Gerencia: a quién le llegan los avisos de cada vendedor de Interakzion. */
+function apiNotifVendedores(token, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
+    var filas = leerFilas_(HOJA), personas = personas_(filas), cuenta = {};
+    filas.forEach(function (f) {
+      if (f.col !== 'clientes' || !f.data || !f.data.codigo) return;
+      var d = String(f.data.codigo).charAt(0) === 'P' ? 'P' : 'B', v = String(f.data.iaVend || '').trim();
+      var k = d + '|' + v; cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var l = Object.keys(cuenta).map(function (k) {
+      var d = k.charAt(0), v = k.slice(2), p = v ? nfVendedor_(v, d, personas) : null;
+      return { depto: d, vendedor: v, clientes: cuenta[k], persona: p ? p.nombre : '' };
+    }).sort(function (a, b) { return a.depto.localeCompare(b.depto) || b.clientes - a.clientes; });
+    var sin = {}; try { sin = JSON.parse(PropertiesService.getScriptProperties().getProperty('NF_SIN') || '{}'); } catch (e) {}
+    return { ok: true, l: l, sin: sin };
+  });
+}
+/** Gerencia: enciende o apaga los avisos automáticos a los vendedores (si = true/false). Sin «si», solo dice cómo está. */
+function apiNotifActivar(token, si, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
+    var pr = PropertiesService.getScriptProperties();
+    if (si === true || si === false) pr.setProperty('NF_ACTIVO', si ? 'si' : 'no');
+    return { ok: true, activo: pr.getProperty('NF_ACTIVO') === 'si' };
+  });
+}
+/** Ventas marcó prioridad (urgente o para una hora): avisa a Alisto.
+ *  info = { prio:{tipo,hora,fecha,ts}, nota, items:[{k:'P_44706', n:'44706', cliente:'…'}] } (lo manda la pantalla del vendedor). */
+function apiPrioAviso(token, info, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!(tiene_(ctx, 'aprobarV') || tiene_(ctx, 'ventasB') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'prio');
+    if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') !== 'si') return { ok: true, avisos: 0, apagado: true };
+    info = info || {};
+    var pr = info.prio || {}, quien = (ctx.actor || ctx.usuario).nombre;
+    if (pr.tipo !== 'urg' && pr.tipo !== 'hora') return { ok: true, avisos: 0 };
+    var nota = iaTxt_(info.nota, 200), dest = prioAlisto_(personas_(leerFilas_(HOJA))), avisos = [];
+    (info.items || []).slice(0, 40).forEach(function (it) {
+      var k = iaTxt_(it.k, 20), n = iaTxt_(it.n, 20), cli = iaTxt_(it.cliente, 120);
+      if (!/^[PB]_/.test(k)) return;
+      dest.forEach(function (p) {
+        avisos.push({ para: nfClave_(p), tipo: pr.tipo === 'urg' ? 'prioUrg' : 'prioHora', clave: 'pr|' + nfClave_(p) + '|' + k + '|' + pr.ts, tab: 'alisto',
+          titulo: pr.tipo === 'urg' ? '🚨 Pedido urgente' : '🕓 Pedido con hora',
+          texto: 'Pedido ' + n + ' de ' + cli + ': ' + (pr.tipo === 'urg' ? 'urgente' : 'alistar ' + prioTxt_(pr)) + '. Lo pidió ' + quien + (nota ? ' · ' + nota : '') + '.' });
+      });
+    });
+    var lock = bloquear_();
+    try { return { ok: true, avisos: nfAgregar_(avisos) }; } finally { lock.releaseLock(); }
+  });
+}
+/** Dixon (Alisto) marca «Visto» un pedido con prioridad. Le avisa a quien lo pidió. */
+function apiAlistoVisto(token, k, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
+    var quien = ctx.actor || ctx.usuario;
+    var lock = bloquear_();
+    try {
+      var filas = leerFilas_(HOJA), f = filas.filter(function (x) { return x.col === 'aprob' && x.id === String(k); })[0];
+      if (!f || !f.data || !f.data.ventas || !f.data.ventas.prio) throw err_('NO_EXISTE', 'aprob');
+      var pr = f.data.ventas.prio, visto = { por: quien.nombre, porId: quien.id, ts: Date.now(), prioTs: pr.ts };
+      aplicarOps_([{ op: 'update', col: 'aprob', id: f.id, data: { visto: visto } }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
+      if (PropertiesService.getScriptProperties().getProperty('NF_ACTIVO') === 'si') {
+        var v = personas_(filas).filter(function (p) { return String(p.id) === String(f.data.ventas.porId || ''); })[0];
+        if (v) nfAgregar_([{ para: nfClave_(v), tipo: 'prioVisto', clave: 'prvi|' + f.id + '|' + pr.ts, tab: 'aprobar',
+          titulo: 'Alisto ya vio su pedido', texto: quien.nombre + ' ya vio su pedido ' + (f.data.proforma || f.id.slice(2)) + ' de ' + (f.data.cliente || '') + ' (' + prioTxt_(pr) + ').' }]);
+      }
+      return { ok: true, visto: visto, rev: revActual_() };
+    } finally { lock.releaseLock(); }
+  });
+}
+/** Reporte de tiempos de alisto: pedidos registrados en Recibir entre desde y hasta (ms), con la hora en que pasaron a
+ *  «En Alisto» (iaTa), a «Chequeo» (iaTc) y a «Listo» (iaTl), según Interakzion, y la hora del registro (recibido).
+ *  Lo ven Alisto (Dixon), Reportes y Gerencia. Los pedidos de más de 45 días ya están archivados. */
+function apiTiemposAlisto(token, desde, hasta, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'reportes') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
+    desde = Number(desde) || (Date.now() - 864e5); hasta = Number(hasta) || Date.now();
+    var l = [];
+    leerFilas_(HOJA).forEach(function (f) {
+      if (f.col !== 'ordenes' || !f.data) return;
+      var d = f.data, r = Number(d.recibido) || 0;
+      if (r < desde || r > hasta || d.ejemplo) return;
+      l.push({ id: f.id, p: String(d.proforma || ''), d: d.depto || (/^P\d/.test(String(d.clienteCodigo || '')) ? 'P' : 'B'), cli: d.cliente || '',
+        al: d.alistador || '', r: r, ta: Number(d.iaTa) || 0, tc: Number(d.iaTc) || 0, tl: Number(d.iaTl) || 0, cj: Number(d.bultos) || 0 });
+    });
+    l.sort(function (a, b) { return b.r - a.r; });
+    return { ok: true, l: l };
+  });
+}
+
+
+/* ===== Flujo correcto (dic 2026): Contabilidad aprueba en menos de 2 horas hábiles =====
+ * Cada 5 minutos revisa las proformas vivas de hoy en adelante: si pasaron 2 horas hábiles desde que se creó en
+ * Interakzion y Contabilidad todavía no la aprueba ni la retiene, avisa a Contabilidad y a Luis Emilio (una sola vez).
+ * Horario hábil: lunes a viernes 7 a. m.–5 p. m., sábado 7 a. m.–12 m. */
+var C2H_HORAS = 2, C2H_HOR = [null, [7, 17], [7, 17], [7, 17], [7, 17], [7, 17], [7, 12]];
+function c2hCreada_(x) {
+  var f = String(x.f || ''), h = String(x.h || '00:00');
+  if (!/^\d{8}$/.test(f)) return 0;
+  return Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), (+h.slice(0, 2) || 0) + 6, +h.slice(3, 5) || 0);   // Costa Rica = UTC−6
+}
+/** Milisegundos hábiles entre a y b (hora de Costa Rica). */
+function c2hHabil_(a, b) {
+  if (!a || b <= a) return 0;
+  var t = 0, d = new Date(a - 6 * 36e5); d = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 6 * 36e5;   // medianoche CR
+  for (var k = 0; k < 40 && d < b; k++) {
+    var h = C2H_HOR[new Date(d - 6 * 36e5).getUTCDay()];
+    if (h) { var i = d + h[0] * 36e5, f = d + h[1] * 36e5; t += Math.max(0, Math.min(f, b) - Math.max(i, a)); }
+    d += 864e5;
+  }
+  return t;
+}
+function nfConta2h_(lista) {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('nf_c2h')) return;
+  cache.put('nf_c2h', '1', 300);
+  var props = PropertiesService.getScriptProperties(), desde = Number(props.getProperty('FLUJO_DESDE')) || 0;
+  if (!desde) { desde = Date.now(); props.setProperty('FLUJO_DESDE', String(desde)); }   // solo cuenta lo que nace después de encenderlo
+  var ahora = Date.now(), cand = [];
+  (lista || []).forEach(function (x) {
+    if (!/^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/i.test(String(x.e || ''))) return;
+    if (x.fa && String(x.fa) !== '0') return;
+    var c = c2hCreada_(x); if (!c || c < desde) return;
+    if (c2hHabil_(c, ahora) >= C2H_HORAS * 36e5) cand.push({ k: x.d + '_' + String(x.n).replace(/^0+/, ''), x: x });
+  });
+  if (!cand.length) return;
+  var filas = leerFilas_(HOJA), ap = {};
+  filas.forEach(function (f) { if (f.col === 'aprob') ap[f.id] = f.data; });
+  var falta = cand.filter(function (c) { var e = ((ap[c.k] || {}).conta || {}).estado; return e !== 'ok' && e !== 'retenido'; });
+  if (!falta.length) return;
+  var dest = personas_(filas).filter(function (p) { return p.activo !== false && (tieneP_(p, 'aprobarC') || COD_AVISO_A.indexOf(String(p.usuario || '').toLowerCase()) >= 0); });
+  var av = [];
+  falta.forEach(function (c) {
+    var x = c.x, etq = 'La proforma ' + x.n + (x.nm ? ' de ' + x.nm : '') + (x.d === 'B' ? ' (Bodega)' : ' (Perfumería)');
+    dest.forEach(function (p) {
+      av.push({ para: nfClave_(p), tipo: 'conta2h', clave: 'c2h|' + c.k + '|' + nfClave_(p), tab: 'aprobar', titulo: 'Pedido sin aprobar hace más de 2 horas',
+        texto: etq + ' lleva más de 2 horas sin que Contabilidad la apruebe o la retenga. Mientras tanto no se puede alistar.' });
+    });
+  });
+  nfAgregar_(av);
+}
+/**
+ * Despacho y Rutas · GPS en vivo (ProTrack)
+ * Archivo adicional del mismo proyecto de Apps Script. Usa las funciones de Código.gs
+ * (contexto_, envolver_, err_, libro_), así que no funciona solo.
+ *
+ * Configuración (una sola vez):
+ *  1. En el editor de Apps Script: Configuración del proyecto (engranaje) → Propiedades del script → Agregar:
+ *       PROTRACK_CUENTA = la cuenta de ProTrack
+ *       PROTRACK_CLAVE  = la contraseña de ProTrack
+ *     La contraseña queda solo en el proyecto; nunca se envía a los celulares ni a la página.
+ *  2. Ejecute una vez «instalarGps» desde este editor: prueba la conexión, dice qué carros quedaron ligados a los
+ *     vehículos del sistema y programa el cierre diario (cada noche guarda en la hoja «gps_paradas» y «gps_dias»
+ *     las paradas y el resumen de cada carro).
+ *
+ * Quién lo ve: las personas con Reportes, Rutas, Mover, Cerrar, Contabilidad (liquidar) o Ajustes
+ * (también cuenta la persona que entró con su clave en un aparato compartido).
+ * Solo lee de ProTrack (por https): no manda comandos a los carros.
+ */
+
+var PT_BASE = 'https://api.protrack365.com';
+var GPS_PERMISOS = ['gps', 'reportes', 'rutas', 'mover', 'cerrar', 'liquidar', 'ajustes'];   // gps = «Vigilar GPS»: solo ve el GPS
+var GPS_PARADA_MIN = 3;      // minutos detenido para contar como parada
+var GPS_PARADA_RADIO = 120;  // metros
+var GPS_VEL_LIMITE = 90;     // km/h para contar un exceso en el reporte
+var GPS_TZ_HORAS = -6;       // Costa Rica, sin horario de verano
+
+/* ======================= API para la página ======================= */
+
+/** Posición actual de todos los carros. */
+function apiGpsVivo(token, actor) {
+  return envolver_(function () {
+    gpsPuede_(contexto_(token, actor));
+    var c = CacheService.getScriptCache(), txt = c.get('gps_vivo');
+    if (txt) return JSON.parse(txt);
+    var devs = ptDispositivos_();
+    var r = { ok: true, ts: Date.now(), unidades: [] };
+    for (var i = 0; i < devs.length; i += 100) {
+      var lote = devs.slice(i, i + 100);
+      var rec = ptGet_('/api/track', { imeis: lote.map(function (d) { return d.imei; }).join(',') }) || [];
+      rec.forEach(function (t) {
+        var d = devs.filter(function (x) { return x.imei === String(t.imei); })[0] || {};
+        r.unidades.push({
+          imei: String(t.imei), nombre: String(d.nombre || t.imei).trim(), placa: d.placa || '',
+          lat: Number(t.latitude), lng: Number(t.longitude), vel: Number(t.speed) || 0, rumbo: Number(t.course) || 0,
+          gps: ms_(t.gpstime), senal: ms_(t.hearttime || t.systemtime || t.servertime), acc: Number(t.accstatus),
+          accDesde: accDesde_(t), datos: Number(t.datastatus)
+        });
+      });
+    }
+    r.unidades.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+    c.put('gps_vivo', JSON.stringify(r), 30);
+    return r;
+  });
+}
+
+/** Recorrido y paradas de un carro en un día ('AAAA-MM-DD'). */
+function apiGpsRecorrido(token, imei, fecha, actor) {
+  return envolver_(function () {
+    gpsPuede_(contexto_(token, actor));
+    imei = String(imei || '');
+    if (!/^\d{6,20}$/.test(imei)) throw err_('DATOS');
+    var dev = ptDispositivos_().filter(function (d) { return d.imei === imei; })[0];
+    if (!dev) throw err_('NO_EXISTE');
+    var dia = gpsDia_(dev, fecha, true);
+    return { ok: true, unidad: dia.resumen, puntos: dia.puntos, paradas: dia.paradas };
+  });
+}
+
+/** Resumen del día de todos los carros. */
+function apiGpsDia(token, fecha, actor) {
+  return envolver_(function () {
+    gpsPuede_(contexto_(token, actor));
+    var lista = ptDispositivos_().map(function (d) { return gpsDia_(d, fecha, false).resumen; });
+    return { ok: true, fecha: fechaTxt_(fecha), unidades: lista };
+  });
+}
+
+/* ======================= Instalación y cierre diario ======================= */
+
+/**
+ * Ejecútelo una vez desde el editor (y otra vez cuando quiera revisar): prueba ProTrack, dice qué carros quedaron
+ * ligados a los vehículos del sistema (Ajustes → Vehículos, por el nombre) y programa el cierre diario a las 11 p. m.
+ */
+function instalarGps() {
+  try { return instalarGps_(); }
+  catch (e) {
+    var cod = e && e.codigo;
+    var msg = 'NO SE PUDO LIGAR EL GPS. ' + (GPS_TEXTOS[cod] || ('Error inesperado: ' + (e && e.message || e))) +
+      (e && e.detalle ? ' (Detalle: ' + e.detalle + ')' : '') + (cod ? ' [' + cod + ']' : '');
+    Logger.log(msg);
+    throw new Error(msg);
+  }
+}
+
+/* Lo que se le explica a quien ejecuta «instalarGps» desde el editor, si algo falla. */
+var GPS_TEXTOS = {
+  GPS_SIN_CONFIG: 'Faltan las propiedades PROTRACK_CUENTA y PROTRACK_CLAVE. Póngalas en Configuración del proyecto (engranaje) → Propiedades de la secuencia de comandos, guarde y vuelva a ejecutar.',
+  GPS_CLAVE: 'ProTrack no aceptó la cuenta o la contraseña. Revise PROTRACK_CUENTA y PROTRACK_CLAVE: deben ser exactamente las mismas con que se entra a ProTrack (mayúsculas iguales).',
+  GPS_PERMISO: 'ProTrack dice que esta cuenta no tiene permiso para usar la API (código 10007). Pídale al proveedor del GPS que le active la «Open API» a la cuenta y vuelva a ejecutar.',
+  GPS_BLOQUEADA: 'ProTrack dice que la cuenta está bloqueada (código 10016). Hable con el proveedor del GPS.',
+  GPS_FRECUENTE: 'ProTrack pide esperar entre consultas. Espere un minuto y vuelva a ejecutar.',
+  GPS_RED: 'No se pudo conectar con ProTrack (api.protrack365.com). Revise el internet y vuelva a ejecutar en unos minutos.',
+  GPS_ERROR: 'ProTrack respondió con un error. Tómele una foto a este mensaje.'
+};
+
+function instalarGps_() {
+  var devs = ptDispositivos_(true);
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'gpsCierreDiario') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('gpsCierreDiario').timeBased().atHour(23).everyDays(1).inTimezone('America/Costa_Rica').create();
+  hojaGps_('gps_paradas'); hojaGps_('gps_dias');
+  var lig = gpsLigados_(devs);
+  var msg = 'ProTrack conectado: ' + devs.length + ' carros (' + devs.map(function (d) { return d.nombre; }).join(', ') + '). ' +
+    'Ligados con los vehículos del sistema: ' + lig.ligados.length + ' de ' + devs.length + '.' +
+    (lig.sinLigar.length ? ' Sin ligar: ' + lig.sinLigar.join(', ') + ' (en Ajustes → Vehículos escríbalos igual que en ProTrack).' : '') +
+    (lig.sinGps.length ? ' Vehículos del sistema que no están en ProTrack: ' + lig.sinGps.join(', ') + '.' : '') +
+    ' Cierre diario programado.';
+  Logger.log(msg);
+  return msg;
+}
+
+/* Los carros se ligan con los vehículos del sistema por el nombre (sin importar mayúsculas ni tildes).
+   Si nunca se cambió la lista de Ajustes → Vehículos, son los de siempre (los mismos que usa la página). */
+var GPS_VEH_BASE = ['FIAT', 'H1 4G', 'MAXELL', 'Maxus', 'Peugeot 4G', 'SKALA', 'STARIA AMERICAN L', 'STARIA BLANCA', 'Tucson 4G'];
+function gpsVehiculos_() {
+  var f = buscarFila_(leerFilas_(HOJA), 'config', 'opciones'), v = f && f.data && f.data.vehiculos;
+  return Array.isArray(v) ? v.map(String) : GPS_VEH_BASE.slice();
+}
+function gpsNorm_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function gpsLigados_(devs) {
+  var vs = gpsVehiculos_(), nv = vs.map(gpsNorm_), nd = devs.map(function (d) { return gpsNorm_(d.nombre); });
+  return {
+    ligados: devs.filter(function (d, i) { return nv.indexOf(nd[i]) >= 0; }).map(function (d) { return d.nombre; }),
+    sinLigar: devs.filter(function (d, i) { return nv.indexOf(nd[i]) < 0; }).map(function (d) { return d.nombre; }),
+    sinGps: vs.filter(function (v, i) { return nd.indexOf(nv[i]) < 0; })
+  };
+}
+
+/** Lo llama el programador cada noche. Guarda las paradas y el resumen del día en la hoja. */
+function gpsCierreDiario() {
+  var p = PropertiesService.getScriptProperties(), hoy = fechaTxt_();
+  if (p.getProperty('gps_ultimo_cierre') === hoy) return 'ya';
+  var hp = hojaGps_('gps_paradas'), hd = hojaGps_('gps_dias'), filasP = [], filasD = [];
+  ptDispositivos_().forEach(function (d) {
+    var dia = gpsDia_(d, hoy, true), r = dia.resumen;
+    filasD.push([hoy, r.nombre, r.placa, r.km, r.salida ? hora_(r.salida) : '', r.regreso ? hora_(r.regreso) : '',
+      r.minMarcha, r.nParadas, r.velMax, r.excesos]);
+    dia.paradas.forEach(function (s) {
+      filasP.push([hoy, r.nombre, r.placa, hora_(s.ini), hora_(s.fin), s.min, s.lat, s.lng, s.tipo]);
+    });
+  });
+  if (filasP.length) hp.getRange(hp.getLastRow() + 1, 1, filasP.length, filasP[0].length).setValues(filasP);
+  if (filasD.length) hd.getRange(hd.getLastRow() + 1, 1, filasD.length, filasD[0].length).setValues(filasD);
+  p.setProperty('gps_ultimo_cierre', hoy);
+  return 'ok';
+}
+
+/* ======================= Cálculos ======================= */
+
+function gpsDia_(dev, fecha, conPuntos) {
+  var f = fechaTxt_(fecha), hoy = fechaTxt_();
+  var cache = CacheService.getScriptCache(), clave = 'gpsd_' + dev.imei + '_' + f;
+  var txt = cache.get(clave);
+  if (txt) { var c0 = JSON.parse(txt); if (conPuntos || !c0.puntos) return c0; return { resumen: c0.resumen, paradas: c0.paradas, puntos: [] }; }
+  var ini = inicioDia_(f), fin = Math.min(ini + 864e5, Date.now());
+  var pts = fin > ini ? ptRecorrido_(dev.imei, ini, fin) : [];
+  var paradas = paradas_(pts, fin);
+  var res = resumen_(dev, pts, paradas);
+  var dia = { resumen: res, paradas: paradas, puntos: reducir_(pts, 1500) };
+  var json = JSON.stringify(dia);
+  if (json.length < 95000) cache.put(clave, json, f === hoy ? 90 : 6 * 3600);
+  if (!conPuntos) dia.puntos = [];
+  return dia;
+}
+
+/** Une puntos seguidos que están a menos de GPS_PARADA_RADIO metros; si duran más de GPS_PARADA_MIN es parada. */
+function paradas_(pts, fin) {
+  var out = [], i = 0;
+  while (i < pts.length) {
+    var a = pts[i], j = i + 1;
+    if (a.v > 5) { i++; continue; }
+    while (j < pts.length && metros_(a, pts[j]) <= GPS_PARADA_RADIO) j++;
+    var ultimo = pts[j - 1], sale = j < pts.length ? pts[j] : null;
+    var t1 = ultimo.t;
+    if (sale && metros_(ultimo, sale) < 1500) t1 = sale.t;   // sin señal mientras estaba apagado: salió cuando volvió a reportar
+    if (!sale) t1 = Math.max(ultimo.t, fin);               // sigue ahí
+    var min = Math.round((t1 - a.t) / 6e4);
+    if (min >= GPS_PARADA_MIN) {
+      var n = j - i, la = 0, lo = 0;
+      for (var k = i; k < j; k++) { la += pts[k].lat; lo += pts[k].lng; }
+      out.push({ ini: a.t, fin: t1, min: min, lat: +(la / n).toFixed(6), lng: +(lo / n).toFixed(6), tipo: sale ? 'parada' : 'actual' });
+    }
+    i = j;
+  }
+  if (out.length && out[0].ini === (pts[0] && pts[0].t)) out[0].tipo = out.length === 1 && out[0].tipo === 'actual' ? 'sin_salir' : 'inicio';
+  return out;
+}
+
+function resumen_(dev, pts, paradas) {
+  var km = 0, marcha = 0, velMax = 0, excesos = 0, arriba = false, salida = null, regreso = null;
+  for (var i = 1; i < pts.length; i++) {
+    var d = metros_(pts[i - 1], pts[i]), dt = (pts[i].t - pts[i - 1].t) / 1000;
+    if (dt > 0 && d / dt < 45 && (pts[i].v > 3 || pts[i - 1].v > 3)) km += d;   // solo andando; descarta saltos imposibles (más de 160 km/h)
+    if (pts[i].v > 3 && pts[i - 1].v > 3 && dt < 600) marcha += dt;
+  }
+  pts.forEach(function (p) {
+    if (p.v > velMax) velMax = p.v;
+    if (p.v > GPS_VEL_LIMITE && !arriba) { excesos++; arriba = true; }
+    if (p.v < GPS_VEL_LIMITE - 5) arriba = false;
+    if (p.v > 5) { if (!salida) salida = p.t; regreso = p.t; }
+  });
+  var ult = paradas[paradas.length - 1];
+  return { imei: dev.imei, nombre: dev.nombre, placa: dev.placa, km: Math.round(km / 100) / 10,
+    salida: salida, regreso: ult && ult.tipo === 'actual' ? ult.ini : regreso, minMarcha: Math.round(marcha / 60),
+    nParadas: paradas.filter(function (p) { return p.tipo === 'parada'; }).length, velMax: velMax, excesos: excesos, nPuntos: pts.length };
+}
+
+function reducir_(pts, max) {
+  if (pts.length <= max) return pts.map(function (p) { return [p.lat, p.lng, p.t, p.v]; });
+  var paso = pts.length / max, out = [];
+  for (var i = 0; i < max; i++) { var p = pts[Math.floor(i * paso)]; out.push([p.lat, p.lng, p.t, p.v]); }
+  var u = pts[pts.length - 1]; out.push([u.lat, u.lng, u.t, u.v]);
+  return out;
+}
+
+function metros_(a, b) {
+  var r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r;
+  return 6371000 * Math.sqrt(x * x + y * y);
+}
+
+/* ======================= ProTrack ======================= */
+
+function ptDispositivos_(nuevo) {
+  var c = CacheService.getScriptCache(), txt = !nuevo && c.get('pt_devs');
+  if (txt) return JSON.parse(txt);
+  var rec = ptGet_('/api/device/list', {}) || [];
+  var lista = rec.map(function (d) { return { imei: String(d.imei), nombre: String(d.devicename || d.imei).trim(), placa: String(d.platenumber || '').trim() }; });
+  c.put('pt_devs', JSON.stringify(lista), 6 * 3600);
+  return lista;
+}
+
+/** Todos los puntos entre ini y fin (milisegundos), en páginas de 1000. */
+function ptRecorrido_(imei, ini, fin) {
+  var out = [], desde = Math.floor(ini / 1000), hasta = Math.floor(fin / 1000);
+  for (var vuelta = 0; vuelta < 40; vuelta++) {
+    var rec = ptGet_('/api/playback', { imei: imei, begintime: desde, endtime: hasta });
+    var filas = String(rec || '').split(';').filter(String);
+    filas.forEach(function (f) {
+      var x = f.split(',');
+      var p = { lng: Number(x[0]), lat: Number(x[1]), t: Number(x[2]) * 1000, v: Number(x[3]) || 0 };
+      if (isFinite(p.lat) && isFinite(p.lng) && (p.lat || p.lng) && (!out.length || p.t > out[out.length - 1].t)) out.push(p);
+    });
+    if (filas.length < 1000) break;
+    var sig = Number(filas[filas.length - 1].split(',')[2]);
+    if (!(sig > desde)) break;
+    desde = sig;
+  }
+  return out;
+}
+
+function ptGet_(ruta, params, intento) {
+  intento = intento || 0;
+  var q = [], p = {};
+  for (var k in params) p[k] = params[k];
+  if (ruta !== '/api/authorization') p.access_token = ptToken_(false);
+  for (var k2 in p) q.push(k2 + '=' + encodeURIComponent(p[k2]));
+  var resp, j;
+  try { resp = UrlFetchApp.fetch(PT_BASE + ruta + '?' + q.join('&'), { muteHttpExceptions: true, followRedirects: true }); }
+  catch (e) { throw err_('GPS_RED', String(e && e.message || e).slice(0, 120)); }
+  try { j = JSON.parse(resp.getContentText()); } catch (e) { throw err_('GPS_RED', 'HTTP ' + resp.getResponseCode()); }
+  var code = Number(j.code);
+  if (code === 0) return j.record;
+  if (code === 20023) return ruta === '/api/playback' ? '' : [];   // sin datos
+  if ((code === 10010 || code === 10011 || code === 10012) && intento < 1) { ptToken_(true, p.access_token); return ptGet_(ruta, params, intento + 1); }
+  if (code === 10009) { if (intento < 2) { Utilities.sleep(1200); return ptGet_(ruta, params, intento + 1); } throw err_('GPS_FRECUENTE'); }
+  if (code === 20001) throw err_('GPS_CLAVE');
+  if (code === 10016) throw err_('GPS_BLOQUEADA');
+  if (code === 10007) throw err_('GPS_PERMISO');
+  throw err_('GPS_ERROR', 'ProTrack ' + code + ' ' + (j.message || ''));
+}
+
+/**
+ * El token dura 2 horas y uno nuevo anula el anterior: se guarda en la caché del proyecto y se comparte.
+ * viejo: el token que ProTrack acaba de rechazar; si otro ya pidió uno nuevo, se usa ese (no se pide otro).
+ */
+function ptToken_(nuevo, viejo) {
+  var c = CacheService.getScriptCache();
+  if (!nuevo) { var t = c.get('pt_token'); if (t) return t; }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var t2 = c.get('pt_token');
+    if (t2 && (!nuevo || (viejo && t2 !== viejo))) return t2;
+    var pr = PropertiesService.getScriptProperties();
+    var cuenta = String(pr.getProperty('PROTRACK_CUENTA') || '').trim(), clave = String(pr.getProperty('PROTRACK_CLAVE') || '').trim();   // sin espacios que se cuelan al pegar
+    if (!cuenta || !clave) throw err_('GPS_SIN_CONFIG');
+    var time = Math.floor(Date.now() / 1000);
+    var r = ptGet_('/api/authorization', { time: time, account: cuenta, signature: md5Hex_(md5Hex_(clave) + time) });
+    var tok = r && r.access_token;
+    if (!tok) throw err_('GPS_CLAVE');
+    c.put('pt_token', tok, Math.max(60, Math.min(6600, (Number(r.expires_in) || 7200) - 300)));
+    return tok;
+  } finally { lock.releaseLock(); }
+}
+
+function md5Hex_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+/* ======================= Ayudas ======================= */
+
+function gpsPuede_(ctx) {
+  if (!GPS_PERMISOS.some(function (k) { return ctx.permisos && ctx.permisos[k]; })) throw err_('SIN_PERMISO');
+}
+
+function ms_(v) { v = Number(v) || 0; return v > 1e12 ? v : v * 1000; }
+
+/** ProTrack manda en «acctime» cuántos segundos lleva el motor así (encendido o apagado); si viniera una fecha, se usa. */
+function accDesde_(t) {
+  var a = Number(t.acctime) || 0;
+  if (!(a > 0)) return 0;
+  if (a > 1e9) return ms_(a);
+  return (ms_(t.servertime) || Date.now()) - a * 1000;
+}
+
+function fechaTxt_(f) {
+  if (f && /^\d{4}-\d{2}-\d{2}$/.test(String(f))) return String(f);
+  var d = new Date(Date.now() + GPS_TZ_HORAS * 36e5);
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+
+function inicioDia_(f) {
+  var p = f.split('-').map(Number);
+  return Date.UTC(p[0], p[1] - 1, p[2]) - GPS_TZ_HORAS * 36e5;
+}
+
+function hora_(t) {
+  var d = new Date(t + GPS_TZ_HORAS * 36e5);
+  return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+}
+
+function hojaGps_(nombre) {
+  var l = libro_(), h = l.getSheetByName(nombre);
+  if (!h) {
+    h = l.insertSheet(nombre);
+    if (nombre === 'gps_paradas') h.appendRow(['Fecha', 'Carro', 'Placa', 'Llegó', 'Salió', 'Minutos', 'Latitud', 'Longitud', 'Tipo']);
+    else h.appendRow(['Fecha', 'Carro', 'Placa', 'Km', 'Salida', 'Regreso', 'Min. en marcha', 'Paradas', 'Vel. máx.', 'Excesos']);
+    h.setFrozenRows(1);
+  }
+  return h;
+}
 
 </script><script id="puente-gas">
 /* ==== MODO DEMOSTRACIÓN ====
@@ -3457,7 +3916,7 @@ function apiRechequeo(token, id, datos, actor) {
    y todo se guarda aparte (llaves «DEMO::» del navegador). Los clientes y proformas de ejemplo se copian
    (solo lectura) de la herramienta real la primera vez, si este navegador ya tiene una sesión abierta. */
 (function(){
-  var URL_REAL = "https://script.google.com/macros/s/AKfycbw-ThNx1gmv2wDuH_1oGBebKQJnMajlQM4uQroywBSHP_ojn5z8JlNIb1sG3npM8fNJXA/exec";
+  var URL_REAL = "https://relleno-bodega.impoh.workers.dev/dr/exec";
   var LS = window.localStorage, PFX = "DEMO::";
   var tokReal = LS.getItem("despacho.gas.token");
   var fetchReal = window.fetch.bind(window);
@@ -4515,6 +4974,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 /* Alisto y Chequeo (alistadores) */
 .al-pfw{display:inline-flex;flex-direction:column;align-items:stretch;gap:3px;max-width:100%}
 .al-asig{font:700 12px/1.2 system-ui;border-radius:7px;padding:4px 7px;border:1px dashed var(--line);background:var(--panel);color:var(--muted);cursor:pointer;text-align:left}
+.al-asig.espera{border-style:solid;border-color:var(--t-warn-b,#e3b341);color:var(--t-warn-i,#8a5a00);background:var(--t-warn,#fff5d6)}.al-asig.ret{border-style:solid;border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
 .al-asig.asig{border-style:solid;border-color:var(--t-info-b);color:var(--t-info-i);background:var(--t-info)}.al-asig.ok{border-style:solid;border-color:var(--t-ok-b);color:var(--t-ok-i);background:var(--t-ok)}
 .al-asig:hover{filter:brightness(.96)}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
@@ -5117,7 +5577,7 @@ const gas=!!(window.google&&google.script&&google.script.run);
 if(gas)standalone=false;
 const LOGO_SRC="data:image/png;base64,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";
 let gasToken=lsGet("despacho.gas.token")||null, gasActor=null, gasUsuario=null, gasCola=[], gasEnviando=false, gasT=null, gasPoll=null, cargaActor=null, cargaPropia=false, gasGen=0;
-const ERR_TXT={SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",SIN_CHEQUEAR:"Ese pedido todavía no se terminó de chequear",YA_RECHEQUEADO:"Ese pedido ya se re-chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
+const ERR_TXT={CONTA_PEND:"Contabilidad todavía no aprueba este pedido: espere a que le aparezca en Alisto",CONTA_RET:"Contabilidad retuvo este pedido: no se alista",SIN_ASIGNAR:"Esa proforma no está asignada",NO_ES_SUYO:"Esa proforma está asignada a otra persona",YA_ALISTADO:"Esa proforma ya se terminó de alistar",SIN_DETALLE:"Todavía no llegan de Interakzion los artículos de esa proforma",FALTAN_MARCAR:"Faltan artículos por marcar",SIN_ALISTAR:"Ese pedido todavía no se terminó de alistar",YA_CHEQUEADO:"Ese pedido ya se chequeó",SIN_CHEQUEAR:"Ese pedido todavía no se terminó de chequear",YA_RECHEQUEADO:"Ese pedido ya se re-chequeó",NO_COINCIDE:"Hay cantidades que no coinciden",FALTA_VIDEO:"Falta el video del pedido",NO_ALISTADOR:"Esa persona no tiene el permiso «Alistar»",DE_INTERAKZION:"Ese dato viene de Interakzion y no se cambia a mano",CAMBIO:"Algo cambió mientras cerraba: vuelva a abrir el cierre",NO_EN_BODEGA:"Ese pedido ya no está en bodega",FALTA_FACTURA:"Falta el número de factura",FALTA_MONTO:"Falta el monto",YA_EXISTE:"Esa entrega ya se registró",VACIO:"No hay nada que cerrar",SIN_PERMISO:"No tiene permiso para hacer esto",AUTORIZAR:"Falta autorizar el respaldo en Apps Script: ejecute una vez «instalarRespaldo»",ESPERE:"Ya se hizo un respaldo hace poco: espere unos minutos",CLAVE_REPETIDA:"Esa clave ya está en uso. Escoja otra",USUARIO_REPETIDO:"Ese usuario ya existe",
   USUARIO_FORMATO:"El usuario solo puede tener letras, números, punto o guion (3 a 30, sin espacios)",PASSWORD_CORTA:"La contraseña debe tener al menos 4 caracteres",
   CLAVE_FORMATO:"La clave debe tener de 4 a 6 números",ULTIMO_ADMIN:"Debe quedar al menos una persona activa, con contraseña y con Ajustes",NO_EXISTE:"Ese registro ya no existe",
   OCUPADO:"El sistema está ocupado; intente de nuevo",RED:"Sin conexión",LOGIN_MAL:"Usuario o contraseña incorrectos",CODIGO_MAL:"Código no encontrado. Revise el número",CODIGO_FORMATO:"El código debe tener de 1 a 4 números",CODIGO_REPETIDO:"Ese código ya lo tiene otra persona",COD_BLOQUEADO:"Código bloqueado por 15 minutos",COD_NEGADO:"Este código está bloqueado. Pídale a Luis Emilio que lo libere",USAR_CODIGO:"Entre con su código y su clave (pantalla anterior)",INACTIVO:"Esta persona está desactivada. Hable con la administradora",
@@ -5882,6 +6342,10 @@ const DET={};
 const alKey=x=>x.d+"_"+String(x.n).replace(/^0+/,"");
 const alCodN=c=>String(c||"").trim().replace(/^0+/,"");
 const alDe=k=>(S.alistos||{})[k]||null;
+/* Flujo correcto: solo se alista lo que Contabilidad aprobó. 'ok' | 'ret' | 'pend' (la ficha de alisto ya lo trae del servidor) */
+function contaAl(k){const a=alDe(k);if(a&&a.conta)return a.conta;const ap=(S.aprob||{})[k],e=ap&&ap.conta&&ap.conta.estado;
+  const cod=ap&&ap.codigo,cli=cod&&Object.values(S.clientes||{}).find(c=>String(c.codigo)===String(cod));if(cli&&cli.retenido)return "ret";
+  return e==="ok"?"ok":e==="retenido"?"ret":"pend"}
 const nomCorto=n=>String(n||"").replace(/\s*\(.*\)\s*$/,"").split(/\s+/).slice(0,2).join(" ");
 const fmtCant=q=>{q=Number(q)||0;return Number.isInteger(q)?String(q):q.toFixed(2).replace(/0+$/,"").replace(/\.$/,"")};
 const ubicOrd=(a,b)=>String(a||"~").localeCompare(String(b||"~"),"es",{numeric:true,sensitivity:"base"});
@@ -5904,8 +6368,10 @@ function alAsigHtml(x){
   if(a&&a.rechequeo&&a.rechequeo.estado==="hecho"){t="✅ Re-chequeado · hoja impresa";c="ok"}
   else if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="☑ Chequeado · falta re-chequeo";c="ok"}
   else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
-  else if(as){t="👤 "+nomCorto(as.nombre)+(a.alisto&&Object.keys(a.alisto.marcas||{}).length?" · alistando":"");c="asig"}
-  else{t="＋ Asignar";c="libre"}
+  else{const ce=contaAl(k);
+    if(ce==="ret"){t="✕ Retenido por Contabilidad"+(as?" · "+nomCorto(as.nombre)+" en pausa":"");c="ret"}
+    else if(as){t="👤 "+nomCorto(as.nombre)+(ce!=="ok"?" · ⏳ esperando a Contabilidad":a.alisto&&Object.keys(a.alisto.marcas||{}).length?" · alistando":"");c=ce!=="ok"?"espera":"asig"}
+    else{t="＋ Asignar"+(ce!=="ok"?" · ⏳ Contabilidad":"");c="libre"}}
   return `<button type="button" class="al-asig ${c}" data-al-asig="${esc(k)}" title="Asignar alistador">${esc(t)}</button>`;
 }
 function alNombreIA(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x.nm||"";return ""}
@@ -5913,7 +6379,8 @@ function abrirAsignar(k){
   const sh=$("#sheet"),a=alDe(k)||{},nombre=a.cliente||alNombreIA(k),hecho=!!(a.alisto&&a.alisto.estado==="hecho"),lista=alistadoresLista();
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar alistador">
     <div><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h3 style="font-size:24px">${esc(nombre)}</h3>
-    <div class="note">${hecho?`Ya está alistada${a.asig?" por <b>"+esc(a.asig.nombre)+"</b>":""}${(a.alisto.faltantes||[]).length?" · con faltantes":""}. Solo falta el chequeo.`:a.asig?`Asignada a <b>${esc(a.asig.nombre)}</b>. Toque otra persona para cambiarla (empieza de nuevo).`:"Toque quién la va a alistar. Le sale en su pestaña «Alisto»."}</div></div>
+    <div class="note">${hecho?`Ya está alistada${a.asig?" por <b>"+esc(a.asig.nombre)+"</b>":""}${(a.alisto.faltantes||[]).length?" · con faltantes":""}. Solo falta el chequeo.`:a.asig?`Asignada a <b>${esc(a.asig.nombre)}</b>. Toque otra persona para cambiarla (empieza de nuevo).`:"Toque quién la va a alistar. Le sale en su pestaña «Alisto»."}</div>
+    ${hecho?"":contaAl(k)==="ret"?`<div class="note" style="color:var(--bad);font-weight:700">✕ Contabilidad retuvo este pedido: no se alista. Puede dejarlo asignado; le aparece al alistador solo si Contabilidad lo libera.</div>`:contaAl(k)!=="ok"?`<div class="note" style="font-weight:700">⏳ Contabilidad todavía no lo aprueba. Puede asignarlo ya: al alistador le aparece en «Alisto» apenas Contabilidad lo apruebe.</div>`:""}</div>
     ${hecho?"":`<div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn${a.asig&&String(a.asig.id)===String(p.id)?" primary":""}" data-al-asig-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar». Se da en Ajustes → Usuarios.</div>`}</div>`}
     <div class="actions">${!hecho&&a.asig?`<button type="button" class="btn" data-al-asig-p="">Quitar asignación</button>`:""}<button type="button" class="btn" data-x>Cerrar</button></div></div>`;
   sh.hidden=false;
@@ -5932,7 +6399,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-al-asig]")
 const AL2={sel:null,draft:{},envT:null,sig:""};
 function misAlistos(){
   const yoId=String(sesion&&sesion.id||""),adm=yo("ajustes");
-  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.asig&&!(a.alisto&&a.alisto.estado==="hecho")&&(adm||String(a.asig.id)===yoId))
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.asig&&!(a.alisto&&a.alisto.estado==="hecho")&&(adm||String(a.asig.id)===yoId)&&(adm||(a.conta||"ok")==="ok"))
     .sort((a,b)=>(a.asig.ts||0)-(b.asig.ts||0));
 }
 const alMarcas=k=>{const a=alDe(k),m={...((a&&a.alisto&&a.alisto.marcas)||{})},d=AL2.draft[k]||{};for(const c in d){if(d[c]===null)delete m[c];else m[c]=d[c]}return m};
@@ -5952,11 +6419,11 @@ function renderAlistar(){
   const l=misAlistos();
   if(AL2.sel&&!l.some(a=>a.k===AL2.sel)){AL2.sel=null;AL2.sig=""}
   if(!AL2.sel){
-    const sig="L|"+l.map(a=>a.k+":"+(a.asig.id)+":"+(a.alisto?Object.keys(a.alisto.marcas||{}).length:0)).join(",");
+    const sig="L|"+l.map(a=>a.k+":"+(a.asig.id)+":"+(a.conta||"")+":"+(a.alisto?Object.keys(a.alisto.marcas||{}).length:0)).join(",");
     if(sig===AL2.sig)return;AL2.sig=sig;
     root.innerHTML=`<div><h2 style="font-size:30px">Alisto</h2><div class="note">Proformas que Dixon le asignó${yo("ajustes")?" (Gerencia ve las de todos)":""}. Toque una para ver qué alistar y dónde está cada artículo.</div></div>
       <div class="alr-lista">${l.length?l.map(a=>{const m=a.alisto?Object.keys(a.alisto.marcas||{}).length:0;
-        return `<button type="button" class="alr-item" data-alr="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}</span>${yo("ajustes")?`<span class="note">👤 ${esc(a.asig.nombre)}</span>`:""}${m?`<span class="al-fase en">🧺 empezada</span>`:""}<span class="note">asignada ${esc(fmtHora(a.asig.ts))}</span></button>`}).join("")
+        return `<button type="button" class="alr-item" data-alr="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}</span>${yo("ajustes")?`<span class="note">👤 ${esc(a.asig.nombre)}</span>`:""}${m?`<span class="al-fase en">🧺 empezada</span>`:""}${a.conta&&a.conta!=="ok"?`<span class="al-asig ${a.conta==="ret"?"ret":"espera"}">${a.conta==="ret"?"✕ Retenido":"⏳ Esperando a Contabilidad"} · el alistador no la ve</span>`:""}<span class="note">asignada ${esc(fmtHora(a.asig.ts))}</span></button>`}).join("")
         :`<div class="panel empty">No tiene proformas asignadas. Cuando Dixon le asigne una, aparece aquí.</div>`}</div>`;
     return}
   const k=AL2.sel,a=alDe(k),d=DET[k];
