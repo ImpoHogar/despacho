@@ -9827,9 +9827,9 @@ function gasPantallaCodigo(msg){
     const n=++pedido;ponNom("Buscando…",false);
     try{const r=await gcall("apiCodigoNombre",c);if(n!==pedido)return;
       if(!r||!r.ok){ponNom("Se llena solo",false);err.textContent=(ERR_TXT[r&&r.error]||"No se pudo revisar el código")+".";return}
-      valido=true;ponNom(r.nombre,true);if(r.bloqueado)ponBloq(r.bloqueado);else if(document.activeElement===cod)pin.focus()}
+      valido=true;ponNom(r.nombre,true);if(r.bloqueado)ponBloq(r.bloqueado);else if(document.activeElement!==pin){pin.focus();pin.select&&pin.select()}}
     catch(e){if(n===pedido){ponNom("Se llena solo",false);err.textContent="Sin conexión. Intente de nuevo."}}};
-  let tmr=null;cod.addEventListener("input",()=>{cod.value=cod.value.replace(/\D/g,"");clearTimeout(tmr);valido=false;ponNom("Se llena solo",false);if(cod.value.length>=2)tmr=setTimeout(buscar,350)});
+  let tmr=null;cod.addEventListener("input",()=>{cod.value=cod.value.replace(/\D/g,"");clearTimeout(tmr);valido=false;ponNom("Se llena solo",false);if(cod.value.length>=2)tmr=setTimeout(buscar,120)});
   cod.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(tmr);buscar()}});
   cod.addEventListener("blur",()=>{if(cod.value.trim()&&!valido){clearTimeout(tmr);buscar()}});
   pin.addEventListener("input",()=>{pin.value=pin.value.replace(/\D/g,"")});
