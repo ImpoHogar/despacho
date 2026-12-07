@@ -1004,7 +1004,7 @@ body.tablet .note{font-size:16px}
               </div>
             </div>
             <div class="field">
-              <label for="rx-pin">Clave del alistador</label>
+              <label for="rx-pin">Clave de quien registra</label>
               <input id="rx-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••">
               <div id="rx-who" class="note" aria-live="polite">Digite su clave personal.</div>
             </div>
@@ -1952,7 +1952,7 @@ function renderNuevoCliente(){
 $("#rx-cli").addEventListener("input",()=>{rxRutaMan=false;renderNuevoCliente()});
 $("#rx-rutas").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;rxRuta=b.dataset.r;rxRutaMan=true;renderNuevoCliente()});
 document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{const i=$("#rx-bul");i.value=Math.max(0,(parseInt(i.value)||0)+parseInt(b.dataset.step))}));
-const alPorClave=k=>{const x=personaPorClave(k);return x&&(tiene(x,"registrar")||tiene(x,"alistar")||tiene(x,"chequear"))?x:null};
+const alPorClave=k=>personaPorClave(k);   // Recibir: cualquier persona con usuario activo puede registrar con su clave (desde la PC de despacho)
 const hayRegistradores=()=>personas().some(x=>tiene(x,"registrar"));
 function renderWho(){
   const k=$("#rx-pin").value.trim(),w=$("#rx-who"),a=alPorClave(k);
@@ -2716,7 +2716,7 @@ $("#rxform").addEventListener("submit",async e=>{
   const bultos=Math.max(0,parseInt($("#rx-bul").value)||0);
   let al=alPorClave($("#rx-pin").value);
   if(gas&&proforma&&nombre){
-    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,["registrar","alistar","chequear"],false,gasActor).catch(()=>({ok:false,error:"RED"}));
+    const r=await gcall("apiClave",gasToken,$("#rx-pin").value,[],false,gasActor).catch(()=>({ok:false,error:"RED"}));
     if(!r.ok){err.textContent=r.error==="SIN_PERMISO"?"Esa persona no tiene permiso para registrar órdenes.":(ERR_TXT[r.error]||"Clave incorrecta")+".";$("#rx-pin").focus();return}
     al=r.persona;
   }
