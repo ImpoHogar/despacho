@@ -1046,9 +1046,22 @@ function apiLogin(usuario, password) {
  * «Dar acceso» (se libera ya) o «Negar» (queda bloqueado hasta que un administrador lo libere). */
 var COD_FALLOS = 5, COD_BLOQ_MIN = 15, COD_AVISO_A = ['luis'];
 function codNorm_(c) { c = String(c === null || c === undefined ? '' : c).trim(); return /^\d{1,4}$/.test(c) ? c : ''; }
+/** Índice código → persona en la caché (no lee la hoja en cada búsqueda); se rehace cuando cambia algún usuario. */
+function codIndice_() {
+  var c = CacheService.getScriptCache(), k = 'codidx_' + versionPersonas_(), t = c.get(k);
+  if (t) { try { return JSON.parse(t); } catch (e) { } }
+  var idx = {};
+  personas_(leerFilas_(HOJA)).forEach(function (p) {
+    var cod = String(p.codigo || '').trim();
+    if (cod) idx[cod] = { id: p.id, col: p._col || 'usuarios', nombre: String(p.nombre || ''), activo: p.activo !== false };
+  });
+  try { c.put(k, JSON.stringify(idx), 21600); } catch (e) { }
+  return idx;
+}
 function personaPorCodigo_(c) {
   c = codNorm_(c); if (!c) return null;
-  return personas_(leerFilas_(HOJA)).filter(function (p) { return String(p.codigo || '').trim() === c; })[0] || null;
+  var x = codIndice_()[c]; if (!x) return null;
+  return personaCacheada_(x.col, x.id);
 }
 function codBloq_(c) { var t = PropertiesService.getScriptProperties().getProperty('cb_' + c); try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function codBloqGuardar_(c, o) { var pr = PropertiesService.getScriptProperties(); if (o) pr.setProperty('cb_' + c, JSON.stringify(o)); else pr.deleteProperty('cb_' + c); }
@@ -1061,10 +1074,10 @@ function codBloqueado_(c) {
 }
 function apiCodigoNombre(cod) {
   return envolver_(function () {
-    var c = codNorm_(cod), p = personaPorCodigo_(c);
-    if (!p || p.activo === false) throw err_('CODIGO_MAL');
+    var c = codNorm_(cod), x = c ? codIndice_()[c] : null;
+    if (!x || !x.activo) throw err_('CODIGO_MAL');
     var b = codBloqueado_(c);
-    return { ok: true, nombre: String(p.nombre || '').toUpperCase(), bloqueado: b ? { hasta: b.hasta || 0, negado: !!b.negado } : null };
+    return { ok: true, nombre: x.nombre.toUpperCase(), bloqueado: b ? { hasta: b.hasta || 0, negado: !!b.negado } : null };
   });
 }
 function apiLoginCodigo(cod, clave, equipo) {
@@ -13532,9 +13545,9 @@ function gasPantallaCodigo(msg){
     const n=++pedido;ponNom("Buscando…",false);
     try{const r=await gcall("apiCodigoNombre",c);if(n!==pedido)return;
       if(!r||!r.ok){ponNom("Se llena solo",false);err.textContent=(ERR_TXT[r&&r.error]||"No se pudo revisar el código")+".";return}
-      valido=true;ponNom(r.nombre,true);if(r.bloqueado)ponBloq(r.bloqueado);else if(document.activeElement===cod)pin.focus()}
+      valido=true;ponNom(r.nombre,true);if(r.bloqueado)ponBloq(r.bloqueado);else if(document.activeElement!==pin){pin.focus();pin.select&&pin.select()}}
     catch(e){if(n===pedido){ponNom("Se llena solo",false);err.textContent="Sin conexión. Intente de nuevo."}}};
-  let tmr=null;cod.addEventListener("input",()=>{cod.value=cod.value.replace(/\D/g,"");clearTimeout(tmr);valido=false;ponNom("Se llena solo",false);if(cod.value.length>=2)tmr=setTimeout(buscar,350)});
+  let tmr=null;cod.addEventListener("input",()=>{cod.value=cod.value.replace(/\D/g,"");clearTimeout(tmr);valido=false;ponNom("Se llena solo",false);if(cod.value.length>=2)tmr=setTimeout(buscar,120)});
   cod.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(tmr);buscar()}});
   cod.addEventListener("blur",()=>{if(cod.value.trim()&&!valido){clearTimeout(tmr);buscar()}});
   pin.addEventListener("input",()=>{pin.value=pin.value.replace(/\D/g,"")});
