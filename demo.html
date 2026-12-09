@@ -3916,6 +3916,38 @@ function iaAlAplicar_(x, a) {
   x.ax = a;
   return x;
 }
+
+/* ======================= Rutas se limpia sola cada noche (Luis, 9 dic 2026) =======================
+ * 11 p. m. (alarma del servidor): todo pedido registrado en Recibir que sigue «en rack» (estado bodega, no devuelto)
+ * y ya está facturado en Interakzion se da por salido (estado «despachada», sin ruta, con la nota). Lo que no está
+ * facturado se queda: sigue en bodega. Lo que va en una ruta del tablero (cerrada) sigue su camino normal.
+ * Además mueve el corte «rutasCero» para que «Armando rutas» no muestre lo facturado de antes que nunca se registró.
+ * No borra nada. */
+function rutasLimpiaNoche() {
+  var filas = leerFilas_(HOJA), ahora = Date.now(), ia = null, fa = {};
+  try { ia = interaLeer_(); } catch (e) { ia = null; }
+  (ia && ia.p || []).forEach(function (x) {
+    if ((x.fa && x.fa !== '0') || /^factur/i.test(String(x.e || ''))) fa[x.d + '_' + String(x.n).replace(/^0+/, '')] = x.fa && x.fa !== '0' ? String(x.fa) : 'si';
+  });
+  var ops = [], opc = null, n = 0;
+  filas.forEach(function (f) {
+    if (f.col === 'config' && f.id === 'opciones') opc = f.data || {};
+    if (f.col !== 'ordenes' || !f.data) return;
+    var o = f.data;
+    if (o.ejemplo || o.estado !== 'bodega' || o.devuelto) return;
+    var dep = depDeOrden_(o) || 'B', k = dep + '_' + String(o.proforma || '').replace(/^0+/, '');
+    var factura = String(o.factura || '').trim(), enIa = fa[k];
+    if (!factura && !enIa) return;   // no facturado: sigue en bodega
+    var d = { estado: 'despachada', salidaAuto: { ts: ahora, por: 'Limpieza nocturna de Rutas', motivo: 'Ya estaba facturado en Interakzion: se dio por salido en la limpieza de la noche' } };
+    if (!factura && enIa && enIa !== 'si') d.factura = enIa;
+    ops.push({ op: 'update', col: 'ordenes', id: f.id, data: d }); n++;
+  });
+  var o2 = {}; Object.keys(opc || {}).forEach(function (k) { o2[k] = opc[k]; }); o2.rutasCero = ahora;
+  ops.push({ op: 'set', col: 'config', id: 'opciones', data: o2 });
+  aplicarOps_(ops, { sistema: true, quien: { id: 'rutas-noche', nombre: 'Limpieza nocturna de Rutas' } }, filas);
+  PropertiesService.getScriptProperties().setProperty('RUTAS_NOCHE_ULT', JSON.stringify({ ts: ahora, n: n, ia: !!ia }));
+  return { ok: true, salidos: n };
+}
 /**
  * Despacho y Rutas · GPS en vivo (ProTrack)
  * Archivo adicional del mismo proyecto de Apps Script. Usa las funciones de Código.gs
