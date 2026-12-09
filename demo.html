@@ -6514,7 +6514,7 @@ function render(){
   if(tab==="chequeo")renderChequeo();
   if(tab==="rechequeo")renderRechequeo();
   if(tab==="alisto"&&$("#al-v-listo")&&!$("#al-v-listo").hidden)renderListo();
-  {const nl=listos().filter(a=>a.rechequeo.fin>=new Date().setHours(0,0,0,0)).length,ch=$("#al-sec-listo");if(ch)ch.innerHTML="✅ Listo"+(nl?`<span class="count">${nl}</span>`:"")}
+  {const h0=new Date().setHours(0,0,0,0),nl=Object.values(S.ordenes||{}).filter(o=>!o.ejemplo&&o.estado!=="cancelada"&&(o.recibido||0)>=h0).length,ch=$("#al-sec-listo");if(ch)ch.innerHTML="✅ Listo"+(nl?`<span class="count">${nl}</span>`:"")}
   renderSetup();
   if(tab==="estacion")renderEstacion();
   renderPrn();
@@ -7233,30 +7233,59 @@ function lineasHoja(k){
   const h=a.rechequeo&&a.rechequeo.hoja;
   return h?h.l.map(x=>[x[0],x[1],x[2],"",[],x[3],x[4],x[5],x[6],x[7]]):[];
 }
+/* Listo (Luis, 9 dic 2026): todo pedido registrado en Recibir está listo y acomodado. Tres recuadros por el día en que se
+   registró: Hoy, Menos de 7 días y Menos de 30 días. Después de 30 días deja de salir aquí (no se borra). Alistó y chequeó
+   vienen de Interakzion. Los de hace más de 3 días que ya salieron se traen con apiReporte. */
+LSO.cajas=LSO.cajas||{hoy:true};LSO.hist=LSO.hist||null;
+async function lsCargar(force){
+  if(!gas||LSO.cargando)return;if(!force&&LSO.hist&&Date.now()-LSO.hist.t<120000)return;
+  LSO.cargando=true;
+  try{const r=await gcall("apiReporte",gasToken,Date.now()-31*864e5,gasActor);if(r&&r.ok!==false){LSO.hist={t:Date.now(),o:r.ordenes||{}};LSO.sig="";renderListo()}}catch(e){console.error(e)}
+  finally{LSO.cargando=false}}
+function lsPedidos(){
+  const h0=new Date();h0.setHours(0,0,0,0);const lim=h0.getTime()-29*864e5;
+  const todo={...((LSO.hist&&LSO.hist.o)||{}),...(S.ordenes||{})},por={};
+  for(const [id,o] of Object.entries(todo)){
+    if(!o||o.ejemplo||o.estado==="cancelada"||!(Number(o.recibido)>=lim))continue;
+    const k=apKeyOrden(o)||("?_"+String(o.proforma||"").replace(/^0+/,""));
+    if(!por[k]||(o.recibido||0)>(por[k].o.recibido||0))por[k]={k,id,o}}
+  const ix=rtIndice();
+  return Object.values(por).map(z=>{const x=ix.ia.get(z.k)||null,ax=x&&Array.isArray(x.ax)?x.ax:null,o=z.o;
+    const ta=(x&&(Number(x.ta)||0))||(ax&&ax[0])||0,c=o.cierreId?(S.cierres||{})[o.cierreId]:null;
+    const est=o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
+      o.estado==="despachada"?"Ya salió"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):(o.estado||"");
+    return {...z,x,dep:(z.k[0]==="P"||z.k[0]==="B")?z.k[0]:(o.depto||"B"),n:String(o.proforma||""),cli:colNom(x?iaCod(x):"",o.cliente||(x&&x.nm)||""),
+      rec:Number(o.recibido)||0,por:o.alistador||"",ubic:o.ubic||"",bul:Number(o.bultos)||0,ta,
+      ua:ax&&ax[6]?nomIa(ax[6]):"",uc:ax&&ax[7]?nomIa(ax[7]):"",am:ax?Number(ax[4])||0:0,cm:ax?Number(ax[5])||0:0,est,enRack:o.estado==="bodega"}})
+    .sort((a,b)=>b.rec-a.rec)}
+const lsMin=m=>m>0?(m<60?Math.round(m)+" min":Math.floor(m/60)+" h "+String(Math.round(m%60)).padStart(2,"0")+" min"):"—";
+function lsCardHtml(a){const ab=!!LSO.abiertos[a.k],ls=ab?lineasHoja(a.k):[],tot=a.ta&&a.rec>a.ta?a.rec-a.ta:0,h0=new Date();h0.setHours(0,0,0,0);
+  return `<div class="ls-card" style="border-left-color:${a.enRack?"var(--t-ok-b)":"var(--muted)"}">
+    <div class="ls-top"><span class="mono ls-n">${esc(a.n)}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep)}</b><span class="ls-c">${esc(a.cli)}</span>
+      <span class="kc ${a.enRack?"ok":"mut"}">${esc(a.est)}</span>${a.bul?`<span class="note">${a.bul} bulto${a.bul==1?"":"s"}</span>`:""}
+      <span class="note">Registrado ${a.rec>=h0.getTime()?"hoy ":esc(fmtDia(a.rec))+" "}${esc(fmtHora(a.rec))}${a.por?" · por "+esc(a.por):""}</span></div>
+    <div class="ls-quien"><span>👤 <b>Alistó:</b> ${esc(a.ua||"—")}</span><span><b>Chequeó:</b> ${esc(a.uc||"—")}</span></div>
+    <div class="ls-t"><div><span>Alisto</span><b>${lsMin(a.am)}</b></div><div><span>Chequeo</span><b>${lsMin(a.cm)}</b></div><div><span>En Alisto desde</span><b>${a.ta?esc(fmtHora(a.ta)):"—"}</b></div><div class="tot"><span>Proceso completo</span><b>${fmtDur(tot)}</b><small>de «En Alisto» a registrado</small></div></div>
+    <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-imp-precio="${esc(a.k)}">🖨 Reimprimir hoja</button></div>
+    ${ab?(ls.length?`<table class="ls-tab"><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th></tr></thead><tbody>${ls.map(x=>`<tr><td class="mono">${esc(x[0])}</td><td>${esc(x[1]||"")}</td><td class="r"><b>${fmtCant(x[2])}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">Cargando los productos…</div>`):""}
+  </div>`}
 function renderListo(){
   const root=$("#lsr");if(!root)return;
   if(!gas){root.innerHTML=`<div class="panel note">La pestaña Listo funciona en la versión en línea, conectada con Interakzion.</div>`;return}
-  const todos=listos(),l=todos.filter(a=>!LSO.dep||(a.dep||a.k[0])===LSO.dep);
-  const sig=JSON.stringify([LSO.dep,LSO.abiertos,l.map(a=>a.k+":"+a.rechequeo.fin)]);if(sig===LSO.sig)return;LSO.sig=sig;
-  const hoy=new Date();hoy.setHours(0,0,0,0);
-  const deHoy=l.filter(a=>a.rechequeo.fin>=hoy.getTime()),prom=deHoy.length?deHoy.reduce((s,a)=>s+tiemposDe(a).tot,0)/deHoy.length:0;
-  const promAl=deHoy.length?deHoy.reduce((s,a)=>s+tiemposDe(a).al,0)/deHoy.length:0;
+  lsCargar(false);
+  const todos=lsPedidos(),l=todos.filter(a=>!LSO.dep||a.dep===LSO.dep);
+  const sig=JSON.stringify([LSO.dep,LSO.abiertos,LSO.cajas,LSO.hist&&LSO.hist.t,l.map(a=>a.k+":"+a.rec+":"+a.est+":"+a.ua)]);if(sig===LSO.sig)return;LSO.sig=sig;
+  const h0=new Date();h0.setHours(0,0,0,0);const H=h0.getTime();
+  const cajas=[["hoy","Hoy",l.filter(a=>a.rec>=H)],["7","Menos de 7 días",l.filter(a=>a.rec<H&&a.rec>=H-6*864e5)],["30","Menos de 30 días",l.filter(a=>a.rec<H-6*864e5)]];
+  const deHoy=cajas[0][2],tots=deHoy.map(a=>a.ta&&a.rec>a.ta?a.rec-a.ta:0).filter(v=>v>0),ams=deHoy.map(a=>a.am).filter(v=>v>0);
+  const prom=v=>v.length?v.reduce((s,n)=>s+n,0)/v.length:0;
   const filtro=[["","Todos"],["P","Perfumería"],["B","Bodega"]].map(([v,t])=>`<button type="button" class="btn small${LSO.dep===v?" primary":""}" data-ls-dep="${v}">${t}</button>`).join("");
-  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Pedidos que ya pasaron alisto, chequeo y re-chequeo, con la hoja de proforma impresa (últimos 7 días).</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
-    <div class="ls-res"><div><b>${deHoy.length}</b><span>listos hoy</span></div><div><b>${fmtDur(promAl)}</b><span>alisto promedio hoy</span></div><div><b>${fmtDur(prom)}</b><span>proceso completo promedio hoy</span></div></div>
-    <div class="ls-lista">${l.length?l.map(a=>{const t=tiemposDe(a),h=a.rechequeo.hoja||{},ab=!!LSO.abiertos[a.k],fl=(a.alisto&&a.alisto.faltantes)||[];
-      const ls=ab?lineasHoja(a.k):[],conP=ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
-      return `<div class="ls-card">
-        <div class="ls-top"><span class="mono ls-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="ls-c">${esc(a.cliente||h.nm||"")}</span>
-          <span class="note">Hoja impresa ${esc(fmtHora(a.rechequeo.fin))}</span>${h.total!=null?`<span class="ls-tot">₡${mon(h.total)}</span>`:""}</div>
-        <div class="ls-quien"><span>👤 <b>Alistó:</b> ${esc(a.alisto&&a.alisto.por||a.asig&&a.asig.nombre||"—")}</span><span><b>Chequeó:</b> ${esc(a.chequeo&&a.chequeo.por||"—")}</span><span><b>Re-chequeó:</b> ${esc(a.rechequeo.por||"—")}</span></div>
-        <div class="ls-t"><div><span>Alisto</span><b>${fmtDur(t.al)}</b></div><div><span>Chequeo</span><b>${fmtDur(t.ch)}</b></div><div><span>Re-chequeo</span><b>${fmtDur(t.rc)}</b></div><div class="tot"><span>Proceso completo</span><b>${fmtDur(t.tot)}</b><small>desde que se asignó</small></div></div>
-        ${fl.length?`<div class="ls-falt">⚠ Faltantes reportados en el alisto: ${fl.map(f=>`${esc(f.art)} (faltan ${fmtCant(f.falta)})`).join(" · ")}</div>`:""}
-        <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-imp-precio="${esc(a.k)}">🖨 Reimprimir hoja</button>${a.rechequeo.video?`<span class="note">🎥 ${esc(a.rechequeo.video.nombre)}</span>`:""}</div>
-        ${ab?`<table class="ls-tab"><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Subtotal</th></tr></thead><tbody>${ls.map(x=>`<tr><td class="mono">${esc(x[0])}</td><td>${esc(x[1]||"")}</td><td class="r"><b>${fmtCant(x[2])}</b></td><td class="r">${conP?"₡"+mon(x[5]):"—"}</td><td class="r">${conP?"₡"+mon(x[6]):"—"}</td></tr>`).join("")}</tbody>
-          <tfoot><tr><td colspan="2">${ls.length} artículos · ${fmtCant(ls.reduce((s,x)=>s+Number(x[2]||0),0))} piezas</td><td></td><td class="r">Total</td><td class="r"><b>${h.total!=null?"₡"+mon(h.total):conP?"₡"+mon(ls.reduce((s,x)=>s+Number(x[6]||0)-Number(x[9]||0)+Number(x[8]||0),0)):"—"}</b></td></tr></tfoot></table>`:""}
-      </div>`}).join(""):`<div class="panel empty">Todavía no hay pedidos re-chequeados.</div>`}</div>`;
+  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Todo pedido registrado en Recibir está listo y acomodado. Después de 30 días deja de salir aquí.</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
+    <div class="ls-res"><div><b>${deHoy.length}</b><span>listos hoy</span></div><div><b>${lsMin(prom(ams))}</b><span>alisto promedio hoy (Interakzion)</span></div><div><b>${fmtDur(prom(tots))}</b><span>proceso completo promedio hoy</span></div></div>
+    ${cajas.map(([id,t,arr])=>`<details class="panel" style="margin-top:12px" data-ls-caja="${id}" ${LSO.cajas[id]?"open":""}><summary style="cursor:pointer;font:800 22px/1.2 var(--display)">${esc(t)} <b style="display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 12px;font:800 16px/1.2 var(--body,inherit);vertical-align:middle">${arr.length}</b>${id!=="hoy"&&!LSO.hist?` <span class="note">cargando…</span>`:""}</summary>
+      <div class="ls-lista" style="margin-top:10px">${LSO.cajas[id]?(arr.length?arr.map(lsCardHtml).join(""):`<div class="note">No hay pedidos en este recuadro.</div>`):""}</div></details>`).join("")}`;
 }
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.matches||!d.matches("[data-ls-caja]"))return;const id=d.dataset.lsCaja;if(!!LSO.cajas[id]===d.open)return;LSO.cajas[id]=d.open;LSO.sig="";renderListo()},true);
 document.addEventListener("click",e=>{
   let b;
   if((b=e.target.closest("[data-ls-ver]"))){const k=b.dataset.lsVer;if(LSO.abiertos[k])delete LSO.abiertos[k];else{LSO.abiertos[k]=1;detCargar([k],false).then(()=>{LSO.sig="";renderListo()})}LSO.sig="";renderListo();return}
