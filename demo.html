@@ -13831,6 +13831,7 @@ const REPORTES=[
   {id:"tiemposAlisto",t:"Tiempos de Alisto",d:"Cuánto duró cada alistador en alisto, chequeo y empaque con registro",adm:true},
   {id:"devoluciones",t:"Devoluciones",d:"Pedidos que regresaron a bodega, por motivo y por cliente"},
   {id:"bodega",t:"Entregas en bodega",d:"Quién retiró y cuándo"},
+  {id:"personas",t:"Cumplimiento por persona",d:"Ventas, Contabilidad, Alisto, alistadores y choferes: qué tanto cumple cada uno",adm:true},
   {id:"flujo",t:"Tiempos del flujo",d:"Cuánto tarda cada paso, desde la proforma hasta la salida y el cuadre",adm:true},
   {id:"tiempos",t:"Tiempos",d:"De registro a salida del camión"},
   {id:"pendientes",t:"Pendientes",d:"En bodega sin salir (hoy)"},
@@ -13871,8 +13872,8 @@ async function actualizarReportes(force){
       repCargando=false;
     }
   }else repData={ordenes:Object.values(S.ordenes),cierres:Object.values(S.cierres)};
-  if(repSel==="flujo"&&gas&&!IA.t){$("#rp-out").innerHTML=`<div class="note">Cargando las proformas de Interakzion…</div>`;try{await iaRefrescar(true)}catch(e){}}
-  if(repSel==="tiemposAlisto"&&servidor&&gas){
+  if((repSel==="flujo"||repSel==="personas")&&gas&&!IA.t){$("#rp-out").innerHTML=`<div class="note">Cargando las proformas de Interakzion…</div>`;try{await iaRefrescar(true)}catch(e){}}
+  if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
       $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
       try{const r=await gcall("apiTiemposAlisto",gasToken,d,gasActor);repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
@@ -13913,6 +13914,72 @@ function calcReporte(id,D,d,h){
       cols:["Terminó","Proforma","Depto.","Cliente","Unidades","Productos","Alistó","Alisto","Chequeó","Chequeo","Total","Máximo","¿A tiempo?"],
       rows:T.map(x=>[fmtDia(x.fin)+" "+new Date(x.fin).toLocaleTimeString("es-CR",{hour:"2-digit",minute:"2-digit"}),x.n,x.d==="P"?"Perfumería":"Bodega",x.nm||"",Math.round(x.u||0),x.l||0,x.ua||"Sin anotar",fm(x.am),x.uc||"—",x.cm?fm(x.cm):"—",fm(x.tot),fm(x.max),x.tarde?"No":"Sí"]),
       vacio:D.tiempos?"No hay alistos terminados en estas fechas.":"Todavía no llegan los tiempos de Interakzion. Llegan cuando se instala la versión 4 del agente en la computadora que lee Interakzion."};
+  }
+  if(id==="personas"){
+    /* Cumplimiento por persona (Luis, 9 dic 2026). Proformas creadas en el rango; límites = los del semáforo.
+       La vendedora es quien puso el detalle; si no hay detalle, la del cliente en Interakzion. */
+    const nrm=t=>String(t||"").replace(/\s*\(.*\)\s*$/,"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").trim().split(/\s+/).filter(Boolean);
+    const NOP=new Set(["BODEGA","IMPOHOGAR","INACTIVO","PROSPECTO","OTROS"]);
+    const gente=personas().filter(p=>p.activo!==false);
+    const vendDe=(txt,dep)=>{const v=nrm(txt);if(!v.length||NOP.has(v.join(" ")))return "";
+      const perm=dep==="P"?"aprobarV":"ventasB",cand=gente.filter(p=>tiene(p,perm)&&!tiene(p,"ajustes"));
+      const ig=(a,b)=>a===b||(a.length>=4&&b.length>=4&&(a.indexOf(b)===0||b.indexOf(a)===0));
+      let c=cand.filter(p=>{const t=nrm(p.nombre);return t.length&&ig(t[0],v[0])});if(c.length>1&&v[1])c=c.filter(p=>{const t=nrm(p.nombre);return t[1]&&ig(t[1],v[1])});
+      return c.length===1?c[0].nombre:String(txt).replace(/\s*\(.*\)\s*$/,"").trim()};
+    const porCod={};Object.values(S.clientes).forEach(c=>{if(c.codigo)porCod[String(c.codigo)]=c});
+    const om={};D.ordenes.forEach(o=>{if(o.ejemplo||o.estado==="cancelada")return;const k=apKeyOrden(o);if(k&&(!om[k]||(o.recibido||0)>(om[k].recibido||0)))om[k]=o});
+    const med_=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+    const pc=(a,b)=>b?Math.round(a*100/b):null,pcT=v=>v==null?"—":v+" %",fd=ms=>ms==null?"—":atDur(ms);
+    const peor=i=>(a,b)=>(a[i]==null?999:a[i])-(b[i]==null?999:b[i]);
+    const V={},C={},A={med:[],ok:0,n:0,antes:0},R={};const DET=[];
+    for(const lst of Object.values(IA.p||{}))for(const x of lst){
+      const t0=atCreada(x);if(!t0||!inR(t0))continue;
+      const k=x.d+"_"+String(x.n).replace(/^0+/,""),ap=(S.aprob||{})[k]||null,o=om[k]||null;
+      if(!o&&!/^(Proformado|En Alisto|Chequeo|En Chequeo|Listo|Factur)/i.test(String(x.e||""))&&!(x.fa&&x.fa!=="0"))continue;
+      const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
+      const cli=porCod[iaCod(x)];
+      const vn=(ven&&ven.por)||vendDe(cli&&cli.iaVend,x.d)||"Sin vendedora asignada",kv=vn+"|"+x.d;
+      const g=V[kv]=V[kv]||{nm:vn,dep:x.d,n:0,det:0,ms:[],ok:0,prio:0};g.n++;
+      if(ven){g.det++;if(ven.ts&&ven.ts>=t0){const ms=atHab(t0,ven.ts);g.ms.push(ms);if(ms<=AT_H)g.ok++}if(ven.prio&&ven.prio.tipo)g.prio++}
+      // Contabilidad: quien aprobó o retuvo (lo facturado sin pasar por Contabilidad no cuenta)
+      const co=[ap&&ap.conta,o&&o.conta].find(z=>z&&(z.estado==="ok"||z.estado==="retenido")&&z.ts&&z.auto!==true)||null;
+      if(co){const kc=co.auto==="credito"?"Aprobadas solas por crédito":(co.por||"(sin nombre)");const h=C[kc]=C[kc]||{ap:0,ret:0,ms:[],ok:0};
+        if(co.estado==="ok")h.ap++;else h.ret++;
+        if(co.ts>=t0){const ms=atHab(t0,co.ts);h.ms.push(ms);if(ms<=AT_LIM.conta)h.ok++}
+        if(co.estado==="ok"){const tA=Number(x.ta)||0;if(tA){if(tA<co.ts)A.antes++;else{const ms=atHab(co.ts,tA);A.n++;A.med.push(ms);if(ms<=AT_H)A.ok++}}}}
+      DET.push([x.n,x.d==="P"?"Perfumería":"Bodega",x.nm||(o&&o.cliente)||"",fmtFecha(t0),vn,ven?(ven.ts&&ven.ts>=t0?atDur(atHab(t0,ven.ts)):"Sí"):"No",co?(co.auto==="credito"?"Solo por crédito":(co.por||"")):"—",co?(co.estado==="ok"?"Aprobada":"Retenida"):"Por aprobar",co&&co.ts>=t0?atDur(atHab(t0,co.ts)):"—"]);
+      // Registro en Recibir: de «Listo» en Interakzion a registrado, por quien registró
+      const tL=Number(x.tl)||0;if(o&&o.recibido&&tL&&o.recibido>=tL){const kr=o.alistador||"(sin nombre)";const r=R[kr]=R[kr]||{n:0,ms:[],ok:0};const ms=atHab(tL,o.recibido);r.n++;r.ms.push(ms);if(ms<=AT_LIM.lista)r.ok++}
+    }
+    // Alistadores (tiempos de alisto y chequeo de Interakzion)
+    const L={};(D.tiempos||[]).forEach(x=>{const fin=alFecha(x.cf||x.af);if(!fin||!inR(fin))return;const tot=(x.am||0)+(x.cm||0),k=x.ua||"Sin alistador en Interakzion";
+      const g=L[k]=L[k]||{n:0,ok:0,u:0};g.n++;g.u+=x.u||0;if(tot<=alMax(x.d,x.u))g.ok++});
+    // Choferes
+    const CH={};D.cierres.filter(c=>c.tipo!=="bodega"&&c.tipo!=="cobrobodega"&&c.estado==="despachado"&&inR(c.salida||c.fecha||0)).forEach(c=>{
+      const k=c.ruteroNombre||(c.liq&&c.liq.chofer)||"(sin chofer)",g=CH[k]=CH[k]||{r:0,ent:0,no:0,cq:0,cqOk:0,fal:0};g.r++;
+      if(c.liq&&c.liq.estado==="cerrada"){let t=c.liq.tot;if(!t)try{t=liqTotales(c,c.liq)}catch(e){t={}}
+        g.ent+=Number(t.entregadas)||0;g.no+=Number(t.noEntregadas)||0;if((Number(t.diferencia)||0)<=-1)g.fal++;
+        g.cq++;const a=c.salida||0,b=c.liq.cerradaTs||0;const sig=new Date(a);sig.setHours(0,0,0,0);do{sig.setDate(sig.getDate()+1)}while(sig.getDay()===0);
+        if(b&&(new Date(a).toDateString()===new Date(b).toDateString()||b<sig.getTime()+10*36e5))g.cqOk++}});
+    const filasV=Object.values(V).map(g=>[g.nm,g.dep==="P"?"Perfumería":"Bodega",g.n,g.det,pc(g.det,g.n),fd(med_(g.ms)),pc(g.ok,g.ms.length),g.prio]).sort(peor(4));
+    const filasC=Object.entries(C).map(([k,h])=>[k,h.ap,h.ret,fd(med_(h.ms)),pc(h.ok,h.ms.length)]).sort((a,b)=>(a[0].startsWith("Aprobadas solas")?1:0)-(b[0].startsWith("Aprobadas solas")?1:0)||peor(4)(a,b));
+    const filasL=Object.entries(L).map(([k,g])=>[k,g.n,Math.round(g.u),pc(g.ok,g.n)]).sort(peor(3));
+    const filasR=Object.entries(R).map(([k,r])=>[k,r.n,fd(med_(r.ms)),pc(r.ok,r.n)]).sort(peor(3));
+    const filasCh=Object.entries(CH).map(([k,g])=>[k,g.r,pc(g.ent,g.ent+g.no),g.cq,pc(g.cqOk,g.cq),g.fal]).sort(peor(2));
+    const fmt=(rows,cols)=>rows.length?rows.map(r=>r.map((v,i)=>cols.includes(i)?pcT(v):v)):[["Sin datos en estas fechas"]];
+    const totV=Object.values(V).reduce((t,g)=>({n:t.n+g.n,det:t.det+g.det}),{n:0,det:0});
+    const autoC=(C["Aprobadas solas por crédito"]||{}).ap||0,manC=Object.entries(C).filter(([k])=>!k.startsWith("Aprobadas solas")).reduce((t,[,h])=>t+h.ap,0);
+    return {titulo:"Cumplimiento por persona",nota:"Proformas creadas en estas fechas. Ordenado de peor a mejor cumplimiento. El reloj cuenta solo en horario de trabajo. Facturación no se mide por persona: la factura se hace en Interakzion.",
+      kpis:[["Proformas",totV.n],["Con detalle de Ventas",pcT(pc(totV.det,totV.n))],["Aprobadas por Contabilidad",manC],["Aprobadas solas por crédito",autoC],["Alistadas antes de aprobarse",A.antes]],
+      resumenes:[
+        {titulo:"Ventas · detalle de cada proforma (límite 1 hora)",cols:["Vendedora","Depto.","Proformas","Con detalle","% con detalle","Típico para poner el detalle","% dentro de 1 h","Urgentes o de retiro"],rows:fmt(filasV,[4,6])},
+        {titulo:"Contabilidad · aprobación (límite 2 horas desde la proforma)",cols:["Quién","Aprobó","Retuvo","Típico para decidir","% dentro de 2 h"],rows:fmt(filasC,[4])},
+        {titulo:"Alisto (Dixon) · de aprobado a empezar el alisto (límite 1 hora)",cols:["Medidos","Típico","% dentro de 1 h","Alistadas antes de aprobarse"],rows:[[A.n,fd(med_(A.med)),pcT(pc(A.ok,A.n)),A.antes]]},
+        {titulo:"Alistadores · alisto y chequeo en Interakzion (límite según tamaño)",cols:["Alistador","Pedidos","Unidades","% a tiempo"],rows:fmt(filasL,[3])},
+        {titulo:"Registro en Recibir · de «Listo» a registrado (límite 45 min)",cols:["Quién registró","Pedidos","Típico","% dentro de 45 min"],rows:fmt(filasR,[3])},
+        {titulo:"Choferes · rutas que salieron",cols:["Chofer","Rutas","% entregado","Rutas cuadradas","% cuadradas a tiempo","Rutas con faltante"],rows:fmt(filasCh,[2,4])}],
+      cols:["Proforma","Depto.","Cliente","Proformada","Vendedora","Detalle (tardó)","Contabilidad","Estado","Tardó en decidir"],rows:DET,
+      vacio:IA.t?"No hay proformas de Interakzion creadas en estas fechas.":"Todavía no se cargan las proformas de Interakzion. Espere un momento y toque Actualizar."};
   }
   if(id==="flujo"){
     /* Tiempos del flujo (Luis, 9 dic 2026): por proforma creada en el rango, cuánto tardó cada tramo, contando solo el
