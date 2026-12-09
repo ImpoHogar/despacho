@@ -1472,7 +1472,40 @@ async function patch(col,id,data){if(S[MAP[col]][id])mezclarEn(S[MAP[col]][id],g
 async function del(col,id){delete S[MAP[col]][id];render();if(standalone){guardarLocal();return}await api([{op:"delete",col,id}]);refrescar()}
 async function saveRutas(rutas){S.rutas=rutas;rutasRevisado=true;render();if(standalone){guardarLocal();return}await api([{op:"set",col:"config",id:"rutas",data:{rutas,revisado:true}}]);refrescar()}
 async function saveOpciones(v){S.opciones=v;opcionesGuardadas=true;render();if(standalone){guardarLocal();return}await api([{op:"set",col:"config",id:"opciones",data:v}]);refrescar()}
-function fail(e){console.error(e);const t=e&&ERR_TXT[e.code];toast(t?t+".":"No se pudo guardar"+(e&&e.code?" ("+e.code+")":"")+". Revise la conexión e intente de nuevo.")}
+/* Mensajes de error claros (Luis, 9 dic 2026): con el dato que trae el servidor (a quién, qué factura, qué parte)
+   y sin culpar a la conexión cuando no es la conexión. El código queda al final, pequeño, para soporte. */
+Object.assign(ERR_TXT,{
+  FALTA_REF:"Falta el número de comprobante",REF_REPETIDA:"Ese comprobante ya se usó",FACTURA_REPETIDA:"Esa factura ya está registrada en otra proforma",
+  COLECCION:"La herramienta está desactualizada en este aparato. Recargue la página (Ctrl+F5) e intente de nuevo",
+  ID:"La herramienta está desactualizada en este aparato. Recargue la página (Ctrl+F5) e intente de nuevo",
+  OP:"La herramienta está desactualizada en este aparato. Recargue la página (Ctrl+F5) e intente de nuevo",
+  GPS_SIN_CONFIG:"El GPS no está configurado",GPS_CLAVE:"ProTrack no aceptó la cuenta del GPS",GPS_BLOQUEADA:"ProTrack bloqueó la cuenta del GPS por un rato",
+  GPS_FRECUENTE:"Se consultó el GPS muy seguido: espere un minuto",GPS_PERMISO:"No tiene permiso para ver el GPS",GPS_RED:"No hay conexión con ProTrack",GPS_ERROR:"ProTrack no respondió bien",
+  ERROR:"Algo falló en el servidor. Intente de nuevo; si se repite, avísele a Luis Emilio con la hora",
+  RED:"No hay conexión con el servidor. Revise el internet e intente de nuevo",SESION:"Su sesión venció. Entre de nuevo"});
+const PERM_TXT={agente:"del enlace con Interakzion",panel:"de Ventas para ese departamento",alisto:"de Alisto (asignar pedidos)",ajustes:"de Ajustes (administración)",
+  talonarios:"de talonarios",liq:"de Contabilidad (cierre con el chofer)",devgar:"de devoluciones y garantías",cobro:"de Contabilidad (cobro)",chequear:"de Chequeo",
+  tareas:"de tareas",resp:"de entrega en bodega",recibida:"de Facturación",prio:"de Ventas (prioridad)",pagado:"de Contabilidad (pagos)",fondo:"de Contabilidad (fondo de la ruta)",
+  conta:"de Contabilidad",cierres:"de Rutas",carga:"de Ruteros (carga)",aprob:"de Ventas o Contabilidad",alistar:"de Alistar",clientes:"de Clientes",ordenes:"de Recibir pedidos",
+  usuarios:"de Ajustes (usuarios)",alistadores:"de Ajustes (alistadores)",config:"de Ajustes",cxc:"de Contabilidad (cuentas por cobrar)",etiquetas:"de Etiquetas",alistos:"de Alisto"};
+function errMsg(e,porDefecto){
+  const code=e&&(e.code||e.error)||"",det=String(e&&e.detalle||""),p2=det.split("|");
+  if(code==="SIN_PERMISO"){
+    const k=det.split(".")[0];
+    if(det&&!PERM_TXT[k]&&!/^(aprob|panel)\./.test(det))return `${det} no tiene permiso para hacer esto. Pídale a Luis Emilio que se lo active.`;   // trae el nombre de la persona
+    return `No tiene permiso ${PERM_TXT[k]||"para hacer esto"}${PERM_TXT[k]?" para hacer esto":""}. Pídale a Luis Emilio que se lo active.`;
+  }
+  if(code==="FACTURA_REPETIDA"&&p2[1])return `La factura ${p2[1]} ya está registrada${p2[0]?` en la proforma ${p2[0]}`:""}.`;
+  if(code==="REF_REPETIDA"&&p2[1])return `El comprobante ${p2[1]} ya se usó${p2[0]?` en la proforma ${p2[0]}`:""}.`;
+  if(code==="FALTA_REF"&&p2[1])return `Falta el número de comprobante: debe tener ${p2[1]} números.`;
+  if(code==="NO_ES_SUYO"&&det)return `Esa proforma está asignada a ${det}.`;
+  if(code==="SIN_FACTURA"&&det)return `La proforma ${det} todavía no está facturada: sin factura no sube a la ruta.`;
+  if(code==="NO_EXISTE")return "Eso ya no existe: alguien más lo borró o lo cambió. Recargue la página.";
+  const t=ERR_TXT[code];if(t)return t+".";
+  if(porDefecto)return porDefecto+(code?` (código ${code})`:"")+".";
+  return "No se pudo completar. Intente de nuevo; si se repite, avísele a Luis Emilio"+(code?` (código ${code})`:"")+".";
+}
+function fail(e){console.error(e);toast(errMsg(e))}
 
 const rutaIdx=id=>S.rutas.findIndex(r=>r.id===id);
 const rutaById=id=>S.rutas.find(r=>r.id===id);
@@ -1596,7 +1629,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-nf-vend]")){nfVendedores();return}
   if((b=e.target.closest("[data-nf-cb]"))){const it=b.closest("[data-nf]"),c=b.dataset.nfCb,a=b.dataset.acc;b.disabled=true;
     gcall("apiCodigoDesbloquear",gasToken,c,a,gasActor).then(r=>{if(!r||!r.ok)throw r;toast(a==="dar"?`Código ${c}: ya puede entrar.`:`Código ${c}: queda bloqueado hasta que lo libere en Ajustes.`);if(it)nfLeer([it.dataset.nf]);if(typeof cbCargar==="function")cbCargar()})
-      .catch(er=>{b.disabled=false;toast(ERR_TXT[er&&er.error]||"No se pudo. Intente de nuevo.")});return}
+      .catch(er=>{b.disabled=false;toast(errMsg(er))});return}
   if((b=e.target.closest("[data-nf-ir]"))){const it=b.closest("[data-nf]");if(it)nfLeer([it.dataset.nf]);nfCerrar();setTab(b.dataset.nfIr);return}
   if((b=e.target.closest("[data-nf]"))){const f=(NF.l||[]).find(x=>x.id===b.dataset.nf);if(f&&!f.leida)nfLeer([f.id]);return}
   if(NF.abierto&&!e.target.closest("#nf-panel"))nfCerrar();
@@ -1783,7 +1816,7 @@ async function btCargar(){
     filas=(srv.value.filas||[]).map(x=>({...x,ts:Number(x.ts)}));
   }else{
     const e=srv.status==="fulfilled"?srv.value:srv.reason;
-    box.innerHTML=`<div class="note" style="padding:18px">No se pudo leer la bitácora: ${esc(ERR_TXT[e&&(e.error||e.code)]||(e&&(e.detalle||e.error||e.code))||"error")}.</div>`;return;
+    box.innerHTML=`<div class="note" style="padding:18px">No se pudo leer la bitácora: ${esc(errMsg(e,"Error").replace(/\.$/,""))}.</div>`;return;
   }
   BT.invErr=inv.status==="fulfilled"?"":String(inv.reason&&inv.reason.message||inv.reason||"sin conexión");
   if(inv.status==="fulfilled")filas=filas.concat(inv.value);
@@ -3878,7 +3911,7 @@ $("#carga").addEventListener("click",async e=>{
     if(r.ok){delete cargaDraft[c.id];const nom=c.rutaNombre,n=c.items.length;salirCarga();toast(`${nom}: carga correcta, ${n} proformas. Ya puede salir.`);rev=null;refrescar();renderCarga();return}
     if(r.malas){const m=its.filter(i=>r.malas.includes(i.id));cargaErr={cid:c.id,ids:new Set(r.malas),msg:`No cierra. Revise ${m.length==1?"la proforma":"las proformas"} ${m.map(i=>`<b>${esc(i.proforma)}</b> (${esc(i.cliente)})`).join(", ")}: la cantidad no coincide con la hoja de ruta. Cuente otra vez y corrija.`};renderCarga();rev=null;return}
     if(r.vacias){const m=its.filter(i=>r.vacias.includes(i.id));cargaErr={cid:c.id,ids:new Set(r.vacias),msg:`Falta escribir las cajas de ${m.map(i=>esc(i.proforma)).join(", ")}.`};renderCarga();return}
-    toast((ERR_TXT[r.error]||"No se pudo cerrar la carga")+".");return;
+    toast(errMsg(r,"No se pudo cerrar la carga"));return;
   }
   const malas=its.filter(i=>parseInt(d[i.id],10)!==Number(i.bultos));
   const intentos=((c.carga&&c.carga.intentos)||0)+1;
@@ -6403,7 +6436,7 @@ function renderRespaldo(){
 async function pedirEstadoRespaldo(accion){
   respPidiendo=true;respVisto=Date.now();
   try{const r=await gcall("apiRespaldo",gasToken,accion||"estado",gasActor);
-    if(!r||r.ok===false){if(accion)toast((ERR_TXT[r&&r.error]||"No se pudo hacer el respaldo")+".");if(!respEstado)respEstado={activo:null,ultimo:0,url:""}}
+    if(!r||r.ok===false){if(accion)toast(errMsg(r,"No se pudo hacer el respaldo"));if(!respEstado)respEstado={activo:null,ultimo:0,url:""}}
     else{respEstado=r;if(accion==="ahora")toast("Respaldo guardado en su Drive");if(accion==="activar")toast("Respaldo diario activado")}}
   catch(e){if(accion)toast("Sin conexión: intente de nuevo")}
   finally{respPidiendo=false;renderRespaldo()}}
@@ -8372,7 +8405,7 @@ $("#resp-up").addEventListener("change",async e=>{
     try{
       if(gas){
         const r=await gcall("apiImportar",gasToken,paq,gasActor);
-        if(!r||!r.ok){toast((ERR_TXT[r&&r.error]||"No se pudo cargar")+".");b.disabled=false;b.textContent="Cargar";return}
+        if(!r||!r.ok){toast(errMsg(r,"No se pudo cargar"));b.disabled=false;b.textContent="Cargar";return}
         sh.hidden=true;rev=null;refrescar();
         toast(`Respaldo cargado${r.conflictos&&r.conflictos.length?`. Sin clave por estar repetida o inválida: ${r.conflictos.join(", ")}`:""}`);
       }else if(standalone){
