@@ -2050,6 +2050,12 @@ function colMarcar(x){if(!x||x.d!=="P"||String(x.c).replace(/\.0+$/,"")!=="331")
   const p=nm&&!/^COLABORADOR(ES)?$/i.test(nm)?nm:lim(x.ms);
   if(p&&!/^COLABORADOR(ES)?$/i.test(p)){x.col=p.toUpperCase();x.nm=x.col}}
 const codBase=c=>String(c||"").split("·")[0];
+/* Clientes «sin prisa» (Luis, 9 dic 2026): COLABORADORES son los trabajadores de la empresa, que se llevan su pedido
+   al terminar la jornada. Sus pedidos no prenden el semáforo, no salen como atrasados, van de últimos en Alisto
+   y no cuentan en «Tiempos del flujo». Se marca en la ficha del cliente (sinPrisa). */
+let SP_CACHE={t:0,set:new Set()};
+function sinPrisa(cod){if(Date.now()-SP_CACHE.t>5000)SP_CACHE={t:Date.now(),set:new Set(Object.values((typeof S!=="undefined"&&S.clientes)||{}).filter(c=>c&&c.sinPrisa&&c.codigo).map(c=>String(c.codigo)))};
+  return SP_CACHE.set.has(codBase(cod))}
 const colDe=c=>{c=String(c||"");const i=c.indexOf("·");return i<0?"":c.slice(i+1)};
 const colNom=(cod,base)=>{const p=colDe(cod);return p?"COLABORADORES · "+p:base};
 const iaCod=x=>x.d==="P"?"P"+x.c+(x.col?"·"+x.col:""):String(x.c);
@@ -2121,6 +2127,7 @@ const alCliKey=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().
    Lo que ya se está alistando o está listo va debajo. (Las urgentes y con hora van en el cuadro «Prioridad de Ventas».) */
 const alHoyS=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 function alNecesidad(x,hoy){const fh=String(x.f||"")+" "+String(x.h||"").slice(0,5);
+  if(x.sp)return [4,fh];   // colaboradores: de últimos, sin urgencia
   if(x.vfe&&x.vfe>hoy)return [3,x.vfe+" "+fh];
   if(x.vfe)return [0,fh];
   if((x.hab||0)>3)return [1,String(1e3-x.hab).padStart(4,"0")+" "+fh];
@@ -2751,7 +2758,7 @@ function renderAlisto(){
     const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
-    const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
+    const sp=sinPrisa(iaCod(x)),y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
@@ -8753,7 +8760,7 @@ const hojaPuede=()=>yo("ajustes")||misDeps().some(puedeDet);
 const HOJA_SIN_FECHA=2*864e5;
 function hojaLineas(){const hoy=hoyYmd(),out=[];
   for(const en of rtEntradas()){const v=en.x.ventas||{};if(!(v.nota||v.fecha))continue;
-    const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!!fe&&fe<hoy,viejaSinFecha:!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
+    const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);const sp=sinPrisa(en.x.codigo);out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!sp&&!!fe&&fe<hoy,viejaSinFecha:!sp&&!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
   return out}
 const fechaLarga=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS_L[d.getDay()]+" "+f.slice(8,10)+"/"+f.slice(5,7)};
 /* Nombres de Interakzion → persona de la herramienta (Luis confirmó la unión el 9 dic 2026): «CESAR» → Cesar,
@@ -9635,7 +9642,7 @@ function calcReporte(id,D,d,h){
       ["registro","5 · Registro en Recibir","45 min"],["fact","6 · Facturación","mismo día"],["salida","7 · Salida del camión","24 h"],["cuadre","8 · Cuadre con el chofer","mismo día o 10 a. m."],["total","Total: proforma → salida","—"]];
     const P=[];let sinAprobar=0;
     for(const lst of Object.values(IA.p||{}))for(const x of lst){
-      const t0=atCreada(x);if(!t0||!inR(t0))continue;
+      const t0=atCreada(x);if(!t0||!inR(t0)||sinPrisa(iaCod(x)))continue;   // colaboradores no cuentan
       const k=x.d+"_"+String(x.n).replace(/^0+/,""),ap=(S.aprob||{})[k]||null,o=om[k]||null,c=o&&o.cierreId?cm[o.cierreId]:null;
       if(!o&&!/^(Proformado|En Alisto|Chequeo|En Chequeo|Listo|Factur)/i.test(String(x.e||""))&&!(x.fa&&x.fa!=="0"))continue;   // anulada
       const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
@@ -10162,6 +10169,7 @@ function atascos(){
     if(!o&&!IA_VIVOS.test(String(x.e||""))&&!fact)continue;   // anulada u otro estado
     if(!o&&!/^proformad/i.test(String(x.e||""))&&iaAntesCorte(x))continue;   // ya pasó (arranque en 0)
     const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===codBase(iaCod(x)));
+    if((cli&&cli.sinPrisa)||sinPrisa(iaCod(x)))continue;   // colaboradores: sin urgencia
     const base={k,n:x.n,dep:x.d,cli:cli?cli.nombre:(x.nm||""),mo:Number(x.mo)||0,e:x.e||""};
     const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
     const con=(o&&o.conta&&o.conta.estado&&o.conta.estado!=="pend")?o.conta:(ap&&ap.conta)||(o&&o.conta)||null;
