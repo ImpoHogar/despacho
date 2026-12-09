@@ -1,5 +1,5 @@
 {
- "version": "5.2",
+ "version": "5.3",
  "archivos": [
   {
    "nombre": "agente.ps1",
@@ -27,7 +27,7 @@
   },
   {
    "nombre": "LEAME.txt",
-   "sha256": "ABFBA8C5FAE3D887183E60A8E246E1C14C1E9FF4C675A37E7ED01B15A624130B"
+   "sha256": "AC696224047600A9A74E53C20E3BC997EE2E4153BFDAC4A6F35E50DD3ACAA7B0"
   },
   {
    "nombre": "1. ACTUALIZAR E INSTALAR.bat",
@@ -48,6 +48,10 @@
   {
    "nombre": "detalle.ps1",
    "sha256": "42B5807FAC617433E6161BB4443613DAE10DD70D27C8F78C4E8FC5B2A63EBAC9"
+  },
+  {
+   "nombre": "credito.ps1",
+   "sha256": "5FD65EE88A381B2EED27513C108BC38F06FF34BDE0A9B4E1D08EAD20C985C4FA"
   }
  ],
  "reiniciarMarcas": []

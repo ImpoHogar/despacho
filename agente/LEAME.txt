@@ -61,3 +61,7 @@ Ver si esta funcionando:
 
 Quitarlo:
   Doble clic en "2. QUITAR (si ya no se usa).bat".
+
+Desde la version 5.3 (dic 2026): credito.ps1 lee el limite, el bloqueo, «Permitir Factura» y el saldo
+al dia de cada cliente (facturas pendientes menos recibos y notas de credito) para la aprobacion
+automatica por credito. Solo lee: no cambia nada en Interakzion.
