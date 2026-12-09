@@ -8742,14 +8742,42 @@ const hojaPuede=()=>yo("ajustes")||misDeps().some(puedeDet);
 const HOJA_SIN_FECHA=2*864e5;
 function hojaLineas(){const hoy=hoyYmd(),out=[];
   for(const en of rtEntradas()){const v=en.x.ventas||{};if(!(v.nota||v.fecha))continue;
-    const r=en.cli?rutaById(en.cli.ruta):null;out.push({en,v,r,paraHoy:!!v.fecha&&v.fecha<=hoy,viejaSinFecha:!v.fecha&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
+    const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!!fe&&fe<hoy,viejaSinFecha:!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
   return out}
 const fechaLarga=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS_L[d.getDay()]+" "+f.slice(8,10)+"/"+f.slice(5,7)};
+/* Fechas escritas en el detalle de Ventas (Luis, 9 dic 2026): «hoy», «mañana», «pasado mañana», «martes», «jueves 10»,
+   «10/12», «10-12», «10 de diciembre». Se cuentan desde el día en que se escribió la nota (ref). Devuelve {f:"aaaa-mm-dd",t:texto} o null. */
+const MESES_N={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
+const DIAS_N={domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};
+function fechaTexto(txt,ref){
+  const t=" "+String(txt||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ")+" ";
+  const r=new Date(ref||Date.now());r.setHours(12,0,0,0);
+  const out=(d,m)=>({f:ymd(d.getTime()),t:m.trim()});
+  const conAnio=(dd,mm,aa)=>{let y=aa?(+aa<100?2000+ +aa:+aa):r.getFullYear();let d=new Date(y,mm,dd,12);
+    if(!aa&&d.getTime()<r.getTime()-60*864e5)d=new Date(y+1,mm,dd,12);return d.getDate()===dd&&d.getMonth()===mm?d:null};
+  let m=t.match(/[^0-9:](\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?[^0-9:]/);
+  // «2/3 cajas» no es fecha: solo se toma si cae entre 2 semanas antes y 2 meses y medio después de la nota
+  if(m){const d=conAnio(+m[1],+m[2]-1,m[3]);if(d&&d.getTime()>=r.getTime()-14*864e5&&d.getTime()<=r.getTime()+75*864e5)return out(d,m[0].replace(/^[^0-9]|[^0-9]$/g,""))}
+  m=t.match(/\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+  if(m){const d=conAnio(+m[1],MESES_N[m[2]]);if(d)return out(d,m[0])}
+  m=t.match(/\b(proximo |el otro )?(domingo|lunes|martes|miercoles|jueves|viernes|sabado)( \d{1,2})?\b/);
+  if(m){const want=DIAS_N[m[2]];let d=new Date(r);
+    if(m[3]){const dd=+m[3];for(let i=0;i<60;i++){if(d.getDate()===dd&&d.getDay()===want)return out(d,m[0]);d.setDate(d.getDate()+1)}d=new Date(r)}
+    while(d.getDay()!==want)d.setDate(d.getDate()+1);if(m[1])d.setDate(d.getDate()+7);return out(d,m[0])}
+  if(/\bpasado manana\b/.test(t)){const d=new Date(r);d.setDate(d.getDate()+2);return out(d,"pasado mañana")}
+  m=t.match(/(?:^|[^a-z])((?:(?:la|en la|por la|de la) )?manana)\b/);
+  if(m&&!/^(la|en la|por la|de la) /.test(m[1])){const d=new Date(r);d.setDate(d.getDate()+1);return out(d,"mañana")}
+  if(/\bhoy\b/.test(t))return out(r,"hoy");
+  return null;
+}
+/* Fecha de salida que vale: la que escogió Ventas; si no escogió, la que escribió en el detalle. */
+const fechaVenta=v=>v?(v.fecha||((fechaTexto(v.nota,v.ts)||{}).f)||""):"";
+const salidaAtrTxt=f=>{const h=hoyYmd();if(!f||f>=h)return "";const d=Math.round((new Date(h+"T12:00:00")-new Date(f+"T12:00:00"))/864e5);return `Era para el ${fechaLarga(f)}${d===1?" (ayer)":` (hace ${d} días)`} · no ha salido`};
 function hojaFilaHtml(l,imp){const v=l.v,en=l.en;
   return `<tr><td><b>${esc(en.nombre)}</b> <span class="note">N.º ${esc(en.x.codigo)} · ${en.x.dep==="P"?"Perfumería":"Bodega"}</span></td>
     <td class="mono">${en.live.map(it=>esc(it.n)).join(", ")}</td>
     <td>${esc(v.nota||"")}${l.viejaSinFecha&&!imp?` <span class="kc warn" title="Más de 2 días sin fecha: se le avisa al vendedor">⚠ sin fecha</span>`:""}</td>
-    <td>${v.fecha?esc(fechaLarga(v.fecha)):"<span class=\"note\">Sin fecha</span>"}</td>
+    <td>${l.fe?esc(fechaLarga(l.fe))+(!v.fecha?' <span class="note">(según el detalle)</span>':""):"<span class=\"note\">Sin fecha</span>"}</td>
     <td class="note">${esc(v.por||"")}${v.ts?" · "+esc(fechaCorta(ymd(v.ts))):""}</td></tr>`}
 function hojaTablaHtml(ls,imp){
   const gs=new Map();ls.forEach(l=>{const k=l.r?l.r.id:"_";if(!gs.has(k))gs.set(k,[]);gs.get(k).push(l)});
@@ -8853,7 +8881,8 @@ async function apGuardarVentas(k){
   const it=apCache.get(k),prev=it&&it.ven;
   if(prev&&(prev.nota||"")===nota&&(prev.fecha||"")===fecha)return;
   if(!prev&&!nota&&!fecha)return;
-  try{await apGuardar(k,"ventas",{nota,fecha,...apFirma()});toast(nota||fecha?"Detalle guardado":"Detalle quitado")}catch(x){fail(x)}
+  const leida=!fecha&&nota?fechaTexto(nota,Date.now()):null,fecha2=leida?leida.f:fecha;
+  try{await apGuardar(k,"ventas",{nota,fecha:fecha2,...apFirma()});toast(nota||fecha?"Detalle guardado"+(leida?` · fecha de salida: ${fechaLarga(leida.f)} (leída del detalle)`:""):"Detalle quitado")}catch(x){fail(x)}
 }
 function apRetener(k){
   const it=apCache.get(k);if(!it)return;const sh=$("#sheet");
@@ -8926,7 +8955,9 @@ function fijasHoyHtml(){const d=new Date().getDay();
   let vh=[];try{if(Object.keys(IA.p||{}).length)vh=hojaLineas().filter(l=>l.paraHoy)}catch(e){vh=[]}
   if(!fj.length&&!vh.length)return "";
   return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}
-    ${vh.length?`<div class="eyebrow" style="margin-top:6px">Anotado por Ventas para hoy</div>${vh.map(l=>`<div class="rt-fija" style="--c:${l.r?rutaColor(l.r.id):"var(--muted)"}"><span class="rt-ftxt" style="padding:4px">${esc(l.en.nombre)} <span class="note">· ${esc(l.r?l.r.nombre:"Sin ruta")} · ${l.en.live.map(it=>esc(it.n)).join(", ")}</span> — ${esc(l.v.nota||"")}${l.v.fecha<hoyYmd()?` <span class="note">(desde el ${esc(fechaLarga(l.v.fecha))})</span>`:""} <span class="note">· ${esc(l.v.por||"")}</span></span></div>`).join("")}`:""}</div>`}
+    ${(()=>{const lin=l=>`<div class="rt-fija" style="--c:${l.atrasado?"var(--bad)":l.r?rutaColor(l.r.id):"var(--muted)"}"><span class="rt-ftxt" style="padding:4px">${esc(l.en.nombre)} <span class="note">· ${esc(l.r?l.r.nombre:"Sin ruta")} · ${l.en.live.map(it=>esc(it.n)).join(", ")}</span> — ${esc(l.v.nota||"")}${l.atrasado?` <b style="color:var(--bad)">⚠ ${esc(salidaAtrTxt(l.fe))}</b>`:""} <span class="note">· ${esc(l.v.por||"")}</span></span></div>`;
+      const atr=vh.filter(l=>l.atrasado).sort((a,b)=>a.fe.localeCompare(b.fe)),hoyL=vh.filter(l=>!l.atrasado);
+      return (atr.length?`<div class="eyebrow" style="margin-top:6px;color:var(--bad)">⚠ Atrasados: debieron salir y no han salido (${atr.length})</div>${atr.map(lin).join("")}`:"")+(hoyL.length?`<div class="eyebrow" style="margin-top:6px">Anotado por Ventas para hoy</div>${hoyL.map(lin).join("")}`:"")})()}</div>`}
 /* Reloj de 12 horas (a. m. / p. m.) para Ventas: tres listas que guardan la hora como «16:30». */
 function hora12Html(id,v){const [H,M]=String(v||"16:00").split(":").map(Number),pm=H>=12,h12=H%12||12,m=Math.round((M||0)/5)*5%60;
   const sel=(k,ops,cur,lab)=>`<select id="${id}-${k}" aria-label="${lab}" style="padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:16px">${ops.map(([val,t])=>`<option value="${val}" ${String(val)===String(cur)?"selected":""}>${t}</option>`).join("")}</select>`;
@@ -9133,7 +9164,8 @@ function rtFila(e){
   }
   const prV=v.prio&&v.prio.tipo?v.prio:null,vis=prV&&e.live.map(it=>it.ap&&it.ap.visto).find(z=>z&&z.prioTs===prV.ts);
   const prH=prV?`<div><span class="kc ${prV.tipo==="urg"?"ret":"pend"}" style="font-weight:800">${esc(prioTxt(prV))}</span> ${vis?`<span class="note">👀 Alisto ya lo vio (${esc(vis.por||"")}, ${esc(fmtHora(vis.ts))})</span>`:`<span class="note">Alisto todavía no lo ha visto</span>`}</div>`:"";
-  const det=(v.nota||v.fecha?`<div class="rt-det">${esc(v.nota||"")}${v.fecha?` <span class="kc pend">Sale desde ${esc(fechaCorta(v.fecha))}</span>`:""}</div>`:"")+prH+(v.nota||v.fecha||prV?`<div class="note">${esc(v.por||"")}${v.ts?" · "+fmtFecha(v.ts):""}</div>`:`<div class="note">Sin detalle.</div>`);
+  const feV=fechaVenta(v),atrV=salidaAtrTxt(feV);
+  const det=(v.nota||v.fecha?`<div class="rt-det">${esc(v.nota||"")}${atrV&&!e.salen.length?` <span class="kc ret">⚠ ${esc(atrV)}</span>`:feV?` <span class="kc pend">Sale ${feV===hoyYmd()?"hoy":"desde "+esc(fechaCorta(feV))}${!v.fecha?" (según el detalle)":""}</span>`:""}</div>`:"")+prH+(v.nota||v.fecha||prV?`<div class="note">${esc(v.por||"")}${v.ts?" · "+fmtFecha(v.ts):""}</div>`:`<div class="note">Sin detalle.</div>`);
   const pfs=e.live.map(it=>{
     const sale=it.ap&&it.ap.despacho&&it.ap.despacho.fecha===hoy;
     const ic=verCobro()?(it.est==="ok"?`<span style="color:var(--ok)" title="Autorizada">✓</span>`:it.est==="ret"?`<span style="color:var(--bad)" title="Retenida">✕</span>`:`<span class="note" title="Por aprobar">…</span>`):"";
@@ -9173,8 +9205,11 @@ async function rtGuardarSel(){
   const prioNueva=!!(prio&&(!vAnt||vAnt.ts!==prio.ts));
   if(!pf.length){toast("Marque al menos una proforma");return}
   if(!nota&&!fecha&&!prio){toast("Escriba el detalle para despacho");$("#rt-nota").focus();return}
+  let fecha2=fecha,avFecha="";const leida=fechaTexto(nota,Date.now());
+  if(leida&&!fecha){fecha2=leida.f;avFecha=` · fecha de salida: ${fechaLarga(leida.f)} (leída del detalle)`}
+  else if(leida&&fecha&&leida.f!==fecha&&!confirm(`El detalle dice «${leida.t}» (${fechaLarga(leida.f)}), pero la fecha escogida es ${fechaLarga(fecha)}.\n\n¿Guardar así de todas formas?`)){$("#rt-fecha").focus();return}
   rtDisponibles();const it0=apCache.get(pf[0])||rtCache.get(pf[0]);
-  const ven={nota,fecha,prio,...apFirma()};
+  const ven={nota,fecha:fecha2,prio,...apFirma()};
   const id=act?act.id:`C_${dep}_${String(cod).replace(/[^\w-]/g,"")}_${Date.now().toString(36)}`;
   const quitar=act?(act.x.pf||[]).filter(k=>!pf.includes(k)&&(apCache.has(k)||rtCache.has(k))):[];
   try{
@@ -9183,7 +9218,7 @@ async function rtGuardarSel(){
     for(const k of pf)await apGuardar(k,"ventas",ven);
     if(prioNueva&&gas)gcall("apiPrioAviso",gasToken,{prio,nota,items:pf.map(k=>{const it=apCache.get(k)||rtCache.get(k)||{};return {k,n:it.n||k.slice(2),cliente:it.nombre||it.nm||""}})},gasActor).catch(()=>{});
     for(const k of quitar)await apGuardar(k,"ventas",{nota:"",fecha:"",...apFirma()});
-    rtSel=null;$("#rt-cq").value="";if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();toast(act?"Cambios guardados en Ruta":"Cliente agregado a Ruta");renderRuta();
+    rtSel=null;$("#rt-cq").value="";if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();toast((act?"Cambios guardados en Ruta":"Cliente agregado a Ruta")+avFecha);renderRuta();
   }catch(x){fail(x)}
 }
 function rtRetener(eid){
