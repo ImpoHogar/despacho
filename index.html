@@ -9021,6 +9021,8 @@ function rtItem(k,ix,dias){
     enRuta=c}
   const ap=(S.aprob||{})[k]||null;
   if(!o&&String(x.f||"")<ymdC(Date.now()-dias*864e5))return null;
+  // Rutas en 0 (Luis, 9 dic 2026): lo facturado de antes de ese día que nunca se registró en Recibir se da por salido.
+  {const rc=Number(S.opciones&&S.opciones.rutasCero)||0;if(!o&&rc&&String(x.f||"")<ymdC(rc))return null}
   if(!o&&iaAntesCorte(x))return null;   // ya pasó (arranque en 0)
   const cod=iaCod(x),cli=Object.values(S.clientes).find(c=>String(c.codigo)===codBase(cod))||null;
   const con=(o&&o.conta&&o.conta.estado==="retenido")?o.conta:(ap&&ap.conta&&ap.conta.estado==="retenido")?ap.conta:(ap&&ap.conta)||(o&&o.conta)||null;
