@@ -21,6 +21,23 @@
 
 $ErrorActionPreference = 'Stop'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Freno (5.8, 9 dic 2026): nunca corren dos vueltas a la vez. Si la anterior sigue trabajando, esta se sale y la
+# siguiente (al minuto) vuelve a intentar. Si una vuelta se quedo pegada mas de 15 minutos, se cierra y se sigue.
+$mtx = New-Object System.Threading.Mutex($false, 'Local\DespachoInterakzionAgente')
+$tengo = $false
+try { $tengo = $mtx.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+$vueltaArch = Join-Path $aqui 'vuelta.marca'
+if (-not $tengo) {
+  $vieja = $null
+  try { $vieja = Get-Content -LiteralPath $vueltaArch -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $vieja = $null }
+  if ($vieja -and $vieja.pid -and ((Get-Date) - [datetime]$vieja.ini).TotalMinutes -ge 15) {
+    $pv = Get-Process -Id ([int]$vieja.pid) -ErrorAction SilentlyContinue
+    if ($pv -and $pv.ProcessName -match 'powershell|pwsh') { try { $pv.Kill(); [void]$pv.WaitForExit(10000) } catch {} }
+    try { $tengo = $mtx.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
+  }
+  if (-not $tengo) { exit }
+}
+Set-Content -LiteralPath $vueltaArch -Encoding ASCII -Value ('{"pid":' + $PID + ',"ini":"' + (Get-Date).ToString('s') + '"}')
 $cfg = Get-Content (Join-Path $aqui 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 # Desde la version 5.1 (dic 2026) el servidor de Despacho esta en Cloudflare (la clave del agente es la misma)
 $cfg.url = 'https://relleno-bodega.impoh.workers.dev/dr/exec'
