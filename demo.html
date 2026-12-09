@@ -3664,27 +3664,8 @@ function nfFlujo_(lista) {
       av.push({ para: nfClave_(vend), tipo: 'detVentas', clave: 'det|' + k + '|' + n, tab: 'aprobar', titulo: 'Falta el detalle de salida',
         texto: 'La proforma ' + x.n + (x.nm ? ' de ' + x.nm : '') + ' todavía no tiene detalle de salida (qué día sale y cómo). Póngalo en Ventas y Contabilidad → Ruta.' });
     });
-    // 5) Ventas (Luis, 9 dic 2026): la fecha de salida que puso la vendedora ya pasó y el pedido no ha salido →
-    //    a quien puso el detalle, una vez por fecha, para que confirme con el cliente la nueva fecha.
-    var iaK = {}, ordK = {};
-    (lista || []).forEach(function (x) { iaK[x.d + '_' + String(x.n).replace(/^0+/, '')] = x; });
-    ords.forEach(function (o) { var dp = depDeOrden_(o), n = String(o.proforma || '').replace(/^0+/, ''); if (dp && n && o.estado !== 'cancelada') ordK[dp + '_' + n] = o; });
-    var hoyY = Utilities.formatDate(new Date(), NF_TZ, 'yyyy-MM-dd'), DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-    pans.forEach(function (f) {
-      var d = f.data, v = d.ventas || {}, fe = String(v.fecha || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fe) || fe >= hoyY || !v.porId) return;
-      var pend = (d.pf || []).filter(function (k) {
-        var o = ordK[k], x = iaK[k];
-        if (o) return o.estado === 'bodega' && !o.devuelto;
-        return x && /^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/i.test(String(x.e || '')) && !(x.fa && x.fa !== '0');
-      });
-      if (!pend.length) return;
-      var vend = pers.filter(function (p) { return String(p.id) === String(v.porId); })[0];
-      if (!vend) return;
-      var fd = new Date(fe + 'T12:00:00Z'), cuando = DIAS[fd.getUTCDay()] + ' ' + fe.slice(8, 10) + '/' + fe.slice(5, 7);
-      av.push({ para: nfClave_(vend), tipo: 'ventaAtr', clave: 'vatr|' + f.id + '|' + fe, tab: 'aprobar', titulo: 'Pedido que no salió en su fecha',
-        texto: 'El pedido de ' + (d.cliente || 'un cliente') + ' (' + pend.map(function (k) { return k.slice(2); }).join(', ') + ') era para el ' + cuando + ' y no ha salido. Confirme con el cliente la nueva fecha y cámbiela en Ruta.' });
-    });
+    // (9 dic 2026) Luis no quiere aviso a la vendedora por pedidos con la fecha pasada: lo facturado se da por
+    //    salido y se quita de Rutas; lo no facturado queda como alerta en Rutas (lo hace la pantalla).
   }
   if (av.length) nfAgregar_(av);
 }
@@ -13332,7 +13313,7 @@ function fechaTexto(txt,ref){
 }
 /* Fecha de salida que vale: la que escogió Ventas; si no escogió, la que escribió en el detalle. */
 const fechaVenta=v=>v?(v.fecha||((fechaTexto(v.nota,v.ts)||{}).f)||""):"";
-const salidaAtrTxt=f=>{const h=hoyYmd();if(!f||f>=h)return "";const d=Math.round((new Date(h+"T12:00:00")-new Date(f+"T12:00:00"))/864e5);return `Era para el ${fechaLarga(f)}${d===1?" (ayer)":` (hace ${d} días)`} · no ha salido`};
+const salidaAtrTxt=f=>{const h=hoyYmd();if(!f||f>=h)return "";const d=Math.round((new Date(h+"T12:00:00")-new Date(f+"T12:00:00"))/864e5);return `Era para el ${fechaLarga(f)}${d===1?" (ayer)":` (hace ${d} días)`} · no está facturado, sigue en bodega`};
 function hojaFilaHtml(l,imp){const v=l.v,en=l.en;
   return `<tr><td><b>${esc(en.nombre)}</b> <span class="note">N.º ${esc(en.x.codigo)} · ${en.x.dep==="P"?"Perfumería":"Bodega"}</span></td>
     <td class="mono">${en.live.map(it=>esc(it.n)).join(", ")}</td>
@@ -13517,7 +13498,7 @@ function fijasHoyHtml(){const d=new Date().getDay();
   return `<div class="panel fijas-hoy"><div class="eyebrow">📌 Para hoy, ${DIAS_L[d]}</div>${fj.map(x=>`<div class="rt-fija" style="--c:${(RT_COLORES[x.color]||RT_COLORES.gris)[1]}"><span class="rt-ftxt" style="padding:4px">${esc(x.texto)}</span></div>`).join("")}
     ${(()=>{const lin=l=>`<div class="rt-fija" style="--c:${l.atrasado?"var(--bad)":l.r?rutaColor(l.r.id):"var(--muted)"}"><span class="rt-ftxt" style="padding:4px">${esc(l.en.nombre)} <span class="note">· ${esc(l.r?l.r.nombre:"Sin ruta")} · ${l.en.live.map(it=>esc(it.n)).join(", ")}</span> — ${esc(l.v.nota||"")}${l.atrasado?` <b style="color:var(--bad)">⚠ ${esc(salidaAtrTxt(l.fe))}</b>`:""} <span class="note">· ${esc(l.v.por||"")}</span></span></div>`;
       const atr=vh.filter(l=>l.atrasado).sort((a,b)=>a.fe.localeCompare(b.fe)),hoyL=vh.filter(l=>!l.atrasado);
-      return (atr.length?`<div class="eyebrow" style="margin-top:6px;color:var(--bad)">⚠ Atrasados: debieron salir y no han salido (${atr.length})</div>${atr.map(lin).join("")}`:"")+(hoyL.length?`<div class="eyebrow" style="margin-top:6px">Anotado por Ventas para hoy</div>${hoyL.map(lin).join("")}`:"")})()}</div>`}
+      return (atr.length?`<div class="eyebrow" style="margin-top:6px;color:var(--bad)">⚠ Atrasados: no están facturados y siguen en bodega (${atr.length})</div>${atr.map(lin).join("")}`:"")+(hoyL.length?`<div class="eyebrow" style="margin-top:6px">Anotado por Ventas para hoy</div>${hoyL.map(lin).join("")}`:"")})()}</div>`}
 /* Reloj de 12 horas (a. m. / p. m.) para Ventas: tres listas que guardan la hora como «16:30». */
 function hora12Html(id,v){const [H,M]=String(v||"16:00").split(":").map(Number),pm=H>=12,h12=H%12||12,m=Math.round((M||0)/5)*5%60;
   const sel=(k,ops,cur,lab)=>`<select id="${id}-${k}" aria-label="${lab}" style="padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:16px">${ops.map(([val,t])=>`<option value="${val}" ${String(val)===String(cur)?"selected":""}>${t}</option>`).join("")}</select>`;
@@ -13566,7 +13547,10 @@ function rtEntradas(){
   const deps=misDeps(),hoy=hoyYmd(),out=[],ix=rtIndice();
   for(const [id,x] of Object.entries(S.panel||{})){
     if(x.tipo!=="cli"||!deps.includes(x.dep))continue;
-    const live=(x.pf||[]).map(k=>rtItem(k,ix,30)).filter(Boolean);
+    // (Luis, 9 dic 2026) Si ya está facturada en Interakzion y la fecha de salida que puso Ventas ya pasó, se da por
+    // salida y se quita de Rutas (la nota queda guardada). Lo que no está facturado sigue, con alerta de atrasado.
+    const fvP=fechaVenta(x.ventas);
+    const live=(x.pf||[]).map(k=>rtItem(k,ix,30)).filter(it=>{if(!it)return false;if(!it.fact||it.enRuta)return true;const f=fechaVenta(it.ven)||fvP;return !(f&&f<hoy)});
     if(!live.length)continue;
     const enPf=new Set(x.pf||[]);
     const extra=[...apCache.values()].filter(it=>it.dep===x.dep&&String(it.cod)===String(x.codigo)&&!enPf.has(it.k));
