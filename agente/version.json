@@ -1,5 +1,5 @@
 {
- "version": "5.5",
+ "version": "5.6",
  "archivos": [
   {
    "nombre": "agente.ps1",
@@ -47,7 +47,7 @@
   },
   {
    "nombre": "detalle.ps1",
-   "sha256": "42B5807FAC617433E6161BB4443613DAE10DD70D27C8F78C4E8FC5B2A63EBAC9"
+   "sha256": "B5CE66F47622BE05C08542C3823563DA08777351B0C34D714A7821FE7C74F575"
   },
   {
    "nombre": "credito.ps1",

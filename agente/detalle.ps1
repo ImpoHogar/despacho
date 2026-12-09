@@ -57,7 +57,12 @@ $dias = 21; if ($cfg.detDias) { $dias = [int]$cfg.detDias }
 $corte = (Get-Date).AddDays(-$dias).ToString('yyyyMMdd')
 $vivos = @('Proformado', 'En Alisto', 'Chequeo', 'En Chequeo', 'Listo')
 $quiero = @{}
-foreach ($x in $todo) { if (($vivos -contains [string]$x.e) -and ([string]$x.f -ge $corte)) { $quiero[[string]$x.d + '|' + [string]$x.n] = [string]$x.f } }
+# Desde la 5.6 (Luis, 9 dic 2026): tambien las facturadas de los ultimos 30 dias, para ver sus productos en Listo
+$corte30 = (Get-Date).AddDays(-30).ToString('yyyyMMdd')
+foreach ($x in $todo) {
+  $fac = ([string]$x.e -like 'Factur*') -or (([string]$x.fa) -and ([string]$x.fa -ne '0'))
+  if ((($vivos -contains [string]$x.e) -and ([string]$x.f -ge $corte)) -or ($fac -and ([string]$x.f -ge $corte30))) { $quiero[[string]$x.d + '|' + [string]$x.n] = [string]$x.f }
+}
 
 $textos = @{}
 foreach ($s in $cfg.sistemas) {
