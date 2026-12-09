@@ -6715,10 +6715,12 @@ function alRepPintar(){
     <span class="note" style="font-weight:700;margin-left:10px">Departamento:</span>${dep.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrd="${k}" aria-pressed="${ALR.dep===k}">${t}</button>`).join("")}</div>`;
   if(ALR.cargando&&!ALR.l){box.innerHTML=h+`<div class="panel note">Cargando…</div>`;return}
   if(!ALR.l){box.innerHTML=h+`<div class="panel note">No se pudo cargar el reporte. Revise el internet e intente otra vez.</div>`;return}
+  // Alistador = quien alistó en Interakzion (Luis, 9 dic 2026: en Bodega registra otra persona); si no hay dato, quien registró
+  const alQ=x=>x.ua?nomIa(x.ua):(x.al||"Sin nombre");
   const enDep=ALR.l.filter(x=>!ALR.dep||x.d===ALR.dep);
-  const alsR=[...new Set(enDep.map(x=>x.al||"Sin nombre"))].sort((a,b)=>a.localeCompare(b,"es"));if(ALR.al&&!alsR.includes(ALR.al))ALR.al="";
+  const alsR=[...new Set(enDep.map(alQ))].sort((a,b)=>a.localeCompare(b,"es"));if(ALR.al&&!alsR.includes(ALR.al))ALR.al="";
   h+=`<div class="al-filtro">${taChips("Ordenar","data-alro",TA_ORD,ALR.ord)}</div>`+(alsR.length>1?`<div class="al-filtro">${taChips("Alistador","data-alra",[["","Todos"]].concat(alsR.map(a=>[a,a])),ALR.al)}</div>`:"");
-  const todos=enDep.filter(x=>!ALR.al||(x.al||"Sin nombre")===ALR.al);
+  const todos=enDep.filter(x=>!ALR.al||alQ(x)===ALR.al);
   const con=todos.filter(x=>x.ta&&x.r>x.ta),sin=todos.length-con.length;
   const tot=x=>x.r-x.ta,ali=x=>x.tl&&x.tl>x.ta?x.tl-x.ta:0,esp=x=>x.tl&&x.r>x.tl?x.r-x.tl:0;
   const prom=(arr,f)=>{const v=arr.map(f).filter(n=>n>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
@@ -6729,11 +6731,11 @@ function alRepPintar(){
     <div class="al-kpi"><div class="note">Alistando (promedio)</div><b>${alDur(prom(con,ali))}</b><div class="note">de «En Alisto» a «Listo»</div></div>
     <div class="al-kpi"><div class="note">Esperando registro</div><b>${alDur(prom(con,esp))}</b><div class="note">de «Listo» a registrado</div></div>
     <div class="al-kpi"><div class="note">El más lento</div><b>${lento?alDur(tot(lento)):"—"}</b>${lento?`<div class="note">${esc(lento.p)} ${esc(lento.d)} · ${esc(lento.cli)}</div>`:""}</div></div>`;
-  const porA={};con.forEach(x=>{const k=x.al||"Sin nombre";(porA[k]=porA[k]||[]).push(x)});
+  const porA={};con.forEach(x=>{const k=alQ(x);(porA[k]=porA[k]||[]).push(x)});
   const ar=Object.entries(porA).map(([k,l])=>({k,n:l.length,t:prom(l,tot),a:prom(l,ali)})).sort((a,b)=>b.n-a.n);
-  if(ar.length)h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Por alistador</h3><table class="al-tab"><thead><tr><th>Alistador (quien registró)</th><th class="num">Pedidos</th><th class="num">Promedio total</th><th class="num">Alistando</th></tr></thead><tbody>${ar.map(a=>`<tr><td>${esc(a.k)}</td><td class="num">${a.n}</td><td class="num">${alDur(a.t)}</td><td class="num">${alDur(a.a)}</td></tr>`).join("")}</tbody></table></div>`;
+  if(ar.length)h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Por alistador</h3><table class="al-tab"><thead><tr><th>Alistador</th><th class="num">Pedidos</th><th class="num">Promedio total</th><th class="num">Alistando</th></tr></thead><tbody>${ar.map(a=>`<tr><td>${esc(a.k)}</td><td class="num">${a.n}</td><td class="num">${alDur(a.t)}</td><td class="num">${alDur(a.a)}</td></tr>`).join("")}</tbody></table></div>`;
   h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Cada pedido <span class="note">(${esc((TA_ORD.find(o=>o[0]===ALR.ord)||TA_ORD[3])[1].toLowerCase())} primero)</span></h3>${todos.length?`<table class="al-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Alistador</th><th class="num">En Alisto</th><th class="num">Listo</th><th class="num">Registrado</th><th class="num">Alistando</th><th class="num">Esperó registro</th><th class="num">Total</th></tr></thead><tbody>${
-    taOrdenar(todos,ALR.ord,x=>Number(x.r)||0,x=>x.ta&&x.r>x.ta?tot(x):0).map(x=>`<tr><td class="mono"><b>${esc(x.p)}</b> <b class="al-dep ${x.d==="P"?"p":"b"}">${esc(x.d)}</b></td><td>${esc(x.cli)}</td><td>${esc(x.al)}</td><td class="num">${x.ta?fmtHora(x.ta):"—"}</td><td class="num">${x.tl?fmtHora(x.tl):"—"}</td><td class="num">${fmtHora(x.r)}${ALR.per==="hoy"||ALR.per==="ayer"?"":`<div class="note">${esc(fmtFecha(x.r))}</div>`}</td><td class="num">${alDur(ali(x))}</td><td class="num">${alDur(esp(x))}</td><td class="num"><b>${x.ta?alDur(tot(x)):"sin dato"}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">No hay pedidos registrados en este período.</div>`}</div>`;
+    taOrdenar(todos,ALR.ord,x=>Number(x.r)||0,x=>x.ta&&x.r>x.ta?tot(x):0).map(x=>`<tr><td class="mono"><b>${esc(x.p)}</b> <b class="al-dep ${x.d==="P"?"p":"b"}">${esc(x.d)}</b></td><td>${esc(x.cli)}</td><td>${esc(alQ(x))}${x.al&&x.al!==alQ(x)?`<div class="note">registró ${esc(x.al)}</div>`:""}</td><td class="num">${x.ta?fmtHora(x.ta):"—"}</td><td class="num">${x.tl?fmtHora(x.tl):"—"}</td><td class="num">${fmtHora(x.r)}${ALR.per==="hoy"||ALR.per==="ayer"?"":`<div class="note">${esc(fmtFecha(x.r))}</div>`}</td><td class="num">${alDur(ali(x))}</td><td class="num">${alDur(esp(x))}</td><td class="num"><b>${x.ta?alDur(tot(x)):"sin dato"}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">No hay pedidos registrados en este período.</div>`}</div>`;
   box.innerHTML=h;
 }
 function alSec(v){
