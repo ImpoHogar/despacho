@@ -2155,7 +2155,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
   try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
 /* ---- Reporte de tiempos de alisto: de «En Alisto» (Interakzion) a registrado en Recibir (entregado a Logística) ---- */
-const ALR={per:"hoy",dep:"",l:null,cargando:false};
+const ALR={per:"hoy",dep:"",ord:"lento",al:"",l:null,cargando:false};
+/* Ordenar y filtrar los tiempos de alisto (Luis, 9 dic 2026): botones comunes a los dos reportes */
+const TA_ORD=[["reciente","Más reciente"],["viejo","Más viejo"],["rapido","Más rápido"],["lento","Más lento"]];
+const taChips=(lbl,attr,opts,act)=>`<span class="note" style="font-weight:700;margin-left:10px">${lbl}:</span>${opts.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" ${attr}="${esc(k)}" aria-pressed="${act===k}">${esc(t)}</button>`).join("")}`;
+const taOrdenar=(l,ord,fecha,dur)=>{const sinD=x=>!(dur(x)>0);return l.slice().sort((a,b)=>ord==="reciente"?fecha(b)-fecha(a):ord==="viejo"?fecha(a)-fecha(b):
+  (sinD(a)-sinD(b))||(ord==="rapido"?dur(a)-dur(b):dur(b)-dur(a)))};
 function alDur(ms){if(!(ms>0))return"—";const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"}
 function alRango(per){const d=new Date();d.setHours(0,0,0,0);const h0=d.getTime();
   if(per==="ayer")return [h0-864e5,h0-1];if(per==="7")return [h0-6*864e5,Date.now()];if(per==="30")return [h0-29*864e5,Date.now()];return [h0,Date.now()]}
@@ -2174,7 +2179,10 @@ function alRepPintar(){
     <span class="note" style="font-weight:700;margin-left:10px">Departamento:</span>${dep.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrd="${k}" aria-pressed="${ALR.dep===k}">${t}</button>`).join("")}</div>`;
   if(ALR.cargando&&!ALR.l){box.innerHTML=h+`<div class="panel note">Cargando…</div>`;return}
   if(!ALR.l){box.innerHTML=h+`<div class="panel note">No se pudo cargar el reporte. Revise el internet e intente otra vez.</div>`;return}
-  const todos=ALR.l.filter(x=>!ALR.dep||x.d===ALR.dep);
+  const enDep=ALR.l.filter(x=>!ALR.dep||x.d===ALR.dep);
+  const alsR=[...new Set(enDep.map(x=>x.al||"Sin nombre"))].sort((a,b)=>a.localeCompare(b,"es"));if(ALR.al&&!alsR.includes(ALR.al))ALR.al="";
+  h+=`<div class="al-filtro">${taChips("Ordenar","data-alro",TA_ORD,ALR.ord)}</div>`+(alsR.length>1?`<div class="al-filtro">${taChips("Alistador","data-alra",[["","Todos"]].concat(alsR.map(a=>[a,a])),ALR.al)}</div>`:"");
+  const todos=enDep.filter(x=>!ALR.al||(x.al||"Sin nombre")===ALR.al);
   const con=todos.filter(x=>x.ta&&x.r>x.ta),sin=todos.length-con.length;
   const tot=x=>x.r-x.ta,ali=x=>x.tl&&x.tl>x.ta?x.tl-x.ta:0,esp=x=>x.tl&&x.r>x.tl?x.r-x.tl:0;
   const prom=(arr,f)=>{const v=arr.map(f).filter(n=>n>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
@@ -2188,8 +2196,8 @@ function alRepPintar(){
   const porA={};con.forEach(x=>{const k=x.al||"Sin nombre";(porA[k]=porA[k]||[]).push(x)});
   const ar=Object.entries(porA).map(([k,l])=>({k,n:l.length,t:prom(l,tot),a:prom(l,ali)})).sort((a,b)=>b.n-a.n);
   if(ar.length)h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Por alistador</h3><table class="al-tab"><thead><tr><th>Alistador (quien registró)</th><th class="num">Pedidos</th><th class="num">Promedio total</th><th class="num">Alistando</th></tr></thead><tbody>${ar.map(a=>`<tr><td>${esc(a.k)}</td><td class="num">${a.n}</td><td class="num">${alDur(a.t)}</td><td class="num">${alDur(a.a)}</td></tr>`).join("")}</tbody></table></div>`;
-  h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Cada pedido <span class="note">(del más lento al más rápido)</span></h3>${todos.length?`<table class="al-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Alistador</th><th class="num">En Alisto</th><th class="num">Listo</th><th class="num">Registrado</th><th class="num">Alistando</th><th class="num">Esperó registro</th><th class="num">Total</th></tr></thead><tbody>${
-    todos.slice().sort((a,b)=>(b.ta?tot(b):-1)-(a.ta?tot(a):-1)).map(x=>`<tr><td class="mono"><b>${esc(x.p)}</b> <b class="al-dep ${x.d==="P"?"p":"b"}">${esc(x.d)}</b></td><td>${esc(x.cli)}</td><td>${esc(x.al)}</td><td class="num">${x.ta?fmtHora(x.ta):"—"}</td><td class="num">${x.tl?fmtHora(x.tl):"—"}</td><td class="num">${fmtHora(x.r)}${ALR.per==="hoy"||ALR.per==="ayer"?"":`<div class="note">${esc(fmtFecha(x.r))}</div>`}</td><td class="num">${alDur(ali(x))}</td><td class="num">${alDur(esp(x))}</td><td class="num"><b>${x.ta?alDur(tot(x)):"sin dato"}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">No hay pedidos registrados en este período.</div>`}</div>`;
+  h+=`<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 8px">Cada pedido <span class="note">(${esc((TA_ORD.find(o=>o[0]===ALR.ord)||TA_ORD[3])[1].toLowerCase())} primero)</span></h3>${todos.length?`<table class="al-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Alistador</th><th class="num">En Alisto</th><th class="num">Listo</th><th class="num">Registrado</th><th class="num">Alistando</th><th class="num">Esperó registro</th><th class="num">Total</th></tr></thead><tbody>${
+    taOrdenar(todos,ALR.ord,x=>Number(x.r)||0,x=>x.ta&&x.r>x.ta?tot(x):0).map(x=>`<tr><td class="mono"><b>${esc(x.p)}</b> <b class="al-dep ${x.d==="P"?"p":"b"}">${esc(x.d)}</b></td><td>${esc(x.cli)}</td><td>${esc(x.al)}</td><td class="num">${x.ta?fmtHora(x.ta):"—"}</td><td class="num">${x.tl?fmtHora(x.tl):"—"}</td><td class="num">${fmtHora(x.r)}${ALR.per==="hoy"||ALR.per==="ayer"?"":`<div class="note">${esc(fmtFecha(x.r))}</div>`}</td><td class="num">${alDur(ali(x))}</td><td class="num">${alDur(esp(x))}</td><td class="num"><b>${x.ta?alDur(tot(x)):"sin dato"}</b></td></tr>`).join("")}</tbody></table>`:`<div class="note">No hay pedidos registrados en este período.</div>`}</div>`;
   box.innerHTML=h;
 }
 function alSec(v){
@@ -2201,7 +2209,9 @@ function alSec(v){
 document.addEventListener("click",e=>{let b;
   if((b=e.target.closest("[data-alsec]"))){alSec(b.dataset.alsec);return}
   if((b=e.target.closest("[data-alrp]"))){ALR.per=b.dataset.alrp;alRepCargar();return}
-  if((b=e.target.closest("[data-alrd]"))){ALR.dep=b.dataset.alrd;alRepPintar();return}});
+  if((b=e.target.closest("[data-alrd]"))){ALR.dep=b.dataset.alrd;alRepPintar();return}
+  if((b=e.target.closest("[data-alro]"))){ALR.ord=b.dataset.alro;alRepPintar();return}
+  if((b=e.target.closest("[data-alra]"))){ALR.al=b.dataset.alra;alRepPintar();return}});
 function alPrioHtml(i,ahora){
   const fila=x=>{const urg=x.prio.tipo==="urg",ms=urg?0:x.lim-ahora;
     const nivel=urg||ms<3600e3?"r":ms<7200e3?"n":"a";
@@ -9480,6 +9490,9 @@ const AL_P80={P:[[10,7],[30,16],[60,27],[120,34],[250,47],[500,69],[Infinity,92]
 const alMax=(d,u)=>{for(const [h,m] of AL_P80[d==="B"?"B":"P"])if((Number(u)||0)<h)return m;return 92};
 const alFecha=s=>{s=String(s||"");if(s.length!==14)return 0;return new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),+s.slice(8,10),+s.slice(10,12),+s.slice(12,14)).getTime()};
 let repTA=null,repTAkey="";
+const REP_TA={ord:"reciente",al:"",est:""};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-rta-ord],[data-rta-al],[data-rta-est]");if(!b)return;
+  if(b.hasAttribute("data-rta-ord"))REP_TA.ord=b.dataset.rtaOrd;else if(b.hasAttribute("data-rta-al"))REP_TA.al=b.dataset.rtaAl;else REP_TA.est=b.dataset.rtaEst;pintarReporte()});
 const REPORTES=[
   {id:"despachos",t:"Cajas despachadas",d:"Por día y por ruta"},
   {id:"alistadores",t:"Por alistador",d:"Órdenes y cajas registradas"},
@@ -9552,15 +9565,21 @@ function calcReporte(id,D,d,h){
   }
   if(id==="tiemposAlisto"){
     // Datos de Interakzion (tabla de tiempos de alisto y chequeo), que manda el agente. Máximo = lo que logran 8 de cada 10 pedidos del mismo tamaño.
-    const T=(D.tiempos||[]).map(x=>{const fin=alFecha(x.cf||x.af);return {...x,fin,tot:Math.round(((x.am||0)+(x.cm||0))*10)/10,max:alMax(x.d,x.u)}}).filter(x=>x.fin&&inR(x.fin)).sort((a,b)=>b.fin-a.fin);
-    T.forEach(x=>{x.tarde=x.tot>x.max});
+    const T0=(D.tiempos||[]).map(x=>{const fin=alFecha(x.cf||x.af);return {...x,fin,tot:Math.round(((x.am||0)+(x.cm||0))*10)/10,max:alMax(x.d,x.u)}}).filter(x=>x.fin&&inR(x.fin));
+    T0.forEach(x=>{x.tarde=x.tot>x.max});
+    // Ordenar y filtrar (Luis, 9 dic 2026)
+    const alsT=[...new Set(T0.map(x=>x.ua||"Sin anotar"))].sort((a,b)=>a.localeCompare(b,"es"));if(REP_TA.al&&!alsT.includes(REP_TA.al))REP_TA.al="";
+    const T=taOrdenar(T0.filter(x=>(!REP_TA.al||(x.ua||"Sin anotar")===REP_TA.al)&&(!REP_TA.est||(REP_TA.est==="tarde")===!!x.tarde)),REP_TA.ord,x=>x.fin,x=>x.tot);
+    const controles=T0.length?`<div class="al-filtro">${taChips("Ordenar","data-rta-ord",TA_ORD,REP_TA.ord)}</div>
+      <div class="al-filtro">${taChips("¿A tiempo?","data-rta-est",[["","Todos"],["ok","A tiempo"],["tarde","Fuera de tiempo"]],REP_TA.est)}</div>
+      ${alsT.length>1?`<div class="al-filtro">${taChips("Alistador","data-rta-al",[["","Todos"]].concat(alsT.map(a=>[a,a])),REP_TA.al)}</div>`:""}`:"";
     const fm=m=>m==null||!isFinite(m)?"—":(m<60?(Math.round(m*10)/10)+" min":Math.floor(m/60)+" h "+Math.round(m%60)+" min");
     const prom=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
     const gA={},gC={};
     T.forEach(x=>{const k=x.ua||"Sin alistador en Interakzion";const g=gA[k]=gA[k]||{n:0,u:0,am:[],tot:[],tarde:0};g.n++;g.u+=x.u||0;if(x.am)g.am.push(x.am);g.tot.push(x.tot);if(x.tarde)g.tarde++;
       if(x.cm){const kc=x.uc||x.ua||"(sin nombre)";const c=gC[kc]=gC[kc]||{n:0,cm:[]};c.n++;c.cm.push(x.cm)}});
     const enT=T.filter(x=>!x.tarde).length;
-    return {titulo:"Tiempos de Alisto (desde Interakzion)",
+    return {titulo:"Tiempos de Alisto (desde Interakzion)",controles,
       kpis:[["Pedidos alistados",T.length],["A tiempo",T.length?Math.round(enT*100/T.length)+" %":"—"],["Fuera de tiempo",T.length-enT],["Promedio alisto + chequeo",fm(prom(T.map(x=>x.tot)))]],
       resumenes:[
         {titulo:"Por alistador",cols:["Alistador","Pedidos","Unidades","Alisto promedio","Minutos por unidad","Fuera de tiempo"],
@@ -9848,6 +9867,7 @@ function pintarReporte(){
   $("#rp-out").innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end">
       <div><h3 style="font-size:26px;text-transform:uppercase">${esc(r.titulo)}</h3><div class="note">${esc(rangoTxt)}${r.nota?" · "+esc(r.nota):""}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-rpx="csv">Descargar Excel</button><button class="btn" data-rpx="pdf">Descargar PDF</button></div></div>
+    ${r.controles||""}
     <div class="kpis">${r.kpis.map(([l,v])=>`<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
     ${r.rows.length?r.resumenes.map(rs=>`<div><div class="eyebrow" style="margin-bottom:6px">${esc(rs.titulo)}</div>${tablaHTML(rs.cols,rs.rows,rs.bar)}</div>`).join(""):""}
     ${r.rows.length&&r.galeria&&r.galeria.items.length?galeriaRecibosHtml(r.galeria):""}
