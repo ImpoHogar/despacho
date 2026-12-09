@@ -2053,8 +2053,9 @@ const codBase=c=>String(c||"").split("·")[0];
 /* Clientes «sin prisa» (Luis, 9 dic 2026): COLABORADORES son los trabajadores de la empresa, que se llevan su pedido
    al terminar la jornada. Sus pedidos no prenden el semáforo, no salen como atrasados, van de últimos en Alisto
    y no cuentan en «Tiempos del flujo». Se marca en la ficha del cliente (sinPrisa). */
-let SP_CACHE={t:0,set:new Set()};
-function sinPrisa(cod){if(Date.now()-SP_CACHE.t>5000)SP_CACHE={t:Date.now(),set:new Set(Object.values((typeof S!=="undefined"&&S.clientes)||{}).filter(c=>c&&c.sinPrisa&&c.codigo).map(c=>String(c.codigo)))};
+let SP_CACHE={t:0,ref:null,n:-1,set:new Set()};
+function sinPrisa(cod){const cs=(typeof S!=="undefined"&&S.clientes)||{},n=Object.keys(cs).length;
+  if(SP_CACHE.ref!==cs||SP_CACHE.n!==n||Date.now()-SP_CACHE.t>3000)SP_CACHE={t:Date.now(),ref:cs,n,set:new Set(Object.values(cs).filter(c=>c&&c.sinPrisa&&c.codigo).map(c=>String(c.codigo)))};
   return SP_CACHE.set.has(codBase(cod))}
 const colDe=c=>{c=String(c||"");const i=c.indexOf("·");return i<0?"":c.slice(i+1)};
 const colNom=(cod,base)=>{const p=colDe(cod);return p?"COLABORADORES · "+p:base};
@@ -2755,20 +2756,22 @@ function renderAlisto(){
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
   }).forEach(x=>{
-    const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
+    const sp=sinPrisa(iaCod(x));   // colaboradores: cuadro aparte «Colaboradores», de último (Luis, 9 dic 2026)
+    const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=sp?"_col":r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
-    const sp=sinPrisa(iaCod(x)),y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
+    const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
-  let items=Object.keys(grupos).map(k=>{const r=k==="_"?null:rutaById(k);
+  let items=Object.keys(grupos).map(k=>{if(k==="_col")return {k,col:true,r:null,retiro:false,px:null,pf:alOrdenCli(grupos[k])};const r=k==="_"?null:rutaById(k);
     const retiro=!!(r&&r.tipo==="bodega"),px=r&&!retiro?alProxima(r,ahora):null;
     return {k,r,retiro,px,pf:alOrdenCli(grupos[k])}});
   const conHora=items.filter(i=>i.px);const min=conHora.length?Math.min(...conHora.map(i=>i.px.falta)):null;
   if(pri.length)items.push({k:"_pri",prioridad:true,pf:pri.sort((a,b)=>(a.prio.tipo==="urg"?0:1)-(b.prio.tipo==="urg"?0:1)||(a.prio.tipo==="urg"?(a.prio.ts||0)-(b.prio.ts||0):a.lim-b.lim))});
   items.forEach(i=>{
     if(i.prioridad){i.cls="prio";i.badge=i.pf.length+(i.pf.length===1?" pedido":" pedidos");i.txt="Ventas los necesita antes. Toque «Visto» para que el vendedor sepa que ya lo vio.";i.ord=-3}
+    else if(i.col){i.cls="gris";i.badge="Sin prisa";i.txt="Trabajadores de la empresa: se lo llevan al terminar la jornada";i.ord=1e9+2}
     else if(i.retiro){i.cls="rojo";i.badge="Prioridad siempre";i.txt="Retiran en bodega: pueden llegar en cualquier momento";i.ord=-1}
     else if(!i.r){i.cls="gris";i.badge="Sin ruta";i.txt="Clientes sin ruta asignada (Ajustes → Clientes)";i.ord=1e9+1}
     else if(!i.px){i.cls="gris";i.badge="Sin día fijo";i.txt="Se alista cuando se programe la salida";i.ord=1e9}
@@ -2777,7 +2780,7 @@ function renderAlisto(){
       i.txt="Sale "+(p.k===0?"hoy "+alHM(h)+" · en "+(hr?hr+" h ":"")+mn+" min":(p.k===1?"mañana ":AL_DN[p.d]+" ")+alHM(h))+(p.sab?" · sábado: solo si sale":"");i.ord=p.falta}});
   items.sort((a,b)=>a.ord-b.ord);
   // Filtro: ver todos los cuadros o uno solo (se recuerda en esta pantalla)
-  const alNom=i=>i.prioridad?"Prioridad de Ventas":i.r?i.r.nombre:"Sin ruta";
+  const alNom=i=>i.prioridad?"Prioridad de Ventas":i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta";
   let alF="";try{alF=localStorage.getItem("despacho.alisto.filtro")||""}catch(e){}
   if(alF&&alF!=="_atr"&&!items.some(i=>i.k===alF))alF="";
   // «Solo atrasados»: los pedidos con más de 3 días hábiles sin alistar (los del cuadrito rojo), en su cuadro de ruta
@@ -2787,7 +2790,7 @@ function renderAlisto(){
   if(alF==="_atr")items=items.map(i=>({...i,pf:i.pf.filter(esAtr)})).filter(i=>i.pf.length);
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
-  grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
+  grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
     ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
