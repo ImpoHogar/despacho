@@ -5534,6 +5534,7 @@ body.tablet .note{font-size:16px}
           <div class="field">
             <label for="rx-prof">Número de proforma</label>
             <div class="scan-in"><input id="rx-prof" class="code" inputmode="numeric" autocomplete="off" placeholder="Escanee o digite"><button type="button" class="btn camb" id="rx-cam" title="Escanear con la cámara" aria-label="Escanear la proforma con la cámara">📷</button></div>
+            <div id="rx-dup" aria-live="assertive"></div>
             <div id="rx-ia" class="rx-ia" aria-live="polite"></div>
           </div>
           <div class="field">
@@ -5578,7 +5579,7 @@ body.tablet .note{font-size:16px}
             <input id="rx-ubic" class="code" autocomplete="off" placeholder="Automática según el cliente · ej. C7" style="text-transform:uppercase">
           </div>
           <div id="rx-err" class="err" role="alert"></div>
-          <button class="btn primary" type="submit" style="min-height:58px;font-size:19px">Registrar y ver ubicación</button>
+          <button class="btn primary" type="submit" id="rx-enviar" style="min-height:58px;font-size:19px">Registrar y ver ubicación</button>
         </form>
       </div>
       <div style="display:grid;gap:20px">
@@ -6598,7 +6599,31 @@ const colNom=(cod,base)=>{const p=colDe(cod);return p?"COLABORADORES · "+p:base
 const iaCod=x=>x.d==="P"?"P"+x.c+(x.col?"·"+x.col:""):String(x.c);
 const iaDep=x=>x.d==="P"?"Perfumería":"Bodega";
 const iaCliente=x=>{const cod=codBase(iaCod(x));return Object.values(S.clientes).find(c=>String(c.codigo||"")===cod)||null};
+/* Proforma ya registrada (Luis, 9 dic 2026): se avisa apenas se escribe el número, no hasta tocar «Registrar».
+   Si sigue en el rack o en una ruta por salir: aviso rojo, pitido y no deja registrar. Si ya salió: aviso amarillo. */
+let rxDup=null,rxDupBeep="";
+function rxDupRevisar(){
+  const box=$("#rx-dup"),btn=$("#rx-enviar");if(!box)return;
+  const num=$("#rx-prof").value.trim().replace(/^0+/,"");rxDup=null;
+  if(!num){box.innerHTML="";if(btn)btn.disabled=false;return}
+  const dep=rxIA?rxIA.d:"";
+  if(typeof lsCargar==="function")lsCargar(false);   // trae también lo despachado de hace más de 3 días (30 días)
+  const l=Object.values({...((LSO.hist&&LSO.hist.o)||{}),...(S.ordenes||{})}).filter(o=>o&&!o.ejemplo&&o.estado!=="cancelada"&&String(o.proforma||"").trim().replace(/^0+/,"")===num&&(!dep||!depDe(o)||depDe(o)===dep))
+    .sort((a,b)=>(b.recibido||0)-(a.recibido||0));
+  const viva=l.find(o=>o.estado==="bodega"||o.estado==="cerrada"),o=viva||l[0];
+  if(!o){box.innerHTML="";if(btn)btn.disabled=false;return}
+  const h0=new Date().setHours(0,0,0,0),cuando=(o.recibido||0)>=h0?"hoy "+fmtHora(o.recibido):fmtDia(o.recibido)+" "+fmtHora(o.recibido);
+  if(viva){rxDup=o;
+    const donde=o.estado==="cerrada"?"en una ruta por salir":o.ubic?"en el rack "+o.ubic:"en bodega";
+    box.innerHTML=`<div style="margin-top:8px;border:3px solid var(--bad);background:#fde8e8;color:#7f1d1d;border-radius:12px;padding:12px 14px;font-weight:800;font-size:18px;line-height:1.3">⚠ La proforma ${esc(num)} YA ESTÁ REGISTRADA<div style="font-weight:600;font-size:15px;margin-top:4px">${esc(cuando)}${o.alistador?" por "+esc(o.alistador):""} · ${esc(o.cliente||"")} · ${esc(donde)}. No la registre de nuevo.</div></div>`;
+    if(btn)btn.disabled=true;
+    if(rxDupBeep!==num){rxDupBeep=num;try{alBeep(false)}catch(e){}}
+  }else{
+    box.innerHTML=`<div style="margin-top:8px;border:2px solid var(--warn);background:#fff7e0;color:#713f12;border-radius:12px;padding:10px 14px;font-weight:700">Esta proforma ya se registró ${esc(cuando)}${o.alistador?" por "+esc(o.alistador):""} y ya salió. Si volvió, puede registrarla de nuevo.</div>`;
+    if(btn)btn.disabled=false}
+}
 function iaAplicar(elegido){
+  try{rxDupRevisar()}catch(e){console.error(e)}
   const box=$("#rx-ia");if(!box)return;
   const num=$("#rx-prof").value.trim().replace(/^0+/,"");
   rxIA=null;
@@ -6608,7 +6633,7 @@ function iaAplicar(elegido){
   if(!hits.length){box.innerHTML=`<span class="note">No encuentro la proforma ${esc(num)} en Interakzion${IA.ts?" (revisado "+fmtHora(IA.ts)+")":""}. Escriba el cliente.</span>`;return}
   const x=hits.length===1?hits[0]:(elegido?hits.find(h=>h.d===elegido):null);
   if(!x){box.innerHTML=`<span class="note">Esa proforma existe en los dos sistemas. ¿De cuál es?</span> `+hits.map(h=>`<button type="button" class="btn small" data-ia-dep="${h.d}">${iaDep(h)} · ${esc(h.nm)}</button>`).join(" ");return}
-  rxIA=x;
+  rxIA=x;try{rxDupRevisar()}catch(e){}
   const cl=iaCliente(x),nombre=cl?cl.nombre:x.nm,inp=$("#rx-cli"),actual=inp.value.trim();
   if(!actual||actual===rxIAauto){
     inp.value=nombre;rxIAauto=nombre;
@@ -7240,7 +7265,7 @@ LSO.cajas=LSO.cajas||{hoy:true};LSO.hist=LSO.hist||null;
 async function lsCargar(force){
   if(!gas||LSO.cargando)return;if(!force&&LSO.hist&&Date.now()-LSO.hist.t<120000)return;
   LSO.cargando=true;
-  try{const r=await gcall("apiReporte",gasToken,Date.now()-31*864e5,gasActor);if(r&&r.ok!==false){LSO.hist={t:Date.now(),o:r.ordenes||{}};LSO.sig="";renderListo()}}catch(e){console.error(e)}
+  try{const r=await gcall("apiReporte",gasToken,Date.now()-31*864e5,gasActor);if(r&&r.ok!==false){LSO.hist={t:Date.now(),o:r.ordenes||{}};LSO.sig="";renderListo();try{if($("#rx-prof")&&$("#rx-prof").value)rxDupRevisar()}catch(e){}}}catch(e){console.error(e)}
   finally{LSO.cargando=false}}
 function lsPedidos(){
   const h0=new Date();h0.setHours(0,0,0,0);const lim=h0.getTime()-29*864e5;
@@ -7396,6 +7421,8 @@ $("#rxform").addEventListener("submit",async e=>{
     al=r.persona;
   }
   if(!proforma){err.textContent="Falta el número de proforma.";$("#rx-prof").focus();return}
+  try{rxDupRevisar()}catch(e){}
+  if(rxDup){err.textContent=`La proforma ${proforma} ya está registrada${rxDup.ubic?" en "+rxDup.ubic:""}. No la registre de nuevo.`;return}
   if(!nombre){err.textContent="Falta el cliente.";$("#rx-cli").focus();return}
   if(bultos<1){err.textContent="Escriba cuántas cajas lleva el pedido (no puede ser 0).";$("#rx-bul").focus();$("#rx-bul").select&&$("#rx-bul").select();return}
   if(rxTimb===null){err.textContent="Indique si el pedido es timbrado o no timbrado.";const g=$("#rx-timb");g.classList.add("falta");g.querySelector("button").focus();return}
@@ -7424,7 +7451,7 @@ $("#rxform").addEventListener("submit",async e=>{
     ultimaOrden={id,...o};
 
     showResult(ultimaOrden);
-    $("#rx-prof").value="";$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=0;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
+    $("#rx-prof").value="";{const d=$("#rx-dup"),b=$("#rx-enviar");if(d)d.innerHTML="";if(b)b.disabled=false;rxDup=null}$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=0;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
     renderNuevoCliente();
     await mandarImprimir(ultimaOrden);
     confirmarAcomodo(ultimaOrden);
