@@ -2098,7 +2098,9 @@ const AL_FORD={"":0,en:1,listo:2};
 function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
   const t=m===null?"":m<60?` · ${m} min`:m<1440?` · ${Math.floor(m/60)} h ${m%60} m`:` · ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`;
   const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
-  return x.fase==="listo"?`<span class="al-fase listo" title="Listo, falta registrar en Recibir${tt?" · "+tt:""}">✓ Listo${t}</span>`:`<span class="al-fase en" title="Alistando${tt?" · "+tt:""}">🧺 Alistando${t}</span>`}
+  // Según el alisto y chequeo registrados en Interakzion (quién y cuántos minutos), aunque no se haya usado la tablet
+  const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${ax[6]||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${ax[7]}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
+  return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">🧺 ${x.e==="Chequeo"&&x.eIa?"Por chequear":"Alistando"}${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
 const alCliKey=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n));
@@ -9457,7 +9459,7 @@ async function actualizarReportes(force){
   if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
       $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
-      try{const r=await gcall("apiTiemposAlisto",gasToken,d,gasActor);repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
+      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
     }
     repData.tiempos=repTA&&repTA.length?repTA:null;
   }

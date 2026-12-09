@@ -2752,10 +2752,14 @@ function apiInteraIndice(token, actor) {
       var deps = { P: tiene_(ctx, 'aprobarV'), B: tiene_(ctx, 'ventasB') };
       p = p.filter(function (x) { return deps[x.d]; });
     }
-    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, e: x.e, f: x.f, h: x.h, cj: x.cj }; });
-    var hi = {};
+    var hi = {}, ax = {};
     try { hi = iaHistLeer_(); } catch (eh) { hi = {}; }
-    p = p.map(function (x) { var r = hi[x.d + '|' + x.n]; return r ? Object.assign({}, x, { te: r[1] || 0, ta: r[2] || 0, tl: r[3] || 0, tc: r[4] || 0 }) : x; });
+    try { ax = iaAlMapa_(false); } catch (ea) { console.error(ea); ax = {}; }
+    p = p.map(function (x) {
+      var r = hi[x.d + '|' + x.n], o = r ? Object.assign({}, x, { te: r[1] || 0, ta: r[2] || 0, tl: r[3] || 0, tc: r[4] || 0 }) : Object.assign({}, x);
+      return iaAlAplicar_(o, ax[x.d + '|' + x.n]);
+    });
+    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, e: x.e, eIa: x.eIa, f: x.f, h: x.h, cj: x.cj, te: x.te, ta: x.ta, tl: x.tl, tc: x.tc, ax: x.ax }; });
     return { ok: true, ts: d ? d.ts : 0, p: p, ult: ult.ts || 0, pc: ult.pc || '' };
   });
 }
@@ -3026,12 +3030,15 @@ function apiInteraTiempos(clave, paquete) {
       });
       if (nuevas.length) h.getRange(h.getLastRow() + 1, 1, nuevas.length, IA_AL_COLS.length).setValues(nuevas);
     } finally { lock.releaseLock(); }
+    try { iaAlMapa_(true); } catch (em) { console.error(em); }
     return { ok: true, n: filas.length };
   });
 }
 
 /** Reporte «Tiempos de Alisto»: solo administración. desde = milisegundos. */
-function apiTiemposAlisto(token, desde, actor) {
+/** Reporte «Tiempos de Alisto» (Reportes): tiempos de Interakzion. Antes se llamaba apiTiemposAlisto y chocaba con el
+ *  reporte del Panel de pedidos (mismo nombre): por eso salía vacío. */
+function apiTiemposIntera(token, desde, actor) {
   return envolver_(function () {
     var ctx = contexto_(token, actor);
     if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO');
@@ -3504,13 +3511,19 @@ function apiTiemposAlisto(token, desde, hasta, actor) {
     var ctx = contexto_(token, actor);
     if (!(tiene_(ctx, 'alisto') || tiene_(ctx, 'reportes') || tiene_(ctx, 'ajustes'))) throw err_('SIN_PERMISO', 'alisto');
     desde = Number(desde) || (Date.now() - 864e5); hasta = Number(hasta) || Date.now();
-    var l = [];
+    var l = [], ax = {}, hi = {};
+    try { ax = iaAlMapa_(false); } catch (ea) { ax = {}; }
+    try { hi = iaHistLeer_(); } catch (eh) { hi = {}; }
     leerFilas_(HOJA).forEach(function (f) {
       if (f.col !== 'ordenes' || !f.data) return;
       var d = f.data, r = Number(d.recibido) || 0;
       if (r < desde || r > hasta || d.ejemplo) return;
-      l.push({ id: f.id, p: String(d.proforma || ''), d: d.depto || (/^P\d/.test(String(d.clienteCodigo || '')) ? 'P' : 'B'), cli: d.cliente || '',
-        al: d.alistador || '', r: r, ta: Number(d.iaTa) || 0, tc: Number(d.iaTc) || 0, tl: Number(d.iaTl) || 0, cj: Number(d.bultos) || 0 });
+      var dp = d.depto || (/^P\d/.test(String(d.clienteCodigo || '')) ? 'P' : 'B'), k = dp + '|' + String(d.proforma || '').replace(/^0+/, '');
+      var a = ax[k], h = hi[k] || [];
+      // Horas exactas del alisto y chequeo registrados en Interakzion; si no hay, las que se anotaron cada minuto
+      var ta = (a && a[0]) || Number(d.iaTa) || h[2] || 0, tc = (a && a[2]) || Number(d.iaTc) || h[4] || 0, tl = (a && (a[3] || a[1])) || Number(d.iaTl) || h[3] || 0;
+      l.push({ id: f.id, p: String(d.proforma || ''), d: dp, cli: d.cliente || '',
+        al: d.alistador || '', r: r, ta: ta, tc: tc, tl: tl, cj: Number(d.bultos) || 0, ua: a ? a[6] : '', uc: a ? a[7] : '' });
     });
     l.sort(function (a, b) { return b.r - a.r; });
     return { ok: true, l: l };
@@ -3831,6 +3844,68 @@ function apiAutoCredito(token, si, desde, actor) {
     if (si === true) { try { var ia = interaLeer_(); if (ia && ia.p) r = autoCred_(ia.p, true); } catch (e) { r = { error: String(e && e.message || e) }; } }
     return { ok: true, activo: pr.getProperty('AUTO_CRED') === 'si', desde: pr.getProperty('AUTO_CRED_DESDE') || '', saldos: ult, r: r };
   });
+}
+
+
+/* ======================= Alisto y chequeo según Interakzion (dic 2026) =======================
+ * La tabla de tiempos de alisto de Interakzion (la manda el agente cada 5 minutos a la hoja «ia_alisto») dice con hora
+ * exacta cuándo se alistó y se chequeó cada proforma, y quién. Con eso la herramienta se pone al día sola aunque el
+ * alistador no use la tablet y aunque Interakzion no le haya cambiado el estado a la proforma:
+ *   - si ya se chequeó en Interakzion → la proforma cuenta como «Listo» (sale de «por asignar» en el Panel de pedidos);
+ *   - si ya se alistó pero falta el chequeo → cuenta como «Chequeo»;
+ *   - los tiempos (inicio de alisto, inicio de chequeo, listo) son los exactos de Interakzion.
+ * Mapa en caché: «d|n» → [inicio alisto, fin alisto, inicio chequeo, fin chequeo (ms), min alisto, min chequeo, alistó, chequeó]. */
+var IA_ALX_DIAS = 35, IA_ALX_TROZO = 90000;
+function iaAlTs_(s) {
+  s = String(s || ''); if (s.length !== 14) return 0;
+  // Las horas de Interakzion son de Costa Rica (UTC−6, sin horario de verano)
+  return Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)) + 6 * 36e5;
+}
+function iaAlMapa_(forzar) {
+  var c = CacheService.getScriptCache();
+  if (!forzar) {
+    var n = Number(c.get('ialx_n')) || 0;
+    if (n) {
+      var ks = []; for (var i = 0; i < n; i++) ks.push('ialx_' + i);
+      var g = c.getAll(ks), t = '', ok = true;
+      for (var j = 0; j < n; j++) { if (g['ialx_' + j] == null) { ok = false; break; } t += g['ialx_' + j]; }
+      if (ok) { try { return JSON.parse(t); } catch (e) {} }
+    }
+  }
+  var us = {}; try { us = JSON.parse(PropertiesService.getScriptProperties().getProperty('INTERA_USU') || '{}'); } catch (e) { us = {}; }
+  var desde = Date.now() - IA_ALX_DIAS * 864e5, m = {};
+  var h = iaAlHoja_(), nf = h.getLastRow();
+  if (nf >= 2) h.getRange(2, 1, nf - 1, IA_AL_COLS.length).getValues().forEach(function (v) {
+    var k = String(v[0] || ''); if (!k) return;
+    var ai = iaAlTs_(v[4]), af = iaAlTs_(v[5]), ci = iaAlTs_(v[7]), cf = iaAlTs_(v[8]);
+    if (Math.max(ai, af, ci, cf) < desde) return;
+    var d = String(v[1] || ''), ua = String(v[12] || ''), uc = String(v[13] || '');
+    m[k] = [ai, af, ci, cf, Number(v[6]) || 0, Number(v[9]) || 0, ua ? (us[d + '|' + ua] || 'Usuario ' + ua) : '', uc ? (us[d + '|' + uc] || 'Usuario ' + uc) : ''];
+  });
+  var txt = JSON.stringify(m), o = {}, np = Math.ceil(txt.length / IA_ALX_TROZO) || 1;
+  for (var p = 0; p < np; p++) o['ialx_' + p] = txt.slice(p * IA_ALX_TROZO, (p + 1) * IA_ALX_TROZO);
+  o['ialx_n'] = String(np);
+  try { c.putAll(o, 21600); } catch (e) { console.error(e); }
+  return m;
+}
+/** Corrige el estado y las horas de una proforma con lo registrado en Interakzion (x es una copia). */
+function iaAlAplicar_(x, a) {
+  if (!a) return x;
+  var e = String(x.e || '');
+  var fac = (x.fa && x.fa !== '0') || /^factur/i.test(e);
+  var cre = iaCreada_(x);
+  if (cre && Math.max(a[1], a[3]) && Math.max(a[1], a[3]) < cre) return x;   // tiempos de antes de crearse: no son de esta proforma
+  var antes = /^(proformad|en alisto)/i.test(e), cheq = /chequeo/i.test(e);
+  var real = e;
+  if (fac) real = e;
+  else if (a[3] && (antes || cheq)) real = 'Listo';
+  else if (a[1] && antes) real = 'Chequeo';
+  if (real !== e) { x.eIa = e; x.e = real; x.te = a[3] || a[1] || x.te || 0; }
+  if (a[0]) x.ta = a[0];
+  if (a[2]) x.tc = a[2];
+  if (a[3]) x.tl = a[3];
+  x.ax = a;
+  return x;
 }
 /**
  * Despacho y Rutas · GPS en vivo (ProTrack)
@@ -6550,7 +6625,9 @@ const AL_FORD={"":0,en:1,listo:2};
 function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
   const t=m===null?"":m<60?` · ${m} min`:m<1440?` · ${Math.floor(m/60)} h ${m%60} m`:` · ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`;
   const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
-  return x.fase==="listo"?`<span class="al-fase listo" title="Listo, falta registrar en Recibir${tt?" · "+tt:""}">✓ Listo${t}</span>`:`<span class="al-fase en" title="Alistando${tt?" · "+tt:""}">🧺 Alistando${t}</span>`}
+  // Según el alisto y chequeo registrados en Interakzion (quién y cuántos minutos), aunque no se haya usado la tablet
+  const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${ax[6]||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${ax[7]}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
+  return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">🧺 ${x.e==="Chequeo"&&x.eIa?"Por chequear":"Alistando"}${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
 const alCliKey=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n));
@@ -13909,7 +13986,7 @@ async function actualizarReportes(force){
   if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
       $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
-      try{const r=await gcall("apiTiemposAlisto",gasToken,d,gasActor);repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
+      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
     }
     repData.tiempos=repTA&&repTA.length?repTA:null;
   }
