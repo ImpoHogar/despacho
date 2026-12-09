@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.0)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.2)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -13,6 +13,9 @@
 # solo (con respaldo de la versión anterior). Va aparte: si falla, el agente sigue igual.
 # Cada minuto corre también «detalle.ps1»: artículos, cantidades y ubicaciones de las proformas que faltan
 # por alistar o chequear (módulo Alisto). Va aparte: si falla, lo demás se sigue mandando igual.
+# Desde la 5.2 corre también «credito.ps1» (si está): límite, bloqueo y saldo al día de cada cliente
+# (facturas pendientes menos recibos y notas de crédito), para que la herramienta apruebe sola los
+# pedidos a los que les alcanza el crédito. Va aparte: si falla, lo demás se sigue mandando igual.
 # Solo LEE las tablas: no cambia nada en Interakzion.
 # Lo corre la tarea programada "Despacho y Rutas - Interakzion".
 
@@ -252,6 +255,10 @@ try {
   # ---- Detalle de proformas para el módulo Alisto: artículos, cantidades y ubicaciones (va aparte) ----
   $rdet = Join-Path $aqui 'detalle.ps1'
   if (Test-Path -LiteralPath $rdet) { try { $dmsg = & $rdet $cfg $aqui $todo; if ($dmsg) { $msg += [string]$dmsg } } catch { $msg += (' | ERROR detalle: ' + $_.Exception.Message) } }
+
+  # ---- Crédito de los clientes (aprobación automática por crédito): va aparte ----
+  $rcred = Join-Path $aqui 'credito.ps1'
+  if (Test-Path -LiteralPath $rcred) { try { $cmsg = & $rcred $cfg $aqui; if ($cmsg) { $msg += [string]$cmsg } } catch { $msg += (' | ERROR credito: ' + $_.Exception.Message) } }
 
   # ---- Clientes: cuando cambia la tabla o cada 30 minutos ----
   $marcaArch = Join-Path $aqui 'clientes.marca'

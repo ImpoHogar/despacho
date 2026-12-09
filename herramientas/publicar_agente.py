@@ -11,6 +11,8 @@ reiniciar = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else []
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'agente')
 os.makedirs(dst, exist_ok=True)
 lista = []
+# credito.ps1 (aprobación automática por crédito) va desde la 5.3: la 5.2 primero enseña a actualizar.ps1 a aceptarlo
+if os.path.exists(os.path.join(src, 'credito.ps1')): ARCH = ARCH + ['credito.ps1']
 for n in ARCH:
     b = open(os.path.join(src, n), 'rb').read()
     open(os.path.join(dst, n), 'wb').write(b)

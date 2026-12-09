@@ -1,9 +1,9 @@
 {
- "version": "5.1",
+ "version": "5.2",
  "archivos": [
   {
    "nombre": "agente.ps1",
-   "sha256": "9BA6B466231E8F0F3D99AA98D57D85D9864D44672EACA642E34440DD3A8F6E44"
+   "sha256": "E0366669B127D441BEA6BEA8B2CD20D26E213FCF986AD25418D0A2CE0FACF84D"
   },
   {
    "nombre": "tiempos.ps1",
@@ -11,7 +11,7 @@
   },
   {
    "nombre": "actualizar.ps1",
-   "sha256": "41065EE3E1E0373F604B0A048F250F750B73808C68846BB96AA0F03D8984BCA7"
+   "sha256": "E57D4FC771AB060BDA525D849501FA54A1F929D5B7AC447478BF2060FBC7137A"
   },
   {
    "nombre": "buscar_config.ps1",

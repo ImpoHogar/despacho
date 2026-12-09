@@ -25,7 +25,7 @@ $man = Invoke-RestMethod -Uri ($base + 'version.json' + $sello) -TimeoutSec 30 -
 $nueva = [string]$man.version
 if (-not $nueva -or $nueva -eq $local) { return '' }
 
-$permitidos = @('agente.ps1', 'tiempos.ps1', 'actualizar.ps1', 'buscar_config.ps1', 'instalar_tarea.ps1', 'recuperacion.ps1', 'Recuperacion.cs', 'detalle.ps1',
+$permitidos = @('agente.ps1', 'tiempos.ps1', 'actualizar.ps1', 'buscar_config.ps1', 'instalar_tarea.ps1', 'recuperacion.ps1', 'Recuperacion.cs', 'detalle.ps1', 'credito.ps1',
   'lanzar.vbs', 'LEAME.txt', '1. ACTUALIZAR E INSTALAR.bat', '2. QUITAR (si ya no se usa).bat')
 $archivos = @($man.archivos)
 if (-not $archivos.Count) { throw 'la lista de archivos viene vacia' }

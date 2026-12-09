@@ -8782,9 +8782,9 @@ function apRow(it){
     const credito=cl?`<div class="note">Cliente <b>${cond==="credito"?"de crédito"+(Number(cl.plazo)>0?" · "+Number(cl.plazo)+" días":""):"de contado"}</b>${g&&g.saldo>0?` · saldo ${colon(g.saldo)}${g.vencido>0?` · <span style="color:var(--bad)">vencido ${colon(g.vencido)}</span>`:""}`:""}</div>`:`<div class="note">Cliente nuevo o sin ficha (${esc(it.cod||"sin código")}).</div>`;
     const estado=it.cliRet?`<div><b style="color:var(--bad)">✕ Cliente retenido</b></div><div class="note">${esc(it.cliRet.motivo||"")} · ${esc(it.cliRet.por||"")}</div>`
       :it.est==="ret"?`<div><b style="color:var(--bad)">✕ Retenido</b></div><div class="note">${esc(c.motivo||"")} · ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</div>${pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar</button><button class="btn small" data-apc="pend|${esc(it.k)}">Quitar retención</button></div>`:""}`
-      :it.est==="ok"?`<div><b style="color:var(--ok)">✓ Autorizado</b> <span class="note">· ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</span></div>${pa&&!c.auto?`<div><button class="linkbtn note" data-apc="pend|${esc(it.k)}">quitar autorización</button></div>`:""}`
-      :pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar despacho</button><button class="btn small danger" data-apret="${esc(it.k)}">Retener</button></div>`
-      :`<div class="note">Pendiente de Contabilidad</div>`;
+      :it.est==="ok"?`<div><b style="color:var(--ok)">✓ Autorizado</b> <span class="note">· ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</span></div>${c.auto==="credito"&&c.motivo?`<div class="note" style="color:var(--ok)">Aprobada sola: ${esc(c.motivo)}</div>`:""}${pa&&c.auto!==true?`<div><button class="linkbtn note" data-apc="pend|${esc(it.k)}">quitar autorización</button></div>`:""}`
+      :(it.ap&&it.ap.credito&&it.ap.credito.txt?`<div class="note" style="color:var(--bad);font-weight:600">⏳ ${esc(it.ap.credito.txt)}</div>`:"")+(pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar despacho</button><button class="btn small danger" data-apret="${esc(it.k)}">Retener</button></div>`
+      :`<div class="note">Pendiente de Contabilidad</div>`);
     con=`<div class="apcell ${it.est==="ok"?"ok":it.est==="ret"?"ret":""}"><div class="aph">Contabilidad</div>${credito}${estado}</div>`;
   }
   return `<div class="aprow ap2" style="${vc?"":"grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)"}">
@@ -9100,8 +9100,11 @@ function rtFila(e){
     // Contabilidad marca las que autoriza; Logística marca las que salen hoy (solo las ya autorizadas)
     const chk=pa&&it.est!=="ok"?`<input type="checkbox" class="rt-csel" data-k="${esc(it.k)}" ${RT_CSEL.has(it.k)?"checked":""} aria-label="Autorizar la proforma ${esc(it.n)}">`
       :pm?`<input type="checkbox" class="rt-hoy" data-k="${esc(it.k)}" ${sale?"checked":""} ${it.est==="ok"&&!(esp&&!sale)?"":"disabled"} aria-label="Sale hoy la proforma ${esc(it.n)}">`:"";
-    const quitar=pa&&it.est==="ok"&&pendC.length&&!(it.con&&it.con.auto)?` <button type="button" class="linkbtn note" data-rtcq="${esc(it.k)}" title="Quitar la aprobación de esta proforma">quitar</button>`:"";
-    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span>${quitar}</label>`;
+    const quitar=pa&&it.est==="ok"&&pendC.length&&!(it.con&&it.con.auto===true)?` <button type="button" class="linkbtn note" data-rtcq="${esc(it.k)}" title="Quitar la aprobación de esta proforma">quitar</button>`:"";
+    // Aprobación automática por crédito (Interakzion): por qué se aprobó sola o por qué espera
+    const crA=it.est==="ok"&&it.con&&it.con.auto==="credito"?` <span class="note" style="color:var(--ok)" title="${esc(it.con.motivo||"")}">· aprobada sola (crédito)</span>`:"";
+    const crP=it.est==="pend"&&it.ap&&it.ap.credito&&it.ap.credito.txt?`<div class="note" style="color:var(--bad);font-weight:600;margin-left:22px">⏳ ${esc(it.ap.credito.txt)}</div>`:"";
+    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span>${crA}${quitar}</label>${crP}`;
   }).join("");
   const nOk=e.live.filter(it=>it.est==="ok").length;
   const espAv=pm&&esp?`<div class="note" style="color:var(--bad);font-weight:600">🔒 Ventas dice: sale desde ${esc(fechaCorta(esp))}. No se puede marcar para hoy.</div>`:"";
@@ -9207,7 +9210,7 @@ async function rtMarcar(keys,sale){
     if((b=t.closest("[data-rtr]"))){rtRetener(b.dataset.rtr);return}
     try{
       if((b=t.closest("[data-rta]"))){const [est,eid]=b.dataset.rta.split("|");const en=rtEntradas().find(z=>z.id===eid);if(!en)return;b.disabled=true;
-        let ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto)).map(it=>it.k);
+        let ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto===true)).map(it=>it.k);
         if(est==="ok"&&ks.some(k=>RT_CSEL.has(k)))ks=ks.filter(k=>RT_CSEL.has(k));   // solo las marcadas
         for(const k of ks){await apGuardar(k,"conta",{estado:est,motivo:"",...apFirma()});RT_CSEL.delete(k)}
         toast(est==="ok"?(ks.length===1?"Proforma aprobada para despacho":`${ks.length} proformas aprobadas para despacho`):"Queda por aprobar");return}
