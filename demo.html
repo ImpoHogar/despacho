@@ -6648,7 +6648,7 @@ function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.t
   const t=m===null?"":m<60?` · ${m} min`:m<1440?` · ${Math.floor(m/60)} h ${m%60} m`:` · ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`;
   const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
   // Según el alisto y chequeo registrados en Interakzion (quién y cuántos minutos), aunque no se haya usado la tablet
-  const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${ax[6]||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${ax[7]}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
+  const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${nomIa(ax[6])||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${nomIa(ax[7])}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
   return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">🧺 ${x.e==="Chequeo"&&x.eIa?"Por chequear":"Alistando"}${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
@@ -13294,6 +13294,17 @@ function hojaLineas(){const hoy=hoyYmd(),out=[];
     const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!!fe&&fe<hoy,viejaSinFecha:!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
   return out}
 const fechaLarga=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS_L[d.getDay()]+" "+f.slice(8,10)+"/"+f.slice(5,7)};
+/* Nombres de Interakzion → persona de la herramienta (Luis confirmó la unión el 9 dic 2026): «CESAR» → Cesar,
+   «DAVID» → David Pacheco, «MAUREN» y «MAUREN ALVAREZ» → Mauren Alvarez… Si no hay una sola persona que calce, queda el de Interakzion. */
+const NOMIA={};
+function nomIa(n){n=String(n||"").trim();if(!n||/^Usuario \d+$/.test(n))return n;if(NOMIA[n]!==undefined)return NOMIA[n];
+  const nr=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").trim().split(/\s+/).filter(Boolean);
+  const v=nr(n),ps=personas().filter(p=>p.activo!==false&&p.nombre);
+  let c=ps.filter(p=>nr(p.nombre).join(" ")===v.join(" "));
+  if(c.length!==1){c=ps.filter(p=>{const t=nr(p.nombre);return t[0]===v[0]&&(!v[1]||(t[1]&&t[1].startsWith(v[1].slice(0,4))))});
+    if(c.length>1)c=c.filter(p=>tiene(p,"alistar")||tiene(p,"chequear")||tiene(p,"alisto"))}
+  const r=c.length===1?c[0].nombre:n.charAt(0)+n.slice(1).toLowerCase().replace(/ (\S)/g,(m,a)=>" "+a.toUpperCase());
+  NOMIA[n]=r;return r}
 /* Fechas escritas en el detalle de Ventas (Luis, 9 dic 2026): «hoy», «mañana», «pasado mañana», «martes», «jueves 10»,
    «10/12», «10-12», «10 de diciembre». Se cuentan desde el día en que se escribió la nota (ref). Devuelve {f:"aaaa-mm-dd",t:texto} o null. */
 const MESES_N={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
@@ -14043,7 +14054,7 @@ async function actualizarReportes(force){
   if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
       $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
-      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=(r&&r.p)||[];repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
+      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=((r&&r.p)||[]).map(x=>({...x,ua:nomIa(x.ua),uc:nomIa(x.uc)}));repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
     }
     repData.tiempos=repTA&&repTA.length?repTA:null;
   }
