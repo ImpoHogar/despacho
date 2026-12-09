@@ -252,8 +252,13 @@ section[data-view]{display:grid;gap:20px}
 .rt-cmonto{width:150px}.rt-cnota{flex:1;min-width:160px}.rt-auto{margin:2px 0 6px}
 #resumen-dia{margin-bottom:20px}.rd-h{margin:16px 0 8px;font-size:16px}.rd-box .at-hd{margin-bottom:4px}.rd-chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 2px;font-size:13px}.rd-box [data-rd][aria-pressed="true"]{background:var(--ink,#222);color:var(--bg,#fff)}#atascos{margin-bottom:20px}.at-hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
 .at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
-.at-et{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.at-et b{font-size:22px}
+.at-et{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.at-et>b{font-size:22px}
 .at-et.mal{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.at-et{font:inherit;text-align:left;color:inherit;background:transparent;cursor:pointer}
+.at-et.bien{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.at-et.amar{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.at-et.sel{outline:3px solid var(--ink);outline-offset:1px}
+.at-tab tr.amar td b{color:var(--warn)}
 .at-tab{width:100%;border-collapse:collapse;font-size:14px}.at-tab th{text-align:left;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding:6px 8px}
 .at-tab td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}.at-tab tr.mal td{color:var(--bad)}.at-tab tr.mal td b{color:var(--bad)}
 .rt-cmonto,.rt-cnota{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
@@ -9921,62 +9926,97 @@ function atHab(a,b){if(!a||b<=a)return 0;let t=0;const d=new Date(a);d.setHours(
 const atLimAlisto=mo=>Math.round((10+80*Math.min(1,Math.max(0,(Number(mo)||0)/15e6)))*AT_MIN);
 const atDur=ms=>{ms=Math.max(0,ms);const m=Math.round(ms/AT_MIN);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;if(h<24)return h+" h"+(r?" "+r+" min":"");const d=Math.floor(h/24);return d+" día"+(d==1?"":"s")+(h%24?" "+(h%24)+" h":"")};
 const atCreada=x=>{const f=String(x.f||""),h=String(x.h||"00:00:00");if(f.length!==8)return 0;return new Date(+f.slice(0,4),+f.slice(4,6)-1,+f.slice(6,8),+h.slice(0,2)||0,+h.slice(3,5)||0).getTime()};
-let atVerTodos=false;
+let atVerTodos=false,atSel="",atDep="";
+/* Semáforo del flujo (Luis, 9 dic 2026): 9 pasos del flujo nuevo, cada uno en verde, amarillo o rojo según el pedido
+   más atrasado. nivel 0 = a tiempo, 1 = cerca del límite (amarillo), 2 = atrasado (rojo). */
+const atNivel=(lleva,am,ro)=>lleva>=ro?2:lleva>=am?1:0;
+// Pasos que se miden contra la hora del día (facturar a las 4 p. m., cuadrar a las 8 p. m.): si viene de un día anterior, ya es rojo
+function atReloj(desde,ahora,am,ro){if(!desde)return 0;const d=new Date(desde),h=new Date(ahora);
+  if(new Date(d).setHours(0,0,0,0)<new Date(h).setHours(0,0,0,0))return 2;
+  const x=h.getHours()+h.getMinutes()/60;return x>=ro?2:x>=am?1:0}
 function atascos(){
-  const ix=rtIndice(),ahora=Date.now(),out=[];
+  const ix=rtIndice(),ahora=Date.now(),out=[],sab=new Date(ahora).getDay()===6;
+  const fam=sab?10:15,fro=sab?11:16;   // facturación: amarillo 3 p. m. y rojo 4 p. m. (sábado 10 y 11 a. m.)
   for(const [k,x] of ix.ia){
     const creada=atCreada(x);if(!creada||creada<SOMBRA_DESDE_TS)continue;
-    const o=ix.ord.get(k)||null,ap=(S.aprob||{})[k]||null,c=o&&o.cierreId?S.cierres[o.cierreId]:null;
+    const o=ix.ord.get(k)||null,ap=(S.aprob||{})[k]||null,c=o&&o.cierreId?S.cierres[o.cierreId]:null,al=(S.alistos||{})[k]||null;
     if(c&&c.liq&&c.liq.cerradaTs)continue;                    // ya cerró con el chofer
+    if(c&&/^(cerrada|omitida)$/.test(liqEstado(c)))continue;
     if(o&&/^(entregado|devuelto)$/.test(o.estado||"")&&!c)continue;
     const fact=(x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""));
     if(!o&&!IA_VIVOS.test(String(x.e||""))&&!fact)continue;   // anulada u otro estado
     if(!o&&!/^proformad/i.test(String(x.e||""))&&iaAntesCorte(x))continue;   // ya pasó (arranque en 0)
     const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===iaCod(x));
     const base={k,n:x.n,dep:x.d,cli:cli?cli.nombre:(x.nm||""),mo:Number(x.mo)||0,e:x.e||""};
-    const et=[];                                                // etapas abiertas de este pedido
-    // Camino físico: alisto → registro → ruta → salida → calle
+    const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
+    const con=(o&&o.conta&&o.conta.estado&&o.conta.estado!=="pend")?o.conta:(ap&&ap.conta)||(o&&o.conta)||null;
+    const conOk=!!(con&&con.estado==="ok")||fact;
+    const et=[];
+    const hab=(id,t,quien,desde,am,ro,limTxt,extra)=>{const lleva=desde?atHab(desde,ahora):0;et.push({id,t,quien,desde,lleva,lim:ro,limTxt:limTxt||atDur(ro),nivel:desde?atNivel(lleva,am,ro):0,...(extra||{})})};
+    const reloj=(id,t,quien,desde,am,ro,limTxt)=>{const lleva=desde?atHab(desde,ahora):0;et.push({id,t,quien,desde,lleva,lim:0,limTxt,nivel:atReloj(desde,ahora,am,ro)})};
+    // ---- Camino físico ----
     if(c){
-      if(c.estado==="despachado")et.push({id:"calle",t:"En la calle",quien:c.ruteroNombre||"Chofer",desde:c.salida||0,lim:AT_LIM.calle});
-      else et.push({id:"salida",t:"Ruta cerrada sin salir",quien:"Facturación",desde:c.fecha||0,lim:AT_LIM.salida});
-    }else if(!o){
-      const e=String(x.e||"");
-      if(/^proformad/i.test(e))et.push({id:"alistar",t:"Por alistar",quien:"Alisto",desde:x.te||creada,lim:0});
-      else if(/^(listo)/i.test(e)||fact)et.push({id:"lista",t:"Lista sin registrar",quien:"Alistadores",desde:x.tl||0,lim:AT_LIM.lista});
-      else et.push({id:"alisto",t:"Alistando",quien:"Alisto",desde:x.ta||0,lim:atLimAlisto(x.mo)});
+      if(c.estado==="despachado")reloj("calle","En la calle / por cuadrar",c.ruteroNombre||"Chofer",c.salida||0,19,20,"8 p. m.");
+      else hab("salida","Facturado sin salir","Logística",c.fecha||0,45*AT_MIN,AT_LIM.salida,"1 h con la ruta cerrada");
+    }else if(o){
+      const fa=String(o.factura||"").trim()||fact;
+      if(!fa)reloj("fact","Por facturar","Facturación",o.recibido||0,fam,fro,sab?"11 a. m.":"4 p. m.");
+      else hab("salida","Facturado sin salir","Logística",o.facturaTs||o.recibido||0,18*AT_H,AT_LIM.ruta,"24 h sin ruta");
+    }else{
+      const e=String(x.e||""),alT=al&&al.alisto,chT=al&&al.chequeo;
+      if(/^(listo)/i.test(e)||fact)hab("lista","Listo sin registrar","Alistadores",x.tl||(al&&al.rechequeo&&al.rechequeo.fin)||0,30*AT_MIN,AT_LIM.lista);
+      else if(/chequeo/i.test(e)||(chT&&chT.estado==="en"))hab("cheq","En chequeo",(chT&&chT.por)||"Chequeo",x.tc||(chT&&chT.ini)||0,20*AT_MIN,30*AT_MIN);
+      else if(/^en alisto/i.test(e)||(alT&&alT.estado==="en")){const lim=atLimAlisto(x.mo);hab("alisto","Alistando",(alT&&alT.por)||(al&&al.asig&&al.asig.nombre)||"Alisto",x.ta||(alT&&alT.ini)||0,Math.round(lim*0.75),lim)}
+      else if(conOk){const as=al&&al.asig;hab("asig","Aprobado sin empezar alisto",as?as.nombre+" (asignado)":"Dixon · sin asignar",Math.max(Number(con&&con.ts)||0,creada),45*AT_MIN,AT_H)}
     }
-    // Camino de autorización: Ventas → Contabilidad → ruta
-    const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:null;
-    const con=(ap&&ap.conta)||(o&&o.conta)||null;
-    if(!c){
-      if(con&&con.estado==="retenido")et.push({id:"ret",t:"Retenido por Contabilidad",quien:"Contabilidad",desde:con.ts||0,lim:0,nota:con.motivo||""});
-      else if(con&&con.estado==="ok"){if(o)et.push({id:"ruta",t:"Aprobada sin ruta",quien:"Logística",desde:Math.max(con.ts||0,o.recibido||0),lim:AT_LIM.ruta})}
-      else if(ven)et.push({id:"conta",t:"Por aprobar",quien:"Contabilidad",desde:ven.ts||0,lim:AT_LIM.conta});
-      else et.push({id:"ventas",t:"Sin detalle de Ventas",quien:x.d==="P"?"Ventas Perfumería":"Ventas Bodega",desde:creada,lim:AT_LIM.ventas});
+    // ---- Camino de autorización (Ventas y Contabilidad van en paralelo) ----
+    if(!c&&!conOk){
+      if(con&&con.estado==="retenido")et.push({id:"ret",t:"Retenido por Contabilidad",quien:"Contabilidad",desde:con.ts||0,lleva:0,lim:0,limTxt:"—",nivel:0,nota:con.motivo||""});
+      else{
+        const cr=ap&&ap.credito&&ap.credito.r;
+        hab("conta","Por aprobar","Contabilidad",creada,90*AT_MIN,AT_LIM.conta,null,{cred:cr||""});
+        if(!ven)hab("ventas","Sin detalle de Ventas",x.d==="P"?"Ventas Perfumería":"Ventas Bodega",creada,45*AT_MIN,AT_H);
+      }
     }
-    for(const s of et){const lleva=s.desde?atHab(s.desde,ahora):0;out.push({...base,...s,lleva,tarde:!!(s.lim&&s.desde&&lleva>s.lim),sabe:!!s.desde})}
+    for(const s of et)out.push({...base,...s,tarde:s.nivel===2,sabe:!!s.desde});
   }
   return out;
 }
-const AT_ORDEN=[["alistar","Por alistar"],["alisto","Alistando"],["lista","Lista sin registrar"],["ventas","Sin detalle de Ventas"],["conta","Por aprobar"],["ruta","Aprobada sin ruta"],["salida","Ruta cerrada sin salir"],["calle","En la calle"]];
+const AT_ORDEN=[["ventas","Sin detalle de Ventas"],["conta","Por aprobar"],["asig","Aprobado sin empezar alisto"],["alisto","Alistando"],["cheq","En chequeo"],["lista","Listo sin registrar"],["fact","Por facturar"],["salida","Facturado sin salir"],["calle","En la calle / por cuadrar"]];
 function renderAtascos(){
   const box=$("#atascos");if(!box)return;
   if(!yo("ajustes")){box.hidden=true;box.innerHTML="";return}
-  const L=atascos(),tarde=L.filter(z=>z.tarde).sort((a,b)=>(b.lleva-b.lim)-(a.lleva-a.lim));
-  const cnt=AT_ORDEN.map(([id,t])=>{const z=L.filter(y=>y.id===id),r=z.filter(y=>y.tarde).length;
-    return `<div class="at-et ${r?"mal":""}"><span class="note">${t}</span><b>${z.length}</b><span class="note">${r?`<b style="color:var(--bad)">${r} atrasado${r==1?"":"s"}</b>`:"al día"}</span></div>`}).join("");
-  const lista=(atVerTodos?L.filter(z=>z.id!=="ret").sort((a,b)=>(b.tarde-a.tarde)||(b.lleva-a.lleva)):tarde);
-  const fila=z=>`<tr class="${z.tarde?"mal":""}"><td class="mono"><b>${esc(z.n)}</b> <span class="kc ${z.dep==="P"?"pend":"mut"}">${z.dep==="P"?"Perf.":"Bod."}</span></td><td>${esc(z.cli)}</td><td>${esc(z.t)}</td>
-    <td>${z.sabe?`<b>${atDur(z.lleva)}</b>`:`<span class="note">sin hora todavía</span>`}</td><td class="note">${z.lim?atDur(z.lim):"—"}</td><td>${esc(z.quien)}</td></tr>`;
+  const T=atascos(),L=atDep?T.filter(z=>z.dep===atDep):T,ahora=Date.now();
+  const cls=n=>n===2?"mal":n===1?"amar":"bien";
+  const cnt=AT_ORDEN.map(([id,t],i)=>{const z=L.filter(y=>y.id===id),r=z.filter(y=>y.nivel===2).length,a=z.filter(y=>y.nivel===1).length;
+    const niv=r?2:a?1:0,viejo=z.filter(y=>y.sabe).reduce((m,y)=>Math.max(m,y.lleva),0);
+    let extra="";
+    if(id==="conta"){const ret=L.filter(y=>y.id==="ret").length,lim=z.filter(y=>y.cred==="limite").length,bl=z.filter(y=>y.cred==="bloq").length;
+      extra=[lim?`${lim} por límite de crédito`:"",bl?`${bl} bloqueado${bl==1?"":"s"}`:"",ret?`${ret} retenido${ret==1?"":"s"}`:""].filter(Boolean).join(" · ");}
+    return `<button type="button" class="at-et ${z.length?cls(niv):""} ${atSel===id?"sel":""}" data-at-sel="${id}" aria-pressed="${atSel===id}">
+      <span class="note">${i+1} · ${t}</span><b>${z.length}</b>
+      <span class="note">${!z.length?"nada pendiente":r?`<b style="color:var(--bad)">${r} atrasado${r==1?"":"s"}</b>`:a?`<b style="color:var(--warn)">${a} cerca del límite</b>`:"a tiempo"}${viejo?` · el más viejo: ${atDur(viejo)}`:""}</span>
+      ${extra?`<span class="note">${esc(extra)}</span>`:""}</button>`}).join("");
+  const orden=(a,b)=>(b.nivel-a.nivel)||(b.lleva-a.lleva);
+  const lista=atSel?L.filter(z=>z.id===atSel).sort(orden):(atVerTodos?L.filter(z=>z.id!=="ret").sort(orden):L.filter(z=>z.nivel===2).sort(orden));
+  const tit=atSel?(AT_ORDEN.find(([id])=>id===atSel)||[,""])[1]:"";
+  const fila=z=>`<tr class="${z.nivel===2?"mal":z.nivel===1?"amar":""}"><td class="mono"><b>${esc(z.n)}</b> <span class="kc ${z.dep==="P"?"pend":"mut"}">${z.dep==="P"?"Perf.":"Bod."}</span></td><td>${esc(z.cli)}</td><td>${esc(z.t)}${z.cred?`<div class="note">${z.cred==="limite"?"Detenido por límite de crédito":"Cliente bloqueado en Interakzion"}</div>`:""}</td>
+    <td>${z.sabe?`<b>${atDur(z.lleva)}</b>`:`<span class="note">sin hora todavía</span>`}</td><td class="note">${esc(z.limTxt||"—")}</td><td>${esc(z.quien)}</td></tr>`;
+  const depBtn=(v,t)=>`<button type="button" class="chip" style="--c:var(--ink)" data-at-dep="${v}" aria-pressed="${atDep===v}">${t}</button>`;
   box.hidden=false;
-  box.innerHTML=`<div class="panel at-box"><div class="at-hd"><div><h3 style="margin:0">Pedidos atascados</h3><div class="note">Cada pedido pendiente, en qué paso está, cuánto lleva ahí y quién lo tiene. El tiempo cuenta solo en horario de trabajo (lunes a viernes de 7 a 5, sábado de 7 a 12). En rojo, los que pasaron el tiempo máximo. «Sin hora todavía»: la herramienta empezó a anotar las horas de Alisto el 25 de noviembre a las 9:10 a. m. Solo lo ve administración.</div></div>
-    <button type="button" class="btn small" data-at-todos>${atVerTodos?"Ver solo atrasados":"Ver todos los pendientes"}</button></div>
+  box.innerHTML=`<div class="panel at-box"><div class="at-hd"><div><h3 style="margin:0">Semáforo del flujo</h3><div class="note">Cada paso en verde (a tiempo), amarillo (cerca del límite) o rojo (atrasado), según su pedido más atrasado. Toque un paso para ver sus pedidos. El reloj cuenta solo en horario de trabajo (lunes a viernes de 7 a 5, sábado de 7 a 12); facturar y cuadrar se miden contra la hora del día.</div></div>
+    <div class="chips">${depBtn("","Ambos")}${depBtn("B","Bodega")}${depBtn("P","Perfumería")}</div></div>
     <div class="at-grid">${cnt}</div>
-    ${lista.length?`<div style="overflow-x:auto"><table class="at-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Paso</th><th>Lleva</th><th>Máximo</th><th>Lo tiene</th></tr></thead><tbody>${lista.slice(0,80).map(fila).join("")}</tbody></table></div>`
-      :`<div class="note" style="padding:10px 0">${atVerTodos?"No hay pedidos pendientes.":"Ningún pedido atrasado. Todo va a tiempo."}</div>`}
+    <div class="at-hd" style="margin-top:4px"><div><b>${atSel?`Paso: ${esc(tit)}`:atVerTodos?"Todos los pendientes":"Solo los atrasados"}</b>${atSel?` <button type="button" class="linkbtn note" data-at-sel="">ver los atrasados de todos los pasos</button>`:""}</div>
+    ${atSel?"":`<button type="button" class="btn small" data-at-todos>${atVerTodos?"Ver solo atrasados":"Ver todos los pendientes"}</button>`}</div>
+    ${lista.length?`<div style="overflow-x:auto"><table class="at-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Paso</th><th>Lleva</th><th>Límite</th><th>Lo tiene</th></tr></thead><tbody>${lista.slice(0,120).map(fila).join("")}</tbody></table></div>`
+      :`<div class="note" style="padding:10px 0">${atSel?"No hay pedidos en este paso.":atVerTodos?"No hay pedidos pendientes.":"Ningún pedido atrasado. Todo va a tiempo."}</div>`}
   </div>`;
 }
-document.addEventListener("click",e=>{if(e.target.closest("[data-at-todos]")){atVerTodos=!atVerTodos;renderAtascos()}});
+document.addEventListener("click",e=>{let b;
+  if(e.target.closest("[data-at-todos]")){atVerTodos=!atVerTodos;renderAtascos();return}
+  if((b=e.target.closest("[data-at-sel]"))){const v=b.dataset.atSel;atSel=atSel===v?"":v;renderAtascos();return}
+  if((b=e.target.closest("[data-at-dep]"))){atDep=b.dataset.atDep;renderAtascos();return}});
 /* RESUMEN-DIA: resumen automático del día (5 p.m.; sábado 12 m.). Solo administración (Gerencia y Luis).
    Despachado, pendientes y atascos, rutas que no cuadraron y quién no usó la herramienta. */
 let rdSelDia="",rdUso={},rdUsoCargando="";

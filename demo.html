@@ -2659,6 +2659,7 @@ function apiInteraSync(clave, paquete) {
     c.putAll(o, IA_VIDA);
     props.setProperty('INTERA_ULT', JSON.stringify({ ts: Date.now(), n: lista.length, pc: String(paquete.pc || '').slice(0, 60) }));
     try { iaHistorial_(lista); } catch (eh) { console.error(eh); }
+    try { autoCred_(lista); } catch (eac) { console.error(eac); }
     try { nfAlisto_(lista); } catch (en) { console.error(en); }
     try { nfConta2h_(lista); } catch (en2) { console.error(en2); }
     try { nfFlujo_(lista); } catch (en3) { console.error(en3); }
@@ -3652,6 +3653,185 @@ function nfFlujo_(lista) {
   }
   if (av.length) nfAgregar_(av);
 }
+
+/* ======================= Aprobación automática por crédito (dic 2026) =======================
+ * El agente lee de Interakzion (solo lectura), por cliente: límite (TOPE), Bloqueado, «Permitir Factura»
+ * y el saldo al día = facturas pendientes (tabla202) − recibos (tabla203) − notas de crédito (tabla204),
+ * más lo vencido y los días de la factura más atrasada. Lo manda con apiInteraCredito.
+ * Con el interruptor encendido (AUTO_CRED = 'si'), cada proforma viva y sin facturar que no tenga
+ * decisión de Contabilidad se revisa así:
+ *   - Bloqueado en Interakzion            → espera a Contabilidad + aviso a Contabilidad y a la vendedora.
+ *   - Límite en 0 (contado)                → aprobada sola.
+ *   - «Permitir Factura» marcado           → aprobada sola.
+ *   - saldo + pedidos ya aprobados sin facturar + este pedido ≤ límite → aprobada sola.
+ *   - si no                                → espera a Contabilidad + aviso; se aprueba sola cuando pague.
+ * Si la aprobó sola y el cliente tiene facturas vencidas → aviso de cobro a Contabilidad y a la vendedora.
+ * Nunca toca lo que Contabilidad decidió a mano (aprobar, retener o quitar la aprobación) ni a clientes
+ * retenidos en Despacho. Los avisos a vendedoras salen solo con NF_ACTIVO (lanzamiento). */
+var CRED_HOJA = 'ia_cred';
+var CRED_QUIEN = { id: 'credito', nombre: 'Crédito automático (Interakzion)' };
+var CRED_VIGENCIA = 30 * 60000;   // si el agente no manda saldos hace más de 30 min, no se aprueba nada solo
+function credHoja_() {
+  var ss = libro_(), h = ss.getSheetByName(CRED_HOJA);
+  if (!h) { h = ss.insertSheet(CRED_HOJA); try { h.hideSheet(); } catch (e) {} }
+  return h;
+}
+function credLeer_() {
+  var h = credHoja_(), n = h.getLastRow(), m = {};
+  if (!n) return m;
+  h.getRange(1, 1, n, 2).getValues().forEach(function (r) {
+    var k = String(r[0] || ''); if (!k) return;
+    try { m[k] = JSON.parse(String(r[1] || '{}')); } catch (e) {}
+  });
+  return m;
+}
+function credNum_(v) { v = Number(v); return isFinite(v) ? Math.round(v * 100) / 100 : 0; }
+function apiInteraCredito(clave, paquete) {
+  return envolver_(function () {
+    var props = PropertiesService.getScriptProperties();
+    var k = String(props.getProperty('INTERA_CLAVE') || '').trim();
+    if (!k || String(clave || '').trim() !== k) throw err_('SIN_PERMISO', 'agente');
+    if (!paquete || !Array.isArray(paquete.c)) throw err_('DATOS');
+    if (paquete.c.length > 20000) throw err_('LOTE_GRANDE');
+    var m = {};
+    paquete.c.forEach(function (x) {
+      var kk = String(x && x.k || '').trim();
+      if (!/^P?[0-9]{1,7}$/.test(kk)) return;
+      m[kk] = { t: credNum_(x.t), b: x.b ? 1 : 0, p: x.p ? 1 : 0, s: credNum_(x.s), v: credNum_(x.v), dv: Math.max(0, Math.round(Number(x.dv) || 0)), nv: Math.max(0, Math.round(Number(x.nv) || 0)) };
+    });
+    var n = Object.keys(m).length;
+    if (!n) throw err_('DATOS');
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      var h = credHoja_(), filas = Object.keys(m).sort().map(function (kk) { return [kk, JSON.stringify(m[kk])]; });
+      var antes = h.getLastRow();
+      h.getRange(1, 1, filas.length, 2).setNumberFormat('@').setValues(filas);
+      if (antes > filas.length) h.getRange(filas.length + 1, 1, antes - filas.length, 2).clearContent();
+      props.setProperty('CRED_ULT', JSON.stringify({ ts: Date.now(), n: n, pc: String(paquete.pc || '').slice(0, 60) }));
+    } finally { lock.releaseLock(); }
+    var r = null;
+    try { var ia = interaLeer_(); if (ia && ia.p) r = autoCred_(ia.p, true); } catch (e) { console.error(e); r = { error: String(e && e.message || e) }; }
+    return { ok: true, n: n, auto: r };
+  });
+}
+function credColon_(v) {
+  v = Math.round(Number(v) || 0);
+  var s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (v < 0 ? '−' : '') + '₡' + s;
+}
+/** Revisa las proformas vivas sin decisión de Contabilidad y aprueba las que el crédito permite. */
+function autoCred_(lista, forzar) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('AUTO_CRED') !== 'si') return { apagado: true };
+  var cache = CacheService.getScriptCache();
+  if (!forzar && cache.get('autocred')) return { espera: true };
+  cache.put('autocred', '1', 50);
+  var ult = {}; try { ult = JSON.parse(props.getProperty('CRED_ULT') || '{}'); } catch (e) {}
+  var ahora = Date.now();
+  if (!ult.ts || ahora - ult.ts > CRED_VIGENCIA) return { sinSaldos: true };
+  var desde = String(props.getProperty('AUTO_CRED_DESDE') || '');
+  var vivo = /^(Proformado|En Alisto|Chequeo|En Chequeo|Listo)/i;
+  var vivas = (lista || []).filter(function (x) { return x && x.n && vivo.test(String(x.e || '')) && !(x.fa && String(x.fa) !== '0'); });
+  if (!vivas.length) return { revisadas: 0 };
+  var cred = credLeer_();
+  var lock = bloquear_();
+  try {
+    var filas = leerFilas_(HOJA), ap = {}, ret = {}, regCont = {};
+    filas.forEach(function (f) {
+      if (f.col === 'aprob') ap[f.id] = f.data;
+      else if (f.col === 'clientes' && f.data && f.data.codigo && f.data.retenido) ret[String(f.data.codigo)] = true;
+      else if (f.col === 'ordenes' && f.data && f.data.conta && f.data.conta.estado && f.data.proforma && f.data.estado !== 'cancelada') {
+        var dp = depDeOrden_(f.data); if (dp) regCont[dp + '_' + String(f.data.proforma).replace(/^0+/, '')] = f.data.conta;
+      }
+    });
+    // Por cliente: lo ya aprobado y sin facturar (cuenta como comprometido) y los candidatos
+    var porCli = {};
+    vivas.forEach(function (x) {
+      var id = x.d + '_' + String(x.n).replace(/^0+/, ''), ck = (x.d === 'P' ? 'P' : '') + String(x.c || '').replace(/\.0+$/, '').replace(/^0+/, '');
+      if (!/^P?[0-9]+$/.test(ck)) return;
+      var g = porCli[ck] = porCli[ck] || { comp: 0, cand: [] };
+      var a = ap[id], ce = a && a.conta && a.conta.estado, oc = regCont[id] || null;
+      if (ce === 'ok' || (oc && oc.estado === 'ok')) { g.comp += Number(x.mo) || 0; return; }
+      if (ce === 'retenido' || (oc && oc.estado === 'retenido')) return;
+      if (a && a.conta && a.conta.porId && a.conta.porId !== CRED_QUIEN.id) return;   // Contabilidad la tocó a mano: se respeta
+      if (oc && oc.porId && oc.porId !== CRED_QUIEN.id) return;
+      if (desde && String(x.f || '') < desde) return;
+      g.cand.push({ id: id, x: x, a: a || null });
+    });
+    var ops = [], avisos = [], gente = null, res = { aprobadas: 0, esperan: 0, revisadas: 0 };
+    var pers = function () { if (!gente) gente = personas_(filas).filter(function (p) { return p.activo !== false; }); return gente; };
+    var conta = function () { return pers().filter(function (p) { return tieneP_(p, 'aprobarC') && !(p.permisos || {}).ajustes; }); };
+    var vend = function (x) { try { return alVendedor_(filas, { dep: x.d, codigo: x.c }, pers()); } catch (e) { return null; } };
+    var avisar = function (x, id, tipo, titulo, texto) {
+      var dest = conta().slice(), v = vend(x);
+      if (v && !dest.some(function (p) { return nfClave_(p) === nfClave_(v); })) dest.push(v);
+      dest.forEach(function (p) {
+        avisos.push({ para: nfClave_(p), tipo: tipo, clave: tipo + '|' + id + '|' + nfClave_(p), tab: 'aprobar', titulo: titulo, texto: texto });
+      });
+    };
+    Object.keys(porCli).forEach(function (ck) {
+      var g = porCli[ck]; if (!g.cand.length) return;
+      var c = cred[ck];
+      if (!c || ret[ck]) return;
+      g.cand.sort(function (a, b) { return (String(a.x.f || '') + String(a.x.h || '')).localeCompare(String(b.x.f || '') + String(b.x.h || '')) || Number(a.x.n) - Number(b.x.n); });
+      g.cand.forEach(function (cd) {
+        var x = cd.x, id = cd.id, mo = Number(x.mo) || 0, r = '', motivo = '';
+        var etq = 'La proforma ' + x.n + (x.nm ? ' de ' + x.nm : '') + (x.d === 'B' ? ' (Bodega)' : ' (Perfumería)');
+        res.revisadas++;
+        if (c.b) r = 'bloq';
+        else if (!(c.t > 0)) motivo = 'Contado';
+        else if (c.p) motivo = 'Permitir Factura en Interakzion';
+        else {
+          var disp = c.t - c.s - g.comp;
+          if (mo <= disp + 0.5) motivo = 'Crédito disponible ' + credColon_(disp);
+          else r = 'limite';
+        }
+        var base = { dep: x.d, proforma: String(x.n), codigo: String(x.c || ''), cliente: x.nm || '' };
+        if (!r) {
+          g.comp += mo; res.aprobadas++;
+          ops.push({ op: 'set', col: 'aprob', id: id, data: Object.assign(base, { credito: null, conta: { estado: 'ok', motivo: motivo, nota: '', por: CRED_QUIEN.nombre, porId: CRED_QUIEN.id, ts: ahora, auto: 'credito' } }) });
+          if (c.v > 0 && c.t > 0) {
+            avisar(x, id, 'credCobro', 'Cliente con facturas vencidas',
+              etq + ' se aprobó sola porque ' + (c.p ? 'tiene «Permitir Factura» en Interakzion' : 'le alcanza el crédito') + ', pero el cliente tiene ' + credColon_(c.v) + ' vencido' +
+              (c.nv ? ' en ' + c.nv + ' factura' + (c.nv === 1 ? '' : 's') : '') + (c.dv ? ' (la más atrasada, ' + c.dv + ' días)' : '') + '. Presionen el pago.');
+          }
+          return;
+        }
+        res.esperan++;
+        var txt = r === 'bloq' ? 'Cliente bloqueado en Interakzion'
+          : 'Pasa del límite: límite ' + credColon_(c.t) + ', saldo ' + credColon_(c.s) + (g.comp ? ', otros pedidos aprobados ' + credColon_(g.comp) : '') + ', este pedido ' + credColon_(mo);
+        var prevC = cd.a && cd.a.credito;
+        if (!prevC || prevC.r !== r || prevC.txt !== txt) ops.push({ op: 'set', col: 'aprob', id: id, data: Object.assign(base, { credito: { r: r, txt: txt, ts: ahora } }) });
+        if (r === 'bloq') avisar(x, id, 'credBloq', 'Pedido de cliente bloqueado', etq + ' espera a Contabilidad: el cliente está bloqueado en Interakzion.');
+        else avisar(x, id, 'credLimite', 'Pedido detenido por límite de crédito', etq + ' no se aprobó sola: ' + txt.charAt(0).toLowerCase() + txt.slice(1) +
+          '. Presionen el pago: cuando el saldo baje, se aprueba sola y pasa a Alisto.');
+      });
+    });
+    if (ops.length) aplicarOps_(ops, { sistema: true, quien: CRED_QUIEN }, filas);
+    if (avisos.length) { try { nfAgregar_(avisos); } catch (en) { console.error(en); } }
+    res.ops = ops.length;
+    return res;
+  } finally { lock.releaseLock(); }
+}
+/** Gerencia: enciende o apaga la aprobación automática por crédito. si = true/false; desde = 'aaaammdd'
+ *  (solo proformas creadas desde ese día). Sin «si», solo dice cómo está. */
+function apiAutoCredito(token, si, desde, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'ajustes')) throw err_('SIN_PERMISO', 'ajustes');
+    var pr = PropertiesService.getScriptProperties();
+    if (si === true || si === false) pr.setProperty('AUTO_CRED', si ? 'si' : 'no');
+    if (desde !== undefined && desde !== null) {
+      desde = String(desde).replace(/\D/g, '');
+      if (desde && !/^20\d{6}$/.test(desde)) throw err_('DATOS', 'desde');
+      pr.setProperty('AUTO_CRED_DESDE', desde);
+    }
+    var ult = {}; try { ult = JSON.parse(pr.getProperty('CRED_ULT') || '{}'); } catch (e) {}
+    var r = null;
+    if (si === true) { try { var ia = interaLeer_(); if (ia && ia.p) r = autoCred_(ia.p, true); } catch (e) { r = { error: String(e && e.message || e) }; } }
+    return { ok: true, activo: pr.getProperty('AUTO_CRED') === 'si', desde: pr.getProperty('AUTO_CRED_DESDE') || '', saldos: ult, r: r };
+  });
+}
 /**
  * Despacho y Rutas · GPS en vivo (ProTrack)
  * Archivo adicional del mismo proyecto de Apps Script. Usa las funciones de Código.gs
@@ -4522,8 +4702,13 @@ section[data-view]{display:grid;gap:20px}
 .rt-cmonto{width:150px}.rt-cnota{flex:1;min-width:160px}.rt-auto{margin:2px 0 6px}
 #resumen-dia{margin-bottom:20px}.rd-h{margin:16px 0 8px;font-size:16px}.rd-box .at-hd{margin-bottom:4px}.rd-chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 2px;font-size:13px}.rd-box [data-rd][aria-pressed="true"]{background:var(--ink,#222);color:var(--bg,#fff)}#atascos{margin-bottom:20px}.at-hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
 .at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
-.at-et{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.at-et b{font-size:22px}
+.at-et{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.at-et>b{font-size:22px}
 .at-et.mal{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.at-et{font:inherit;text-align:left;color:inherit;background:transparent;cursor:pointer}
+.at-et.bien{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.at-et.amar{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.at-et.sel{outline:3px solid var(--ink);outline-offset:1px}
+.at-tab tr.amar td b{color:var(--warn)}
 .at-tab{width:100%;border-collapse:collapse;font-size:14px}.at-tab th{text-align:left;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding:6px 8px}
 .at-tab td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}.at-tab tr.mal td{color:var(--bad)}.at-tab tr.mal td b{color:var(--bad)}
 .rt-cmonto,.rt-cnota{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
@@ -13054,9 +13239,9 @@ function apRow(it){
     const credito=cl?`<div class="note">Cliente <b>${cond==="credito"?"de crédito"+(Number(cl.plazo)>0?" · "+Number(cl.plazo)+" días":""):"de contado"}</b>${g&&g.saldo>0?` · saldo ${colon(g.saldo)}${g.vencido>0?` · <span style="color:var(--bad)">vencido ${colon(g.vencido)}</span>`:""}`:""}</div>`:`<div class="note">Cliente nuevo o sin ficha (${esc(it.cod||"sin código")}).</div>`;
     const estado=it.cliRet?`<div><b style="color:var(--bad)">✕ Cliente retenido</b></div><div class="note">${esc(it.cliRet.motivo||"")} · ${esc(it.cliRet.por||"")}</div>`
       :it.est==="ret"?`<div><b style="color:var(--bad)">✕ Retenido</b></div><div class="note">${esc(c.motivo||"")} · ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</div>${pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar</button><button class="btn small" data-apc="pend|${esc(it.k)}">Quitar retención</button></div>`:""}`
-      :it.est==="ok"?`<div><b style="color:var(--ok)">✓ Autorizado</b> <span class="note">· ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</span></div>${pa&&!c.auto?`<div><button class="linkbtn note" data-apc="pend|${esc(it.k)}">quitar autorización</button></div>`:""}`
-      :pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar despacho</button><button class="btn small danger" data-apret="${esc(it.k)}">Retener</button></div>`
-      :`<div class="note">Pendiente de Contabilidad</div>`;
+      :it.est==="ok"?`<div><b style="color:var(--ok)">✓ Autorizado</b> <span class="note">· ${esc(c.por||"")}${c.ts?" "+fmtFecha(c.ts):""}</span></div>${c.auto==="credito"&&c.motivo?`<div class="note" style="color:var(--ok)">Aprobada sola: ${esc(c.motivo)}</div>`:""}${pa&&c.auto!==true?`<div><button class="linkbtn note" data-apc="pend|${esc(it.k)}">quitar autorización</button></div>`:""}`
+      :(it.ap&&it.ap.credito&&it.ap.credito.txt?`<div class="note" style="color:var(--bad);font-weight:600">⏳ ${esc(it.ap.credito.txt)}</div>`:"")+(pa?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-apc="ok|${esc(it.k)}">✓ Autorizar despacho</button><button class="btn small danger" data-apret="${esc(it.k)}">Retener</button></div>`
+      :`<div class="note">Pendiente de Contabilidad</div>`);
     con=`<div class="apcell ${it.est==="ok"?"ok":it.est==="ret"?"ret":""}"><div class="aph">Contabilidad</div>${credito}${estado}</div>`;
   }
   return `<div class="aprow ap2" style="${vc?"":"grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)"}">
@@ -13372,8 +13557,11 @@ function rtFila(e){
     // Contabilidad marca las que autoriza; Logística marca las que salen hoy (solo las ya autorizadas)
     const chk=pa&&it.est!=="ok"?`<input type="checkbox" class="rt-csel" data-k="${esc(it.k)}" ${RT_CSEL.has(it.k)?"checked":""} aria-label="Autorizar la proforma ${esc(it.n)}">`
       :pm?`<input type="checkbox" class="rt-hoy" data-k="${esc(it.k)}" ${sale?"checked":""} ${it.est==="ok"&&!(esp&&!sale)?"":"disabled"} aria-label="Sale hoy la proforma ${esc(it.n)}">`:"";
-    const quitar=pa&&it.est==="ok"&&pendC.length&&!(it.con&&it.con.auto)?` <button type="button" class="linkbtn note" data-rtcq="${esc(it.k)}" title="Quitar la aprobación de esta proforma">quitar</button>`:"";
-    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span>${quitar}</label>`;
+    const quitar=pa&&it.est==="ok"&&pendC.length&&!(it.con&&it.con.auto===true)?` <button type="button" class="linkbtn note" data-rtcq="${esc(it.k)}" title="Quitar la aprobación de esta proforma">quitar</button>`:"";
+    // Aprobación automática por crédito (Interakzion): por qué se aprobó sola o por qué espera
+    const crA=it.est==="ok"&&it.con&&it.con.auto==="credito"?` <span class="note" style="color:var(--ok)" title="${esc(it.con.motivo||"")}">· aprobada sola (crédito)</span>`:"";
+    const crP=it.est==="pend"&&it.ap&&it.ap.credito&&it.ap.credito.txt?`<div class="note" style="color:var(--bad);font-weight:600;margin-left:22px">⏳ ${esc(it.ap.credito.txt)}</div>`:"";
+    return `<label class="rt-pf ${sale?"sale":""}">${chk}${ic} <b class="mono">${esc(it.n)}</b> <span class="note">${it.fact?esc(it.e):it.o?"En bodega":esc(it.e||"")}${it.cj?" · "+cj(it.cj):""}${vm&&it.mo?" · "+colon(it.mo):""}${sale?` · <b style="color:var(--ok)">sale hoy</b>`:""}</span>${crA}${quitar}</label>${crP}`;
   }).join("");
   const nOk=e.live.filter(it=>it.est==="ok").length;
   const espAv=pm&&esp?`<div class="note" style="color:var(--bad);font-weight:600">🔒 Ventas dice: sale desde ${esc(fechaCorta(esp))}. No se puede marcar para hoy.</div>`:"";
@@ -13479,7 +13667,7 @@ async function rtMarcar(keys,sale){
     if((b=t.closest("[data-rtr]"))){rtRetener(b.dataset.rtr);return}
     try{
       if((b=t.closest("[data-rta]"))){const [est,eid]=b.dataset.rta.split("|");const en=rtEntradas().find(z=>z.id===eid);if(!en)return;b.disabled=true;
-        let ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto)).map(it=>it.k);
+        let ks=en.live.filter(it=>est==="ok"?it.est!=="ok":it.est==="ok"&&!(it.con&&it.con.auto===true)).map(it=>it.k);
         if(est==="ok"&&ks.some(k=>RT_CSEL.has(k)))ks=ks.filter(k=>RT_CSEL.has(k));   // solo las marcadas
         for(const k of ks){await apGuardar(k,"conta",{estado:est,motivo:"",...apFirma()});RT_CSEL.delete(k)}
         toast(est==="ok"?(ks.length===1?"Proforma aprobada para despacho":`${ks.length} proformas aprobadas para despacho`):"Queda por aprobar");return}
@@ -14190,62 +14378,97 @@ function atHab(a,b){if(!a||b<=a)return 0;let t=0;const d=new Date(a);d.setHours(
 const atLimAlisto=mo=>Math.round((10+80*Math.min(1,Math.max(0,(Number(mo)||0)/15e6)))*AT_MIN);
 const atDur=ms=>{ms=Math.max(0,ms);const m=Math.round(ms/AT_MIN);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;if(h<24)return h+" h"+(r?" "+r+" min":"");const d=Math.floor(h/24);return d+" día"+(d==1?"":"s")+(h%24?" "+(h%24)+" h":"")};
 const atCreada=x=>{const f=String(x.f||""),h=String(x.h||"00:00:00");if(f.length!==8)return 0;return new Date(+f.slice(0,4),+f.slice(4,6)-1,+f.slice(6,8),+h.slice(0,2)||0,+h.slice(3,5)||0).getTime()};
-let atVerTodos=false;
+let atVerTodos=false,atSel="",atDep="";
+/* Semáforo del flujo (Luis, 9 dic 2026): 9 pasos del flujo nuevo, cada uno en verde, amarillo o rojo según el pedido
+   más atrasado. nivel 0 = a tiempo, 1 = cerca del límite (amarillo), 2 = atrasado (rojo). */
+const atNivel=(lleva,am,ro)=>lleva>=ro?2:lleva>=am?1:0;
+// Pasos que se miden contra la hora del día (facturar a las 4 p. m., cuadrar a las 8 p. m.): si viene de un día anterior, ya es rojo
+function atReloj(desde,ahora,am,ro){if(!desde)return 0;const d=new Date(desde),h=new Date(ahora);
+  if(new Date(d).setHours(0,0,0,0)<new Date(h).setHours(0,0,0,0))return 2;
+  const x=h.getHours()+h.getMinutes()/60;return x>=ro?2:x>=am?1:0}
 function atascos(){
-  const ix=rtIndice(),ahora=Date.now(),out=[];
+  const ix=rtIndice(),ahora=Date.now(),out=[],sab=new Date(ahora).getDay()===6;
+  const fam=sab?10:15,fro=sab?11:16;   // facturación: amarillo 3 p. m. y rojo 4 p. m. (sábado 10 y 11 a. m.)
   for(const [k,x] of ix.ia){
     const creada=atCreada(x);if(!creada||creada<SOMBRA_DESDE_TS)continue;
-    const o=ix.ord.get(k)||null,ap=(S.aprob||{})[k]||null,c=o&&o.cierreId?S.cierres[o.cierreId]:null;
+    const o=ix.ord.get(k)||null,ap=(S.aprob||{})[k]||null,c=o&&o.cierreId?S.cierres[o.cierreId]:null,al=(S.alistos||{})[k]||null;
     if(c&&c.liq&&c.liq.cerradaTs)continue;                    // ya cerró con el chofer
+    if(c&&/^(cerrada|omitida)$/.test(liqEstado(c)))continue;
     if(o&&/^(entregado|devuelto)$/.test(o.estado||"")&&!c)continue;
     const fact=(x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""));
     if(!o&&!IA_VIVOS.test(String(x.e||""))&&!fact)continue;   // anulada u otro estado
     if(!o&&!/^proformad/i.test(String(x.e||""))&&iaAntesCorte(x))continue;   // ya pasó (arranque en 0)
     const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===iaCod(x));
     const base={k,n:x.n,dep:x.d,cli:cli?cli.nombre:(x.nm||""),mo:Number(x.mo)||0,e:x.e||""};
-    const et=[];                                                // etapas abiertas de este pedido
-    // Camino físico: alisto → registro → ruta → salida → calle
+    const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
+    const con=(o&&o.conta&&o.conta.estado&&o.conta.estado!=="pend")?o.conta:(ap&&ap.conta)||(o&&o.conta)||null;
+    const conOk=!!(con&&con.estado==="ok")||fact;
+    const et=[];
+    const hab=(id,t,quien,desde,am,ro,limTxt,extra)=>{const lleva=desde?atHab(desde,ahora):0;et.push({id,t,quien,desde,lleva,lim:ro,limTxt:limTxt||atDur(ro),nivel:desde?atNivel(lleva,am,ro):0,...(extra||{})})};
+    const reloj=(id,t,quien,desde,am,ro,limTxt)=>{const lleva=desde?atHab(desde,ahora):0;et.push({id,t,quien,desde,lleva,lim:0,limTxt,nivel:atReloj(desde,ahora,am,ro)})};
+    // ---- Camino físico ----
     if(c){
-      if(c.estado==="despachado")et.push({id:"calle",t:"En la calle",quien:c.ruteroNombre||"Chofer",desde:c.salida||0,lim:AT_LIM.calle});
-      else et.push({id:"salida",t:"Ruta cerrada sin salir",quien:"Facturación",desde:c.fecha||0,lim:AT_LIM.salida});
-    }else if(!o){
-      const e=String(x.e||"");
-      if(/^proformad/i.test(e))et.push({id:"alistar",t:"Por alistar",quien:"Alisto",desde:x.te||creada,lim:0});
-      else if(/^(listo)/i.test(e)||fact)et.push({id:"lista",t:"Lista sin registrar",quien:"Alistadores",desde:x.tl||0,lim:AT_LIM.lista});
-      else et.push({id:"alisto",t:"Alistando",quien:"Alisto",desde:x.ta||0,lim:atLimAlisto(x.mo)});
+      if(c.estado==="despachado")reloj("calle","En la calle / por cuadrar",c.ruteroNombre||"Chofer",c.salida||0,19,20,"8 p. m.");
+      else hab("salida","Facturado sin salir","Logística",c.fecha||0,45*AT_MIN,AT_LIM.salida,"1 h con la ruta cerrada");
+    }else if(o){
+      const fa=String(o.factura||"").trim()||fact;
+      if(!fa)reloj("fact","Por facturar","Facturación",o.recibido||0,fam,fro,sab?"11 a. m.":"4 p. m.");
+      else hab("salida","Facturado sin salir","Logística",o.facturaTs||o.recibido||0,18*AT_H,AT_LIM.ruta,"24 h sin ruta");
+    }else{
+      const e=String(x.e||""),alT=al&&al.alisto,chT=al&&al.chequeo;
+      if(/^(listo)/i.test(e)||fact)hab("lista","Listo sin registrar","Alistadores",x.tl||(al&&al.rechequeo&&al.rechequeo.fin)||0,30*AT_MIN,AT_LIM.lista);
+      else if(/chequeo/i.test(e)||(chT&&chT.estado==="en"))hab("cheq","En chequeo",(chT&&chT.por)||"Chequeo",x.tc||(chT&&chT.ini)||0,20*AT_MIN,30*AT_MIN);
+      else if(/^en alisto/i.test(e)||(alT&&alT.estado==="en")){const lim=atLimAlisto(x.mo);hab("alisto","Alistando",(alT&&alT.por)||(al&&al.asig&&al.asig.nombre)||"Alisto",x.ta||(alT&&alT.ini)||0,Math.round(lim*0.75),lim)}
+      else if(conOk){const as=al&&al.asig;hab("asig","Aprobado sin empezar alisto",as?as.nombre+" (asignado)":"Dixon · sin asignar",Math.max(Number(con&&con.ts)||0,creada),45*AT_MIN,AT_H)}
     }
-    // Camino de autorización: Ventas → Contabilidad → ruta
-    const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:null;
-    const con=(ap&&ap.conta)||(o&&o.conta)||null;
-    if(!c){
-      if(con&&con.estado==="retenido")et.push({id:"ret",t:"Retenido por Contabilidad",quien:"Contabilidad",desde:con.ts||0,lim:0,nota:con.motivo||""});
-      else if(con&&con.estado==="ok"){if(o)et.push({id:"ruta",t:"Aprobada sin ruta",quien:"Logística",desde:Math.max(con.ts||0,o.recibido||0),lim:AT_LIM.ruta})}
-      else if(ven)et.push({id:"conta",t:"Por aprobar",quien:"Contabilidad",desde:ven.ts||0,lim:AT_LIM.conta});
-      else et.push({id:"ventas",t:"Sin detalle de Ventas",quien:x.d==="P"?"Ventas Perfumería":"Ventas Bodega",desde:creada,lim:AT_LIM.ventas});
+    // ---- Camino de autorización (Ventas y Contabilidad van en paralelo) ----
+    if(!c&&!conOk){
+      if(con&&con.estado==="retenido")et.push({id:"ret",t:"Retenido por Contabilidad",quien:"Contabilidad",desde:con.ts||0,lleva:0,lim:0,limTxt:"—",nivel:0,nota:con.motivo||""});
+      else{
+        const cr=ap&&ap.credito&&ap.credito.r;
+        hab("conta","Por aprobar","Contabilidad",creada,90*AT_MIN,AT_LIM.conta,null,{cred:cr||""});
+        if(!ven)hab("ventas","Sin detalle de Ventas",x.d==="P"?"Ventas Perfumería":"Ventas Bodega",creada,45*AT_MIN,AT_H);
+      }
     }
-    for(const s of et){const lleva=s.desde?atHab(s.desde,ahora):0;out.push({...base,...s,lleva,tarde:!!(s.lim&&s.desde&&lleva>s.lim),sabe:!!s.desde})}
+    for(const s of et)out.push({...base,...s,tarde:s.nivel===2,sabe:!!s.desde});
   }
   return out;
 }
-const AT_ORDEN=[["alistar","Por alistar"],["alisto","Alistando"],["lista","Lista sin registrar"],["ventas","Sin detalle de Ventas"],["conta","Por aprobar"],["ruta","Aprobada sin ruta"],["salida","Ruta cerrada sin salir"],["calle","En la calle"]];
+const AT_ORDEN=[["ventas","Sin detalle de Ventas"],["conta","Por aprobar"],["asig","Aprobado sin empezar alisto"],["alisto","Alistando"],["cheq","En chequeo"],["lista","Listo sin registrar"],["fact","Por facturar"],["salida","Facturado sin salir"],["calle","En la calle / por cuadrar"]];
 function renderAtascos(){
   const box=$("#atascos");if(!box)return;
   if(!yo("ajustes")){box.hidden=true;box.innerHTML="";return}
-  const L=atascos(),tarde=L.filter(z=>z.tarde).sort((a,b)=>(b.lleva-b.lim)-(a.lleva-a.lim));
-  const cnt=AT_ORDEN.map(([id,t])=>{const z=L.filter(y=>y.id===id),r=z.filter(y=>y.tarde).length;
-    return `<div class="at-et ${r?"mal":""}"><span class="note">${t}</span><b>${z.length}</b><span class="note">${r?`<b style="color:var(--bad)">${r} atrasado${r==1?"":"s"}</b>`:"al día"}</span></div>`}).join("");
-  const lista=(atVerTodos?L.filter(z=>z.id!=="ret").sort((a,b)=>(b.tarde-a.tarde)||(b.lleva-a.lleva)):tarde);
-  const fila=z=>`<tr class="${z.tarde?"mal":""}"><td class="mono"><b>${esc(z.n)}</b> <span class="kc ${z.dep==="P"?"pend":"mut"}">${z.dep==="P"?"Perf.":"Bod."}</span></td><td>${esc(z.cli)}</td><td>${esc(z.t)}</td>
-    <td>${z.sabe?`<b>${atDur(z.lleva)}</b>`:`<span class="note">sin hora todavía</span>`}</td><td class="note">${z.lim?atDur(z.lim):"—"}</td><td>${esc(z.quien)}</td></tr>`;
+  const T=atascos(),L=atDep?T.filter(z=>z.dep===atDep):T,ahora=Date.now();
+  const cls=n=>n===2?"mal":n===1?"amar":"bien";
+  const cnt=AT_ORDEN.map(([id,t],i)=>{const z=L.filter(y=>y.id===id),r=z.filter(y=>y.nivel===2).length,a=z.filter(y=>y.nivel===1).length;
+    const niv=r?2:a?1:0,viejo=z.filter(y=>y.sabe).reduce((m,y)=>Math.max(m,y.lleva),0);
+    let extra="";
+    if(id==="conta"){const ret=L.filter(y=>y.id==="ret").length,lim=z.filter(y=>y.cred==="limite").length,bl=z.filter(y=>y.cred==="bloq").length;
+      extra=[lim?`${lim} por límite de crédito`:"",bl?`${bl} bloqueado${bl==1?"":"s"}`:"",ret?`${ret} retenido${ret==1?"":"s"}`:""].filter(Boolean).join(" · ");}
+    return `<button type="button" class="at-et ${z.length?cls(niv):""} ${atSel===id?"sel":""}" data-at-sel="${id}" aria-pressed="${atSel===id}">
+      <span class="note">${i+1} · ${t}</span><b>${z.length}</b>
+      <span class="note">${!z.length?"nada pendiente":r?`<b style="color:var(--bad)">${r} atrasado${r==1?"":"s"}</b>`:a?`<b style="color:var(--warn)">${a} cerca del límite</b>`:"a tiempo"}${viejo?` · el más viejo: ${atDur(viejo)}`:""}</span>
+      ${extra?`<span class="note">${esc(extra)}</span>`:""}</button>`}).join("");
+  const orden=(a,b)=>(b.nivel-a.nivel)||(b.lleva-a.lleva);
+  const lista=atSel?L.filter(z=>z.id===atSel).sort(orden):(atVerTodos?L.filter(z=>z.id!=="ret").sort(orden):L.filter(z=>z.nivel===2).sort(orden));
+  const tit=atSel?(AT_ORDEN.find(([id])=>id===atSel)||[,""])[1]:"";
+  const fila=z=>`<tr class="${z.nivel===2?"mal":z.nivel===1?"amar":""}"><td class="mono"><b>${esc(z.n)}</b> <span class="kc ${z.dep==="P"?"pend":"mut"}">${z.dep==="P"?"Perf.":"Bod."}</span></td><td>${esc(z.cli)}</td><td>${esc(z.t)}${z.cred?`<div class="note">${z.cred==="limite"?"Detenido por límite de crédito":"Cliente bloqueado en Interakzion"}</div>`:""}</td>
+    <td>${z.sabe?`<b>${atDur(z.lleva)}</b>`:`<span class="note">sin hora todavía</span>`}</td><td class="note">${esc(z.limTxt||"—")}</td><td>${esc(z.quien)}</td></tr>`;
+  const depBtn=(v,t)=>`<button type="button" class="chip" style="--c:var(--ink)" data-at-dep="${v}" aria-pressed="${atDep===v}">${t}</button>`;
   box.hidden=false;
-  box.innerHTML=`<div class="panel at-box"><div class="at-hd"><div><h3 style="margin:0">Pedidos atascados</h3><div class="note">Cada pedido pendiente, en qué paso está, cuánto lleva ahí y quién lo tiene. El tiempo cuenta solo en horario de trabajo (lunes a viernes de 7 a 5, sábado de 7 a 12). En rojo, los que pasaron el tiempo máximo. «Sin hora todavía»: la herramienta empezó a anotar las horas de Alisto el 25 de noviembre a las 9:10 a. m. Solo lo ve administración.</div></div>
-    <button type="button" class="btn small" data-at-todos>${atVerTodos?"Ver solo atrasados":"Ver todos los pendientes"}</button></div>
+  box.innerHTML=`<div class="panel at-box"><div class="at-hd"><div><h3 style="margin:0">Semáforo del flujo</h3><div class="note">Cada paso en verde (a tiempo), amarillo (cerca del límite) o rojo (atrasado), según su pedido más atrasado. Toque un paso para ver sus pedidos. El reloj cuenta solo en horario de trabajo (lunes a viernes de 7 a 5, sábado de 7 a 12); facturar y cuadrar se miden contra la hora del día.</div></div>
+    <div class="chips">${depBtn("","Ambos")}${depBtn("B","Bodega")}${depBtn("P","Perfumería")}</div></div>
     <div class="at-grid">${cnt}</div>
-    ${lista.length?`<div style="overflow-x:auto"><table class="at-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Paso</th><th>Lleva</th><th>Máximo</th><th>Lo tiene</th></tr></thead><tbody>${lista.slice(0,80).map(fila).join("")}</tbody></table></div>`
-      :`<div class="note" style="padding:10px 0">${atVerTodos?"No hay pedidos pendientes.":"Ningún pedido atrasado. Todo va a tiempo."}</div>`}
+    <div class="at-hd" style="margin-top:4px"><div><b>${atSel?`Paso: ${esc(tit)}`:atVerTodos?"Todos los pendientes":"Solo los atrasados"}</b>${atSel?` <button type="button" class="linkbtn note" data-at-sel="">ver los atrasados de todos los pasos</button>`:""}</div>
+    ${atSel?"":`<button type="button" class="btn small" data-at-todos>${atVerTodos?"Ver solo atrasados":"Ver todos los pendientes"}</button>`}</div>
+    ${lista.length?`<div style="overflow-x:auto"><table class="at-tab"><thead><tr><th>Proforma</th><th>Cliente</th><th>Paso</th><th>Lleva</th><th>Límite</th><th>Lo tiene</th></tr></thead><tbody>${lista.slice(0,120).map(fila).join("")}</tbody></table></div>`
+      :`<div class="note" style="padding:10px 0">${atSel?"No hay pedidos en este paso.":atVerTodos?"No hay pedidos pendientes.":"Ningún pedido atrasado. Todo va a tiempo."}</div>`}
   </div>`;
 }
-document.addEventListener("click",e=>{if(e.target.closest("[data-at-todos]")){atVerTodos=!atVerTodos;renderAtascos()}});
+document.addEventListener("click",e=>{let b;
+  if(e.target.closest("[data-at-todos]")){atVerTodos=!atVerTodos;renderAtascos();return}
+  if((b=e.target.closest("[data-at-sel]"))){const v=b.dataset.atSel;atSel=atSel===v?"":v;renderAtascos();return}
+  if((b=e.target.closest("[data-at-dep]"))){atDep=b.dataset.atDep;renderAtascos();return}});
 /* RESUMEN-DIA: resumen automático del día (5 p.m.; sábado 12 m.). Solo administración (Gerencia y Luis).
    Despachado, pendientes y atascos, rutas que no cuadraron y quién no usó la herramienta. */
 let rdSelDia="",rdUso={},rdUsoCargando="";
