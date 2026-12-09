@@ -2638,7 +2638,7 @@ function apiInteraSync(clave, paquete) {
     if (!paquete || !Array.isArray(paquete.p)) throw err_('DATOS');
     if (paquete.p.length > 20000) throw err_('LOTE_GRANDE');
     var lista = paquete.p.map(function (x) {
-      return {
+      var y = {
         n: String(x.n || '').replace(/^0+/, ''),
         d: x.d === 'P' ? 'P' : 'B',
         c: String(x.c || ''),
@@ -2651,6 +2651,10 @@ function apiInteraSync(clave, paquete) {
         mo: Math.round(Number(x.mo) || 0),
         pl: (x.pl === '' || x.pl === null || x.pl === undefined || isNaN(Number(x.pl))) ? -1 : Math.max(0, Math.round(Number(x.pl)))
       };
+      // Cliente 331 de Perfumería, COLABORADORES (Luis, 9 dic 2026): el vendedor cambia el nombre en la proforma o deja
+      // «COLABORADORES» y escribe la persona en el Mensaje (NOTAFAC). Se guarda el Mensaje solo para ese cliente.
+      if (y.d === 'P' && y.c.replace(/\.0+$/, '') === '331' && x.ms) y.ms = String(x.ms).trim().slice(0, 60);
+      return y;
     }).filter(function (x) { return x.n; });
     var txt = JSON.stringify({ ts: Date.now(), p: lista });
     var c = CacheService.getScriptCache(), o = {}, n = Math.ceil(txt.length / IA_TROZO) || 1;
@@ -2759,7 +2763,7 @@ function apiInteraIndice(token, actor) {
       var r = hi[x.d + '|' + x.n], o = r ? Object.assign({}, x, { te: r[1] || 0, ta: r[2] || 0, tl: r[3] || 0, tc: r[4] || 0 }) : Object.assign({}, x);
       return iaAlAplicar_(o, ax[x.d + '|' + x.n]);
     });
-    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, e: x.e, eIa: x.eIa, f: x.f, h: x.h, cj: x.cj, te: x.te, ta: x.ta, tl: x.tl, tc: x.tc, ax: x.ax }; });
+    if (!verDinero) p = p.map(function (x) { return { n: x.n, d: x.d, c: x.c, nm: x.nm, ms: x.ms, e: x.e, eIa: x.eIa, f: x.f, h: x.h, cj: x.cj, te: x.te, ta: x.ta, tl: x.tl, tc: x.tc, ax: x.ax }; });
     return { ok: true, ts: d ? d.ts : 0, p: p, ult: ult.ts || 0, pc: ult.pc || '' };
   });
 }
@@ -6568,12 +6572,23 @@ async function iaRefrescar(force){
   if(!force&&Date.now()-IA.t<50000)return;
   IA.cargando=true;
   try{const r=await gcall("apiInteraIndice",gasToken,gasActor);
-    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard()}
+    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard()}
     else{IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}}
   catch(e){IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}finally{IA.cargando=false}}
-const iaCod=x=>x.d==="P"?"P"+x.c:String(x.c);
+/* Cliente 331 de Perfumería, COLABORADORES (Luis, 9 dic 2026): cada proforma es de una persona distinta. El vendedor
+   cambia el nombre en la proforma («ANGIE ALVARADO») o deja «COLABORADORES» y escribe la persona en el Mensaje.
+   Cada persona va por separado (código «P331·NOMBRE»), pero la ficha de cliente y el crédito siguen siendo los del 331. */
+const COLAB_COD="P331";
+function colMarcar(x){if(!x||x.d!=="P"||String(x.c).replace(/\.0+$/,"")!=="331")return;
+  const lim=t=>String(t||"").replace(/\s+/g," ").trim(),nm=lim(x.nm);
+  const p=nm&&!/^COLABORADOR(ES)?$/i.test(nm)?nm:lim(x.ms);
+  if(p&&!/^COLABORADOR(ES)?$/i.test(p)){x.col=p.toUpperCase();x.nm=x.col}}
+const codBase=c=>String(c||"").split("·")[0];
+const colDe=c=>{c=String(c||"");const i=c.indexOf("·");return i<0?"":c.slice(i+1)};
+const colNom=(cod,base)=>{const p=colDe(cod);return p?"COLABORADORES · "+p:base};
+const iaCod=x=>x.d==="P"?"P"+x.c+(x.col?"·"+x.col:""):String(x.c);
 const iaDep=x=>x.d==="P"?"Perfumería":"Bodega";
-const iaCliente=x=>{const cod=iaCod(x);return Object.values(S.clientes).find(c=>String(c.codigo||"")===cod)||null};
+const iaCliente=x=>{const cod=codBase(iaCod(x));return Object.values(S.clientes).find(c=>String(c.codigo||"")===cod)||null};
 function iaAplicar(elegido){
   const box=$("#rx-ia");if(!box)return;
   const num=$("#rx-prof").value.trim().replace(/^0+/,"");
@@ -6588,7 +6603,7 @@ function iaAplicar(elegido){
   const cl=iaCliente(x),nombre=cl?cl.nombre:x.nm,inp=$("#rx-cli"),actual=inp.value.trim();
   if(!actual||actual===rxIAauto){
     inp.value=nombre;rxIAauto=nombre;
-    $("#rx-newcod").value=cl?"":iaCod(x);
+    $("#rx-newcod").value=cl?"":codBase(iaCod(x));
     if(cl&&rutaById(cl.ruta))rxRuta=cl.ruta;
     renderNuevoCliente();
   }
@@ -7267,7 +7282,7 @@ function renderAlisto(){
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
   }).forEach(x=>{
-    const cl=porCod[iaCod(x)],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
+    const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
     const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),hab:fase?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:cl?cl.nombre:x.nm};
@@ -7443,7 +7458,7 @@ function sombras(){
     const fact=(x.fa&&x.fa!=="0")||/factur/i.test(String(x.e||""));
     const lis=/^listo/i.test(String(x.e||""))&&!fact;
     if(!(lis&&String(x.f||"")>=hace30)&&!(fact&&String(x.f||"")>=hace3))continue;
-    const cli=cliCod[iaCod(x)]||null;
+    const cli=cliCod[codBase(iaCod(x))]||null;
     out.push({k,x,cli,fact,ruta:cli&&cli.ruta&&rutaById(cli.ruta)?cli.ruta:null,ap:(S.aprob||{})[k]||null});
   }
   return out.sort((a,b)=>String(a.x.f+a.x.h).localeCompare(String(b.x.f+b.x.h)));
@@ -13236,7 +13251,7 @@ function apItems(){
   }
   for(const it of out.values()){
     it.cli=cliPorCodigo(cliCod,it.cod)||(it.o&&it.o.clienteId?S.clientes[it.o.clienteId]:null)||null;
-    it.nombre=it.cli?it.cli.nombre:(it.o?it.o.cliente:it.nm);
+    it.nombre=colNom(it.cod,it.cli?it.cli.nombre:(it.o?it.o.cliente:it.nm));
     it.ruta=it.o&&it.o.ruta?it.o.ruta:(it.cli?it.cli.ruta:"");
     const ap=(S.aprob||{})[it.k]||null;it.ap=ap;
     it.ven=(ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha))?ap.ventas:(it.o&&it.o.ventas&&(it.o.ventas.nota||it.o.ventas.fecha)?it.o.ventas:null);
@@ -13247,7 +13262,7 @@ function apItems(){
   }
   apCache=out;return [...out.values()];
 }
-const cliPorCodigo=(m,cod)=>cod?m[String(cod)]||null:null;
+const cliPorCodigo=(m,cod)=>cod?m[codBase(cod)]||null:null;
 function apFiltroDef(){return esVentasSolo()?"sindet":"pend"}
 function apVisibles(){
   const f=apFiltro||apFiltroDef();
@@ -13531,11 +13546,11 @@ function rtItem(k,ix,dias){
   const ap=(S.aprob||{})[k]||null;
   if(!o&&String(x.f||"")<ymdC(Date.now()-dias*864e5))return null;
   if(!o&&iaAntesCorte(x))return null;   // ya pasó (arranque en 0)
-  const cod=iaCod(x),cli=Object.values(S.clientes).find(c=>String(c.codigo)===cod)||null;
+  const cod=iaCod(x),cli=Object.values(S.clientes).find(c=>String(c.codigo)===codBase(cod))||null;
   const con=(o&&o.conta&&o.conta.estado==="retenido")?o.conta:(ap&&ap.conta&&ap.conta.estado==="retenido")?ap.conta:(ap&&ap.conta)||(o&&o.conta)||null;
   const cr=cli&&cli.retenido;
   const it={k,dep:x.d,n:String(x.n),cod,nm:x.nm||"",e:"Facturada"+(x.fa&&x.fa!=="0"?" "+x.fa:""),f:x.f||"",h:x.h||"",cj:Number(x.cj)||(o?Number(o.bultos)||0:0),mo:Number(x.mo)||0,o,ap,cli,
-    nombre:cli?cli.nombre:x.nm,ruta:o&&o.ruta?o.ruta:(cli?cli.ruta:""),fact:true,
+    nombre:colNom(cod,cli?cli.nombre:x.nm),ruta:o&&o.ruta?o.ruta:(cli?cli.ruta:""),fact:true,
     ven:(ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha))?ap.ventas:null,con,cliRet:cr||null,
     est:cr||(con&&con.estado==="retenido")?"ret":"ok",enRuta};
   if(enRuta)it.e=(enRuta.estado==="despachado"?"🚚 Salió en ruta "+(enRuta.rutaNombre||"")+" · falta cerrar con el chofer":"En ruta "+(enRuta.rutaNombre||"")+" (cerrada, por salir)");
@@ -13558,7 +13573,7 @@ function rtEntradas(){
     const cr=cli&&cli.retenido;
     const est=cr||live.some(it=>it.est==="ret")?"ret":live.every(it=>it.est==="ok")?"ok":"pend";
     const salen=live.filter(it=>it.ap&&it.ap.despacho&&it.ap.despacho.fecha===hoy);
-    out.push({id,x,live,extra,cli,cr,est,salen,nombre:cli?cli.nombre:(x.cliente||live[0].nombre||"")});
+    out.push({id,x,live,extra,cli,cr,est,salen,nombre:colNom(x.codigo,cli?cli.nombre:(x.cliente||live[0].nombre||""))});
   }
   return out;
 }
@@ -14099,7 +14114,7 @@ function calcReporte(id,D,d,h){
       const k=x.d+"_"+String(x.n).replace(/^0+/,""),ap=(S.aprob||{})[k]||null,o=om[k]||null;
       if(!o&&!/^(Proformado|En Alisto|Chequeo|En Chequeo|Listo|Factur)/i.test(String(x.e||""))&&!(x.fa&&x.fa!=="0"))continue;
       const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
-      const cli=porCod[iaCod(x)];
+      const cli=porCod[codBase(iaCod(x))];
       const vn=(ven&&ven.por)||vendDe(cli&&cli.iaVend,x.d)||"Sin vendedora asignada",kv=vn+"|"+x.d;
       const g=V[kv]=V[kv]||{nm:vn,dep:x.d,n:0,det:0,ms:[],ok:0,prio:0};g.n++;
       if(ven){g.det++;if(ven.ts&&ven.ts>=t0){const ms=atHab(t0,ven.ts);g.ms.push(ms);if(ms<=AT_H)g.ok++}if(ven.prio&&ven.prio.tipo)g.prio++}
@@ -14680,7 +14695,7 @@ function atascos(){
     const fact=(x.fa&&x.fa!=="0")||/^factur/i.test(String(x.e||""));
     if(!o&&!IA_VIVOS.test(String(x.e||""))&&!fact)continue;   // anulada u otro estado
     if(!o&&!/^proformad/i.test(String(x.e||""))&&iaAntesCorte(x))continue;   // ya pasó (arranque en 0)
-    const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===iaCod(x));
+    const cli=o&&o.clienteId?S.clientes[o.clienteId]:Object.values(S.clientes).find(z=>String(z.codigo)===codBase(iaCod(x)));
     const base={k,n:x.n,dep:x.d,cli:cli?cli.nombre:(x.nm||""),mo:Number(x.mo)||0,e:x.e||""};
     const ven=ap&&ap.ventas&&(ap.ventas.nota||ap.ventas.fecha)?ap.ventas:(o&&o.ventas&&(o.ventas.nota||o.ventas.fecha)?o.ventas:null);
     const con=(o&&o.conta&&o.conta.estado&&o.conta.estado!=="pend")?o.conta:(ap&&ap.conta)||(o&&o.conta)||null;

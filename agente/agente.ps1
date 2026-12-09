@@ -84,7 +84,7 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       $mo = (& $get 'MONTO')
       $pl = ''
       if ($fa -and $plazos -and $plazos.ContainsKey($fa)) { $pl = $plazos[$fa] }
-      [void]$out.Add(@{ n = $num; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl })
+      [void]$out.Add(@{ n = $num; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC') })
     }
     return $out
   } finally { $fs.Close() }
