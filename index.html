@@ -2689,8 +2689,8 @@ async function imprimirHoja(k,auto,precios){
   document.body.classList.add("hoja-carta");
   await dormir(150);
   try{window.print()}catch(e){}
-  await dormir(400);
-  document.body.classList.remove("hoja-carta");pa.innerHTML="";
+  // (9 dic 2026) La hoja NO se borra después de imprimir: en celulares y tablets la ventana de imprimir se abre
+  // después de que print() termina y, si se borra, sale en blanco. Se reemplaza en la próxima impresión.
   if(auto){const sh=$("#sheet");
     sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Hoja de proforma"><div><div class="eyebrow">Re-chequeo terminado</div><h3 style="font-size:24px">Hoja de proforma ${esc(k.slice(2))}</h3><div class="note">Si no salió la hoja, tóquelo de nuevo.</div></div>
       <div class="actions"><button type="button" class="btn" data-x>Listo</button><button type="button" class="btn primary big" data-rc-imp="${esc(k)}">🖨 Imprimir otra vez</button></div></div>`;
@@ -3446,12 +3446,11 @@ function renderPrn(){
 let imprimiendo=false;
 const dormir=ms=>new Promise(r=>setTimeout(r,ms));
 async function imprimirAhora(orden,modo){
-  const pa=$("#print-area");
+  const pa=$("#print-area");document.body.classList.remove("hoja-carta");
   pa.innerHTML=etiquetaHTML(orden,modo);pintarBarras(pa);
   await dormir(120);
   window.print();
-  await dormir(300);
-  pa.innerHTML="";
+  await dormir(300);   // la etiqueta no se borra (en celulares saldría en blanco); se reemplaza en la próxima
 }
 async function procesarCola(){
   if(!modoEstacion||imprimiendo||!$("#est-auto").checked)return;

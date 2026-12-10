@@ -2361,7 +2361,7 @@ function apiInteraDetalle(clave, paquete) {
     var valida = function (x) { return /^[BP]\|[0-9]{1,10}$/.test(String(x || '')); };
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      var m = paquete.todo ? {} : detLeer_(), ahora = Date.now(), vivas = {};
+      var m = detLeer_(), ahora = Date.now(), vivas = {};
       paquete.k.forEach(function (x) { if (valida(x)) vivas[String(x)] = true; });
       var n = 0;
       paquete.p.forEach(function (x) {
@@ -2369,9 +2369,10 @@ function apiInteraDetalle(clave, paquete) {
         var l = x.l.map(detLimpiarLinea_).filter(Boolean).slice(0, 400);
         m[kk] = { j: JSON.stringify(l), ts: ahora }; n++;
       });
-      // Las que ya no están por alistar se quitan (si el agente manda la lista completa de vivas)
-      var quit = 0;
-      Object.keys(m).forEach(function (kk) { if (!vivas[kk]) { delete m[kk]; quit++; } });
+      // (Luis, 9 dic 2026) Las que ya no están por alistar (facturadas) se guardan 30 días desde la última vez que llegaron,
+      // para ver sus productos en «Listo». Antes se borraban en cuanto salían de la lista de vivas.
+      var quit = 0, lim = ahora - 30 * 24 * 3600 * 1000;
+      Object.keys(m).forEach(function (kk) { if (!vivas[kk] && (Number(m[kk].ts) || 0) < lim) { delete m[kk]; quit++; } });
       detGuardar_(m);
       PropertiesService.getScriptProperties().setProperty('DET_ULT', JSON.stringify({ ts: ahora, n: Object.keys(m).length, pc: String(paquete.pc || '').slice(0, 60) }));
       return { ok: true, guardadas: n, quitadas: quit, total: Object.keys(m).length };
@@ -7257,8 +7258,8 @@ async function imprimirHoja(k,auto,precios){
   document.body.classList.add("hoja-carta");
   await dormir(150);
   try{window.print()}catch(e){}
-  await dormir(400);
-  document.body.classList.remove("hoja-carta");pa.innerHTML="";
+  // (9 dic 2026) La hoja NO se borra después de imprimir: en celulares y tablets la ventana de imprimir se abre
+  // después de que print() termina y, si se borra, sale en blanco. Se reemplaza en la próxima impresión.
   if(auto){const sh=$("#sheet");
     sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Hoja de proforma"><div><div class="eyebrow">Re-chequeo terminado</div><h3 style="font-size:24px">Hoja de proforma ${esc(k.slice(2))}</h3><div class="note">Si no salió la hoja, tóquelo de nuevo.</div></div>
       <div class="actions"><button type="button" class="btn" data-x>Listo</button><button type="button" class="btn primary big" data-rc-imp="${esc(k)}">🖨 Imprimir otra vez</button></div></div>`;
@@ -8014,12 +8015,11 @@ function renderPrn(){
 let imprimiendo=false;
 const dormir=ms=>new Promise(r=>setTimeout(r,ms));
 async function imprimirAhora(orden,modo){
-  const pa=$("#print-area");
+  const pa=$("#print-area");document.body.classList.remove("hoja-carta");
   pa.innerHTML=etiquetaHTML(orden,modo);pintarBarras(pa);
   await dormir(120);
   window.print();
-  await dormir(300);
-  pa.innerHTML="";
+  await dormir(300);   // la etiqueta no se borra (en celulares saldría en blanco); se reemplaza en la próxima
 }
 async function procesarCola(){
   if(!modoEstacion||imprimiendo||!$("#est-auto").checked)return;
