@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.2)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.9)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -41,6 +41,18 @@ Set-Content -LiteralPath $vueltaArch -Encoding ASCII -Value ('{"pid":' + $PID + 
 $cfg = Get-Content (Join-Path $aqui 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 # Desde la version 5.1 (dic 2026) el servidor de Despacho esta en Cloudflare (la clave del agente es la misma)
 $cfg.url = 'https://relleno-bodega.impoh.workers.dev/dr/exec'
+# 5.9 (11 dic 2026): para que corra aunque la sesion este bloqueada o cerrada. Sin sesion no existen las unidades
+# de red (Y:, Z:), asi que a cada tabla se le agrega el mismo camino por \\Servidor. Primero prueba la unidad y si no esta usa \\Servidor.
+$mapaRed = @{ 'Y' = '\\Servidor\interakzion'; 'Z' = '\\Servidor\local' }
+try { Get-ChildItem -LiteralPath 'HKCU:\Network' -ErrorAction Stop | ForEach-Object { $rp = [string](Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).RemotePath; if ($rp) { $mapaRed[$_.PSChildName.ToUpper()] = $rp } } } catch {}
+foreach ($s0 in @($cfg.sistemas)) {
+  $nuevas = New-Object Collections.ArrayList
+  foreach ($t0 in @($s0.tablas)) {
+    [void]$nuevas.Add([string]$t0)
+    if ([string]$t0 -match '^([A-Za-z]):\\(.*)$') { $l0 = $matches[1].ToUpper(); if ($mapaRed.ContainsKey($l0)) { [void]$nuevas.Add($mapaRed[$l0].TrimEnd('\') + '\' + $matches[2]) } }
+  }
+  $s0.tablas = @($nuevas)
+}
 $log = Join-Path $aqui 'estado.txt'
 
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
