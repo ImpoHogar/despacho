@@ -6635,6 +6635,29 @@ const iaCliente=x=>{const cod=codBase(iaCod(x));return Object.values(S.clientes)
 /* Proforma ya registrada (Luis, 9 dic 2026): se avisa apenas se escribe el número, no hasta tocar «Registrar».
    Si sigue en el rack o en una ruta por salir: aviso rojo, pitido y no deja registrar. Si ya salió: aviso amarillo. */
 let rxDup=null,rxDupBeep="";
+/* Aviso a toda pantalla (Luis, 11 dic 2026): tapa todo, suena varias veces y solo se cierra con «Ya revisé»,
+   que además borra el número escrito para que no se registre por error. */
+let rxDupSonando=null;
+function rxDupGrande(num,o,cuando,donde){
+  let ov=$("#rx-dup-grande");
+  if(!ov){ov=document.createElement("div");ov.id="rx-dup-grande";document.body.appendChild(ov)}
+  ov.setAttribute("role","alertdialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-labelledby","rx-dup-tit");
+  ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#b91c1c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;overflow:auto";
+  ov.innerHTML=`<div style="font-size:clamp(64px,14vw,140px);line-height:1">⚠️</div>
+    <div id="rx-dup-tit" style="font:900 clamp(30px,6vw,64px)/1.05 var(--display,Arial);text-transform:uppercase;letter-spacing:.02em">Esta proforma ya está registrada</div>
+    <div style="font:900 clamp(54px,12vw,120px)/1 var(--display,Arial);background:#fff;color:#b91c1c;border-radius:18px;padding:6px 28px">${esc(num)}</div>
+    <div style="font-size:clamp(18px,3.2vw,28px);font-weight:700;max-width:900px;line-height:1.35">${esc(o.cliente||"")}<br>Registrada ${esc(cuando)}${o.alistador?" por "+esc(o.alistador):""}<br><span style="display:inline-block;margin-top:8px;background:rgba(0,0,0,.25);border-radius:10px;padding:4px 14px">📍 ${esc(o.estado==="cerrada"?"En una ruta por salir":o.ubic?"Rack "+o.ubic:"En bodega")}</span></div>
+    <div style="font-size:clamp(16px,2.6vw,22px);opacity:.95">No la registre de nuevo. Revise el pedido y su lugar en el rack.</div>
+    <button type="button" id="rx-dup-ok" style="margin-top:8px;font:900 clamp(24px,4.5vw,40px)/1 var(--display,Arial);background:#fff;color:#b91c1c;border:0;border-radius:16px;padding:22px 56px;min-height:80px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)">✔ Ya revisé</button>`;
+  ov.hidden=false;
+  const btn=$("#rx-dup-ok");try{btn.focus()}catch(e){}
+  let n=0;clearInterval(rxDupSonando);try{alBeep(false)}catch(e){}
+  rxDupSonando=setInterval(()=>{if(++n>=6||ov.hidden){clearInterval(rxDupSonando);return}try{alBeep(false)}catch(e){}},700);
+  try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}
+  btn.onclick=()=>{clearInterval(rxDupSonando);ov.hidden=true;ov.innerHTML="";
+    const inp=$("#rx-prof");if(inp){inp.value="";rxDupBeep="";try{iaAplicar()}catch(e){}try{inp.focus()}catch(e){}}};
+}
+document.addEventListener("keydown",e=>{const ov=$("#rx-dup-grande");if(ov&&!ov.hidden&&e.key==="Escape"){e.preventDefault();e.stopPropagation()}},true);
 function rxDupRevisar(){
   const box=$("#rx-dup"),btn=$("#rx-enviar");if(!box)return;
   const num=$("#rx-prof").value.trim().replace(/^0+/,"");rxDup=null;
@@ -6650,7 +6673,7 @@ function rxDupRevisar(){
     const donde=o.estado==="cerrada"?"en una ruta por salir":o.ubic?"en el rack "+o.ubic:"en bodega";
     box.innerHTML=`<div style="margin-top:8px;border:3px solid var(--bad);background:#fde8e8;color:#7f1d1d;border-radius:12px;padding:12px 14px;font-weight:800;font-size:18px;line-height:1.3">⚠ La proforma ${esc(num)} YA ESTÁ REGISTRADA<div style="font-weight:600;font-size:15px;margin-top:4px">${esc(cuando)}${o.alistador?" por "+esc(o.alistador):""} · ${esc(o.cliente||"")} · ${esc(donde)}. No la registre de nuevo.</div></div>`;
     if(btn)btn.disabled=true;
-    if(rxDupBeep!==num){rxDupBeep=num;try{alBeep(false)}catch(e){}}
+    if(rxDupBeep!==num){rxDupBeep=num;rxDupGrande(num,o,cuando,donde)}
   }else{
     box.innerHTML=`<div style="margin-top:8px;border:2px solid var(--warn);background:#fff7e0;color:#713f12;border-radius:12px;padding:10px 14px;font-weight:700">Esta proforma ya se registró ${esc(cuando)}${o.alistador?" por "+esc(o.alistador):""} y ya salió. Si volvió, puede registrarla de nuevo.</div>`;
     if(btn)btn.disabled=false}
