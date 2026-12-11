@@ -8853,7 +8853,8 @@ const hojaPuede=()=>yo("ajustes")||misDeps().some(puedeDet);
 const HOJA_SIN_FECHA=2*864e5;
 function hojaLineas(){const hoy=hoyYmd(),out=[];
   for(const en of rtEntradas()){const v=en.x.ventas||{};if(!(v.nota||v.fecha))continue;
-    const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);const sp=sinPrisa(en.x.codigo);out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!sp&&!!fe&&fe<hoy,viejaSinFecha:!sp&&!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
+    const r=en.cli?rutaById(en.cli.ruta):null,fe=fechaVenta(v);const sp=sinPrisa(en.x.codigo),sinFac=(en.live||[]).some(it=>!it.fact);   // (11 dic) atrasado solo si queda algo sin facturar
+    out.push({en,v,r,fe,paraHoy:!!fe&&fe<=hoy,atrasado:!sp&&sinFac&&!!fe&&fe<hoy,viejaSinFecha:!sp&&!fe&&Date.now()-(Number(v.ts)||0)>HOJA_SIN_FECHA})}
   return out}
 const fechaLarga=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS_L[d.getDay()]+" "+f.slice(8,10)+"/"+f.slice(5,7)};
 /* Nombres de Interakzion → persona de la herramienta (Luis confirmó la unión el 9 dic 2026): «CESAR» → Cesar,
