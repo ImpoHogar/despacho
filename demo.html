@@ -5467,6 +5467,7 @@ body.tablet .note{font-size:16px}
 .rc-l{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center;text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);cursor:pointer;min-height:76px}
 .rc-l .rc-ck{width:44px;height:44px;border:3px solid #868e96;border-radius:10px;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff}
 .rc-l.ok{border-color:var(--t-ok-b);background:var(--t-ok)}.rc-l.ok .rc-ck{background:#2b8a3e;border-color:#2b8a3e}
+.rc-l.sl{cursor:default}
 .rc-art{display:grid;gap:2px}.rc-art b{font-size:18px}
 .rc-q{font-size:18px;white-space:nowrap}.rc-q b{font-size:34px;font-family:var(--display)}
 .rc-hechas{display:grid;gap:6px}.rc-h{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -7038,6 +7039,44 @@ document.addEventListener("click",async e=>{
 });
 window.addEventListener("pagehide",()=>{if(Object.keys(AL2.draft).length)alEnviar()});
 
+/* Código que no es de la proforma (Luis, 11 dic 2026): aviso a pantalla completa que solo se cierra con «Ya revisé».
+   Chequeo: franjas de precaución con cuadro negro (C3) y sirena. Re-chequeo: rojo, como el de Recibir, con pitidos. */
+let caSonando=null;
+function caSirena(){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.webkitAudioContext)();const t=alBeepCtx.currentTime,o=alBeepCtx.createOscillator(),g=alBeepCtx.createGain();o.type="sawtooth";g.gain.value=.12;o.frequency.setValueAtTime(650,t);o.frequency.linearRampToValueAtTime(1300,t+.45);o.frequency.linearRampToValueAtTime(650,t+.9);o.connect(g);g.connect(alBeepCtx.destination);o.start(t);o.stop(t+.9)}catch(e){}}
+function codigoAjeno(tipo,cod,k,alCerrar){
+  let ov=$("#cod-ajeno");if(!ov){ov=document.createElement("div");ov.id="cod-ajeno";document.body.appendChild(ov)}
+  try{document.activeElement&&document.activeElement.blur&&document.activeElement.blur()}catch(e){}
+  const a=alDe(k)||{},num=esc(a.proforma||String(k).slice(2)),cli=esc(a.cliente||""),c3=tipo==="c3";
+  const grande="font:900 clamp(30px,6vw,64px)/1.05 var(--display,Arial);text-transform:uppercase;letter-spacing:.02em";
+  const boton="margin-top:6px;font:900 clamp(24px,4.5vw,40px)/1 var(--display,Arial);border:0;border-radius:16px;padding:22px 56px;min-height:80px;cursor:pointer";
+  ov.setAttribute("role","alertdialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-labelledby","cod-ajeno-tit");
+  if(c3){
+    ov.style.cssText="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;background:repeating-linear-gradient(45deg,#f59f00 0 48px,#212529 48px 96px)";
+    ov.innerHTML=`<div style="background:#212529;border:8px solid #f59f00;border-radius:24px;padding:28px 32px;max-width:900px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;color:#ffd43b">
+      <div style="font-size:clamp(56px,11vw,110px);line-height:1">🚫</div>
+      <div id="cod-ajeno-tit" style="${grande}">Código equivocado</div>
+      <div style="font:800 clamp(26px,5vw,48px)/1.1 ui-monospace,monospace;background:#ffd43b;color:#212529;border-radius:14px;padding:6px 22px;word-break:break-all">${esc(cod)}</div>
+      <div style="font-size:clamp(18px,3.2vw,28px);font-weight:700;color:#e9ecef;line-height:1.35">No está en la proforma <span style="color:#ffd43b">${num}</span>${cli?"<br>"+cli:""}</div>
+      <div style="font-size:clamp(16px,2.6vw,22px);color:#ced4da">Saque ese artículo del pedido y siga escaneando.</div>
+      <button type="button" id="cod-ajeno-ok" style="${boton};background:#f59f00;color:#212529">✔ Ya revisé</button></div>`;
+  }else{
+    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#b91c1c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;overflow:auto";
+    ov.innerHTML=`<div style="font-size:clamp(64px,14vw,140px);line-height:1">✖</div>
+      <div id="cod-ajeno-tit" style="${grande}">Este artículo no es de esta proforma</div>
+      <div style="font:800 clamp(26px,5vw,48px)/1.1 ui-monospace,monospace;background:#fff;color:#b91c1c;border-radius:18px;padding:6px 24px;word-break:break-all">${esc(cod)}</div>
+      <div style="font-size:clamp(18px,3.2vw,28px);font-weight:700;line-height:1.35">Proforma ${num}${cli?"<br>"+cli:""}</div>
+      <div style="font-size:clamp(16px,2.6vw,22px);opacity:.95">Saque ese artículo del pedido y siga escaneando.</div>
+      <button type="button" id="cod-ajeno-ok" style="${boton};background:#fff;color:#b91c1c;box-shadow:0 8px 24px rgba(0,0,0,.3)">✔ Ya revisé</button>`;
+  }
+  ov.hidden=false;
+  const son=c3?caSirena:()=>alBeep(false),veces=c3?4:6;let n=0;clearInterval(caSonando);son();
+  caSonando=setInterval(()=>{if(++n>=veces||ov.hidden){clearInterval(caSonando);return}son()},c3?1000:700);
+  try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}
+  $("#cod-ajeno-ok").onclick=()=>{clearInterval(caSonando);ov.hidden=true;ov.innerHTML="";if(alCerrar)alCerrar()};
+}
+// Mientras el aviso está abierto, la pistola no escribe ni cierra nada: solo se cierra tocando «Ya revisé».
+document.addEventListener("keydown",e=>{const ov=$("#cod-ajeno");if(ov&&!ov.hidden){e.preventDefault();e.stopPropagation()}},true);
+
 /* ---------- Pestaña «Chequeo» ---------- */
 const CQ={sel:null,conteo:{},cod:null,msg:"",ok:true,sig:"",rec:null,envT:null,buf:"",teclado:false};
 function paraChequeo(){
@@ -7082,8 +7121,8 @@ function cqEscaneo(cod){
   const k=CQ.sel,d=DET[k];if(!k||!d||!d.l)return;
   cod=String(cod||"").trim();if(!cod)return;
   const l=d.l.find(x=>alCodN(x[0])===alCodN(cod));
-  if(!l){CQ.msg="✗ El código <b>"+esc(cod)+"</b> no es de esta proforma. Revise ese artículo.";CQ.ok=false;CQ.cod=null;alBeep(false)}
-  else{CQ.cod=l[0];CQ.msg="";alBeep(true)}
+  if(!l){CQ.msg="";CQ.cod=null;CQ.sig="";renderChequeo();codigoAjeno("c3",cod,k,()=>{const i=$("#cq-scan");if(i)try{i.focus()}catch(e){}});return}
+  CQ.cod=l[0];CQ.msg="";alBeep(true);
   CQ.sig="";renderChequeo();
 }
 function cqGuardarCant(){
@@ -7180,8 +7219,19 @@ document.addEventListener("keydown",e=>{
   if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){CQ.buf+=e.key;clearTimeout(CQ.bufT);CQ.bufT=setTimeout(()=>{CQ.buf=""},800)}
 });
 
+// Re-chequeo: la pistola escribe el código y Enter. Si el cursor no está en el cuadro, igual se recoge lo que escribe.
+document.addEventListener("keydown",e=>{
+  if(tab!=="rechequeo"||!RC.sel||CQ.rec)return;
+  const t=e.target;
+  if(t&&t.id==="rc-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";rcEscaneo(v)}return}
+  if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  const sh=$("#sheet");if(sh&&!sh.hidden)return;
+  if(e.key==="Enter"){if(RC.buf){e.preventDefault();const v=RC.buf;RC.buf="";rcEscaneo(v)}return}
+  if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){RC.buf+=e.key;clearTimeout(RC.bufT);RC.bufT=setTimeout(()=>{RC.buf=""},800)}
+});
+
 /* ---------- Pestaña «Re-chequeo»: tercera y última confirmación, video e impresión de la hoja de proforma ---------- */
-const RC={sel:null,draft:{},envT:null,sig:""};
+const RC={sel:null,draft:{},envT:null,sig:"",msg:"",ok:true,teclado:false,buf:"",bufT:null};
 function paraRechequeo(){
   return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.chequeo&&a.chequeo.estado==="hecho"&&!(a.rechequeo&&a.rechequeo.estado==="hecho"))
     .sort((a,b)=>(a.chequeo.fin||0)-(b.chequeo.fin||0));
@@ -7217,24 +7267,31 @@ function renderRechequeo(){
   if(!d||!d.l){if(RC.sig!=="C|"+k){RC.sig="C|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button></div><div class="panel note">${d?"Todavía no llegan de Interakzion los artículos de esta proforma. Espere un minuto.":"Cargando la proforma…"}</div>`;
     detCargar([k],true).then(()=>{RC.sig="";renderRechequeo()})}return}
   const m=rcMarcas(k),ls=rcOrden(d.l),n=ls.filter(x=>rcOk(x,m)).length,todo=n===ls.length;
-  const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts;if(sig===RC.sig)return;RC.sig=sig;
+  const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts+"|"+RC.msg+"|"+RC.teclado;if(sig===RC.sig)return;RC.sig=sig;
   root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button>
       <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
       <div class="alr-prog"><b>${n}</b> de ${ls.length} artículos confirmados</div></div>
-    <div class="note">Toque cada línea cuando confirme por última vez que la cantidad de ese artículo va correcta.</div>
-    <div class="rq-lista">${ls.map(x=>{const ok=rcOk(x,m);return `<button type="button" class="rc-l${ok?" ok":""}" data-rc-l="${esc(x[0])}" aria-pressed="${ok}">
-      <span class="rc-ck">${ok?"✓":""}</span><span class="rc-art"><b>${esc(x[1]||x[0])}</b><span class="mono note">${esc(x[0])}</span></span><span class="rc-q">× <b>${fmtCant(x[2])}</b></span></button>`}).join("")}</div>
-    <div class="alr-fin"><button type="button" class="btn primary big" data-rc-fin ${todo?"":"disabled"}>Terminar: grabar video e imprimir</button><span class="note">${todo?"Todo confirmado.":"Marque todos los artículos para poder terminar."}</span></div>`;
+    <div class="note">Escanee cada artículo con la pistola (o escriba su código). Cada artículo de esta proforma queda confirmado solo; no se puede marcar tocando la línea.</div>
+    <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" ${RC.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-rc-tec>${RC.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>
+    ${RC.msg?`<div class="cq-msg ${RC.ok?"ok":"bad"}">${RC.msg}</div>`:""}
+    <div class="rq-lista" role="list">${ls.map(x=>{const ok=rcOk(x,m);return `<div class="rc-l sl${ok?" ok":""}" role="listitem" aria-label="${esc((x[1]||x[0])+(ok?", confirmado":", falta escanear"))}">
+      <span class="rc-ck">${ok?"✓":""}</span><span class="rc-art"><b>${esc(x[1]||x[0])}</b><span class="mono note">${esc(x[0])}</span></span><span class="rc-q">× <b>${fmtCant(x[2])}</b></span></div>`}).join("")}</div>
+    <div class="alr-fin"><button type="button" class="btn primary big" data-rc-fin ${todo?"":"disabled"}>Terminar: grabar video e imprimir</button><span class="note">${todo?"Todo confirmado.":"Escanee todos los artículos para poder terminar."}</span></div>`;
+  setTimeout(()=>{const i=$("#rc-scan"),ov=$("#cod-ajeno");if(i&&!CQ.rec&&tab==="rechequeo"&&!(ov&&!ov.hidden))try{i.focus()}catch(e){}},20);
 }
-function rcToggle(cod){
-  const k=RC.sel,d=DET[k];if(!k||!d||!d.l)return;
-  const l=d.l.find(x=>x[0]===cod);if(!l)return;
-  const m=rcMarcas(k),dr=RC.draft[k]||(RC.draft[k]={});
-  if(rcOk(l,m))dr[cod]=null;else dr[cod]=Number(l[2]);
-  alBeep(true);RC.sig="";renderRechequeo();
+// Re-chequeo solo con la pistola (Luis, 11 dic 2026): cada código de la proforma confirma su línea; no se desmarca.
+function rcEscaneo(cod){
+  const k=RC.sel,d=DET[k];if(!k||!d||!d.l||CQ.rec)return;
+  cod=String(cod||"").trim();if(!cod)return;
+  const l=d.l.find(x=>alCodN(x[0])===alCodN(cod));
+  if(!l){RC.msg="";RC.sig="";renderRechequeo();codigoAjeno("roja",cod,k,()=>{const i=$("#rc-scan");if(i)try{i.focus()}catch(e){}});return}
+  const m=rcMarcas(k),nom=esc(l[1]||l[0]);
+  if(rcOk(l,m)){RC.msg="✓ "+nom+" ya estaba confirmado. Escanee el siguiente.";RC.ok=true;alBeep(true);RC.sig="";renderRechequeo();return}
+  const dr=RC.draft[k]||(RC.draft[k]={});dr[l[0]]=Number(l[2]);
+  RC.msg="✓ "+nom+": confirmado. Escanee el siguiente.";RC.ok=true;alBeep(true);RC.sig="";renderRechequeo();
   clearTimeout(RC.envT);RC.envT=setTimeout(()=>rcEnviar(k),1500);
   const m2=rcMarcas(k);
-  if(d.l.every(x=>rcOk(x,m2)))setTimeout(()=>{if(RC.sel===k&&!CQ.rec)rcTerminar()},500);   // la última marca abre solo el video
+  if(d.l.every(x=>rcOk(x,m2)))setTimeout(()=>{if(RC.sel===k&&!CQ.rec)rcTerminar()},500);   // la última abre solo el video
 }
 async function rcEnviar(k){
   clearTimeout(RC.envT);const dr=RC.draft[k];if(!dr||!Object.keys(dr).length)return true;
@@ -7259,9 +7316,9 @@ async function rcTerminar(){
 }
 document.addEventListener("click",e=>{
   let b;
-  if((b=e.target.closest("[data-rc]"))){const k=b.dataset.rc;RC.sel=k;RC.sig="";renderRechequeo();window.scrollTo(0,0);detCargar([k],true).then(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}});marcarInicio(k,"rechequeo");return}
-  if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.sig="";renderRechequeo();return}
-  if((b=e.target.closest("[data-rc-l]"))){rcToggle(b.dataset.rcL);return}
+  if((b=e.target.closest("[data-rc]"))){const k=b.dataset.rc;RC.sel=k;RC.msg="";RC.sig="";renderRechequeo();window.scrollTo(0,0);detCargar([k],true).then(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}});marcarInicio(k,"rechequeo");return}
+  if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.msg="";RC.sig="";renderRechequeo();return}
+  if(e.target.closest("[data-rc-tec]")){RC.teclado=!RC.teclado;RC.sig="";renderRechequeo();return}
   if(e.target.closest("[data-rc-fin]")){rcTerminar();return}
   if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false,false);return}   // alistadores: sin precios
   if((b=e.target.closest("[data-imp-precio]"))){imprimirHoja(b.dataset.impPrecio,false,true);return}   // Dixon: con precios
@@ -15107,7 +15164,7 @@ const GUIAS={
   ["Con todo marcado, toque <b>Terminar alisto</b>. Si hubo faltantes, a Dixon le llega el aviso (y al vendedor, cuando se enciendan sus avisos). El pedido pasa a la pestaña <b>Chequeo</b>."]]},
  chequeo:{titulo:"Chequeo",para:"Alistadores (en la tablet)",tab:"chequeo",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
-  ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código no es de esa proforma, suena y le avisa."],
+  ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código <b>no es de esa proforma</b>, sale a pantalla completa el aviso <b>«Código equivocado»</b> con franjas amarillas y negras y suena una sirena: saque ese artículo del pedido y toque <b>✔ Ya revisé</b> para seguir."],
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
   ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si en el alisto se reportó <b>faltante</b> de un artículo, escriba <b>la cantidad de la proforma</b> aunque no estén todas físicamente: el ajuste de cantidades lo hace otra persona (le sale un aviso amarillo para recordarlo)."],
   ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
@@ -15119,7 +15176,8 @@ const GUIAS={
   ["Arriba ve cuántos pedidos quedaron listos hoy y los tiempos promedio. Con los botones Perfumería y Bodega filtra por departamento."]]},
  rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
-  ["Sale la lista de artículos con su cantidad. Revise cada uno y <b>toque la línea</b> cuando confirme que la cantidad va correcta: queda en verde con ✓. Si se equivoca, tóquela otra vez."],
+  ["Sale la lista de artículos con su cantidad. <b>Escanee cada artículo con la pistola</b> (si el código no se lee, toque <b>⌨️ Escribir el código</b>): en cuanto la herramienta lo reconoce, esa línea queda confirmada en verde con ✓. <b>No se puede marcar tocando la línea</b> y una línea confirmada no se desmarca."],
+  ["Si escanea un código que <b>no es de esa proforma</b>, toda la pantalla se pone <b>roja</b>, suena y vibra. Saque ese artículo del pedido y toque <b>✔ Ya revisé</b> para seguir."],
   ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
   ["Enseguida se abre la <b>hoja de proforma</b> para imprimir: datos del cliente, códigos de barras, artículos y cantidades, <b>sin precios</b>. Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
   ["Si Interakzion cambia la cantidad de un artículo, esa línea se desmarca sola y hay que confirmarla de nuevo."]]},
