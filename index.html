@@ -816,6 +816,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
 #al-multi{margin:6px 0}
+.bp-r{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.bp-no{font-weight:700;color:#9c4a00}.bp-b{display:flex;gap:8px;flex-wrap:wrap}
 .al-tp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;background:#10291b;color:#fff;border-radius:12px;padding:12px 16px;margin:8px 0}
 .al-tp .eyebrow{color:#8ce99a;display:block}.al-tp-t b{display:block;font:800 30px/1.1 system-ui;letter-spacing:-.01em}.al-tp-t span:last-child{font-size:13px;opacity:.8}
 .al-tp-d{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.al-tp-d b{font-size:18px}.al-tp-d small{opacity:.75}.al-tp-d i{font-style:normal}
@@ -1011,7 +1012,7 @@ body.tablet .note{font-size:16px}
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-tp"></div>
-    <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🖨 Imprimir hoja de proforma</label><input id="al-imp-n" class="code" inputmode="numeric" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar e imprimir</button></form>
+    <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🔎 Buscar proforma</label><input id="al-imp-n" class="code" inputmode="numeric" pattern="[0-9]*" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar</button><span class="note">para asignarla o imprimir su hoja</span></form>
     <div id="al-sab"></div>
     <div id="al-multi"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
@@ -2996,21 +2997,47 @@ document.addEventListener("click",e=>{
 });
 
 
-/* ---------- Dixon: buscar una proforma en el Panel de pedidos e imprimir la hoja (con precios) ---------- */
+/* ---------- Dixon: buscar una proforma en el Panel de pedidos para asignarla o imprimir la hoja (con precios) (Luis, 15 dic 2026) ---------- */
+// Mismas reglas que los cuadros del panel: devuelve null si se puede asignar, o el motivo por el que no
+function alPorQueNoAsignar(k){
+  const x=iaDe(k),a=alDe(k),verTodo=yo("ajustes");
+  if(!x)return "No está en la lista de Interakzion (ya se facturó, se anuló o es muy vieja).";
+  if(a&&a.rechequeo&&a.rechequeo.estado==="hecho")return "✅ Re-chequeada y con la hoja impresa: ya pasó a «Listo».";
+  {const pe=alEstadoProc(x,a);if(pe)return pe[0];}
+  const e=String(x.e||"").trim();
+  if(e!=="Proformado")return "Está en «"+e+"» en Interakzion: ya no se asigna.";
+  const ce=contaAl(k);
+  if(ce==="ret")return "✕ Retenida por Contabilidad: no se alista.";
+  if(!verTodo&&ce!=="ok")return "⏳ Esperando a que Contabilidad la apruebe.";
+  if(!verTodo&&alFaltaVentas(x))return "Falta que Ventas la registre.";
+  return null;
+}
+function alBuscarMostrar(n,l){
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Proforma ${esc(n)}"><div><div class="eyebrow">Buscar proforma</div><h3 style="font-size:22px">Proforma <span class="mono">${esc(n)}</span></h3></div>
+    <div style="display:grid;gap:10px">${l.map(k=>{const ia=iaDe(k)||{},a=alDe(k)||{},no=alPorQueNoAsignar(k),as=a.asig;
+      return `<div class="bp-r"><div><b class="al-dep ${k[0]==="P"?"p":"b"}">${k[0]}</b> <b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}</div>
+        <div class="note">${ia.e?"Interakzion: <b>"+esc(String(ia.e).trim())+"</b>":""}${as?" · 👤 Asignada a <b>"+esc(as.nombre)+"</b>":ia.e==="Proformado"?" · sin alistador":""}</div>
+        ${no?`<div class="bp-no">${esc(no)}</div>`:""}
+        <div class="bp-b">${no?"":`<button type="button" class="btn primary" data-bp-asig="${esc(k)}">👤 ${as?"Cambiar alistador":"Asignar alistador"}</button>`}<button type="button" class="btn" data-bp-imp="${esc(k)}">🖨 Imprimir hoja</button></div></div>`}).join("")}</div>
+    <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=ev=>{
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    let b;
+    if((b=ev.target.closest("[data-bp-asig]"))){abrirAsignar(b.dataset.bpAsig);return}
+    if((b=ev.target.closest("[data-bp-imp]"))){sh.hidden=true;sh.onclick=null;imprimirHoja(b.dataset.bpImp,false,true);return}
+  };
+}
 document.addEventListener("submit",e=>{
   if(e.target.id!=="al-imp")return;e.preventDefault();
   const n=String($("#al-imp-n").value||"").replace(/\D/g,"").replace(/^0+/,"");if(!n){toast("Escriba el número de proforma.");return}
   const ks=new Set();
   Object.values(IA.p||{}).flat().forEach(x=>{if(String(x.n).replace(/^0+/,"")===n)ks.add(alKey(x))});
   Object.keys(S.alistos||{}).forEach(k=>{if(k.slice(2)===n)ks.add(k)});
-  const l=[...ks];
+  const l=[...ks].sort();
   if(!l.length){toast("No encontré la proforma "+n+".");return}
-  if(l.length===1){imprimirHoja(l[0],false,true);return}
-  const sh=$("#sheet");
-  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Escoger proforma"><div><div class="eyebrow">Proforma ${esc(n)}</div><h3 style="font-size:22px">Hay una en cada departamento</h3></div>
-    <div style="display:grid;gap:8px">${l.map(k=>{const ia=iaDe(k)||{},a=alDe(k)||{};return `<button type="button" class="btn" data-imp-precio="${esc(k)}"><b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}</button>`}).join("")}</div>
-    <div class="actions"><button type="button" class="btn" data-x>Cancelar</button></div></div>`;
-  sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")||ev.target.closest("[data-imp-precio]")){sh.hidden=true;sh.onclick=null}};
+  alBuscarMostrar(n,l);
 });
 
 // (Luis, 15 dic 2026) Perfumería: las proformas nuevas solo le salen a Dixon cuando Ventas las registra. Bodega entra sola.
