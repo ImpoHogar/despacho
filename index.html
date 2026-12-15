@@ -815,7 +815,11 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig:hover{filter:brightness(.96)}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
-#al-multi{margin:6px 0}.al-mtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff8e1;border:1px solid #f0c36d;border-radius:10px;padding:8px 12px}
+#al-multi{margin:6px 0}
+.al-tp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;background:#10291b;color:#fff;border-radius:12px;padding:12px 16px;margin:8px 0}
+.al-tp .eyebrow{color:#8ce99a;display:block}.al-tp-t b{display:block;font:800 30px/1.1 system-ui;letter-spacing:-.01em}.al-tp-t span:last-child{font-size:13px;opacity:.8}
+.al-tp-d{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.al-tp-d b{font-size:18px}.al-tp-d small{opacity:.75}.al-tp-d i{font-style:normal}
+.al-tp-sm{color:#ffd43b;font-size:13px}.al-tp-n{flex-basis:100%;font-size:11.5px;opacity:.6}.al-mtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff8e1;border:1px solid #f0c36d;border-radius:10px;padding:8px 12px}
 .al-chk{border:2px dashed #7048e8;background:#f3f0ff;color:#5f3dc4;border-radius:8px;font:700 13px system-ui;padding:5px 10px;cursor:pointer;white-space:nowrap}.al-chk.on{border-style:solid;background:#7048e8;color:#fff}.al-chk small{font-weight:500;opacity:.85}
 .al-mbar{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:12px;justify-content:flex-end;background:#1b2430;color:#fff;border-radius:12px;padding:10px 14px;margin-top:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.al-mbar span{margin-right:auto;font-size:16px}.al-mbar .btn:not(.primary){background:transparent;color:#fff;border-color:#fff6}
 .alt-top{display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
@@ -854,6 +858,7 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .btn.big{min-height:56px;font-size:19px;padding-inline:22px}
 .alr-fl{margin:6px 0 0 18px;display:grid;gap:4px}
 .cq-scan,.cq-art{display:grid;gap:10px;padding:18px;border-radius:14px;border:2px solid var(--t-info-b);background:var(--t-info)}
+.cq-man{display:grid;gap:6px;border-top:1px dashed var(--t-info-b);padding-top:10px}.cq-man label{font-weight:700;font-size:16px}.cq-man-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch}.cq-man-r .btn{font-size:18px;padding:0 18px}
 .cq-scan label{font-weight:800;font-size:20px}.cq-scan input,.cq-q-row input{font-size:30px;padding:12px;border-radius:10px;border:1px solid var(--line);width:100%;box-sizing:border-box}
 .cq-art{border-color:var(--t-warn-b);background:var(--t-warn)}.cq-art-n{font:800 24px/1.2 system-ui}.cq-q-row{display:grid;grid-template-columns:minmax(120px,240px) auto auto;gap:10px;align-items:center}
 .cq-msg{font-size:18px;padding:12px 14px;border-radius:10px}.cq-msg.ok{background:var(--t-ok);color:var(--t-ok-i)}.cq-msg.bad{background:var(--t-bad);color:var(--t-bad-i);font-weight:700}
@@ -1005,6 +1010,7 @@ body.tablet .note{font-size:16px}
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
+    <div id="al-tp"></div>
     <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🖨 Imprimir hoja de proforma</label><input id="al-imp-n" class="code" inputmode="numeric" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar e imprimir</button></form>
     <div id="al-sab"></div>
     <div id="al-multi"></div>
@@ -1591,8 +1597,8 @@ const PERMISOS=[
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
-  {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
-const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV"],ventasBodega:["ventasB"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k),ninguno:[]};
+  {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
+const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV"],ventasBodega:["ventasB"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"),ninguno:[]};
 const ROL_A_PERM={jefe:PLANTILLAS.admin,facturacion:["registrar","devoluciones","facturar"],ventas:["rutas","aprobarV"],contabilidad:["rutas","aprobarC","liquidar"]};
 const permDeLista=l=>Object.fromEntries(PERMISOS.map(x=>[x.k,l.includes(x.k)]));
 function permisosDe(p){if(!p)return {};if(p.permisos)return p.permisos;return permDeLista(p._src==="alistadores"?PLANTILLAS.alistador:(ROL_A_PERM[p.rol]||[]))}
@@ -2071,7 +2077,7 @@ async function iaRefrescar(force){
   if(!force&&Date.now()-IA.t<50000)return;
   IA.cargando=true;
   try{const r=await gcall("apiInteraIndice",gasToken,gasActor);
-    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard()}
+    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard()}
     else{IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}}
   catch(e){IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}finally{IA.cargando=false}}
 /* Cliente 331 de Perfumería, COLABORADORES (Luis, 9 dic 2026): cada proforma es de una persona distinta. El vendedor
@@ -2402,6 +2408,15 @@ document.addEventListener("click",e=>{
   if((b=e.target.closest("[data-al-chk]"))){e.preventDefault();e.stopPropagation();const k=b.dataset.alChk;ALM.sel.has(k)?ALM.sel.delete(k):ALM.sel.add(k);
     const m=ALM.sel.has(k);b.classList.toggle("on",m);b.setAttribute("aria-pressed",String(m));b.firstChild.textContent=m?"☑ Marcada":"☐ Marcar";alMultiPintar();return}
 },true);
+// Total en colones de lo que está en «Proformado» (Luis, 15 dic 2026). Solo llega del servidor a quien tiene «Ver total proformado».
+function alTotalPintar(){
+  const el=$("#al-tp");if(!el)return;const t=IA.tp;
+  if(!t){el.innerHTML="";return}
+  const P=t.P||{n:0,mo:0,sm:0},B=t.B||{n:0,mo:0,sm:0},n=P.n+B.n,sm=P.sm+B.sm;
+  el.innerHTML=`<div class="al-tp" role="status"><div class="al-tp-t"><span class="eyebrow">Total proformado · con impuesto</span><b>${colon(P.mo+B.mo)}</b><span>${n} proforma${n==1?"":"s"} en «Proformado»</span></div>
+    <div class="al-tp-d"><span><i class="al-dep p">P</i> Perfumería <b>${colon(P.mo)}</b> <small>(${P.n})</small></span><span><i class="al-dep b">B</i> Bodega <b>${colon(B.mo)}</b> <small>(${B.n})</small></span>${sm?`<span class="al-tp-sm">${sm} sin monto en Interakzion</span>`:""}</div>
+    <div class="al-tp-n">Solo lo ven las personas con «Ver total proformado» · se actualiza cada minuto</div></div>`;
+}
 function alAsigHtml(x){
   if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
   const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
@@ -2602,6 +2617,7 @@ function renderChequeo(){
   const c=CQ.conteo[k]||(CQ.conteo[k]={...((a.chequeo&&a.chequeo.conteo)||{})});
   const esc_=Object.keys(c).filter(cod=>d.l.some(x=>x[0]===cod)).length;
   const sig="D|"+k+"|"+JSON.stringify(c)+"|"+CQ.cod+"|"+CQ.msg+"|"+CQ.teclado+"|"+d.ts;if(sig===CQ.sig)return;CQ.sig=sig;
+  const _m=$("#cq-man"),_mv=_m?_m.value:"",_mf=!!_m&&document.activeElement===_m;   // lo que iba escribiendo no se pierde al refrescar
   const ln=CQ.cod?d.l.find(x=>x[0]===CQ.cod):null;
   const hechos=d.l.filter(x=>c[x[0]]!==undefined).sort((x,y)=>String(x[1]).localeCompare(String(y[1])));
   root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-cq-volver>← Pedidos</button>
@@ -2611,17 +2627,18 @@ function renderChequeo(){
         ${(()=>{const f=((a&&a.alisto&&a.alisto.faltantes)||[]).find(x=>x.cod===ln[0]);return f?`<div class="cq-falt">⚠ En el alisto se reportó <b>faltante de ${fmtCant(f.falta)}</b>. Escriba la cantidad de la proforma: <b>${fmtCant(ln[2])}</b>, aunque no estén todas. El ajuste lo hace otra persona.</div>`:""})()}
         <label for="cq-q" style="font-weight:700;font-size:18px">¿Cuántas unidades de este artículo hay en total?</label>
         ${document.body.classList.contains("tablet")?`<div class="cq-qw"><div class="cq-qi"><input id="cq-q" class="code" type="text" inputmode="none" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off" aria-label="Cantidad"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div><div class="cq-pad" role="group" aria-label="Teclado de números">${["1","2","3","4","5","6","7","8","9","borrar","0","⌫"].map(n=>`<button type="button" data-cq-k="${n}"${n==="borrar"?' class="t"':""}>${n==="borrar"?"Borrar":n}</button>`).join("")}</div></div>`:`<div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div>`}</div>`
-      :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" inputmode="${CQ.teclado==="abc"?"text":CQ.teclado?"numeric":"none"}" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮">${CQ.teclado?`<button type="button" class="btn small" data-cq-tec="${CQ.teclado==="abc"?"num":"abc"}">${CQ.teclado==="abc"?"123 · Números":"ABC · Letras"}</button><button type="button" class="btn small" data-cq-tec="off">Ocultar teclado</button>`:`<button type="button" class="btn small" data-cq-tec="num">⌨️ Escribir el código</button>`}</div>`}
+      :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" inputmode="none" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><div class="cq-man"><label for="cq-man">¿Sin escáner? Escriba el código y toque «Revisar»</label><div class="cq-man-r"><input id="cq-man" class="code" inputmode="${CQ.teclado==="abc"?"text":"numeric"}"${CQ.teclado==="abc"?"":` pattern="[0-9]*"`} enterkeyhint="done" autocomplete="off" placeholder="Código de barras"><button type="button" class="btn primary" data-cq-man-ok>✓ Revisar</button><button type="button" class="btn small" data-cq-tec="${CQ.teclado==="abc"?"num":"abc"}">${CQ.teclado==="abc"?"123":"ABC"}</button></div></div></div>`}
     ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
     </div><div class="cq-der"><div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
     <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div></div></div>`;
-  setTimeout(()=>{const i=$(ln?"#cq-q":"#cq-scan");if(i&&!CQ.rec&&tab==="chequeo"){i.focus();if(ln)i.select()}},20);
+  {const m=$("#cq-man");if(m&&_mv)m.value=_mv}
+  setTimeout(()=>{if(_mf&&!ln){const m=$("#cq-man");if(m){try{m.focus()}catch(x){}return}}const i=$(ln?"#cq-q":CQ.man?"#cq-man":"#cq-scan");if(i&&!CQ.rec&&tab==="chequeo"){i.focus();if(ln)i.select()}},20);
 }
 function cqEscaneo(cod){
   const k=CQ.sel,d=DET[k];if(!k||!d||!d.l)return;
   cod=String(cod||"").trim();if(!cod)return;
   const l=d.l.find(x=>alCodN(x[0])===alCodN(cod));
-  if(!l){CQ.msg="";CQ.cod=null;CQ.sig="";renderChequeo();codigoAjeno("c3",cod,k,()=>{const i=$("#cq-scan");if(i)try{i.focus()}catch(e){}});return}
+  if(!l){CQ.msg="";CQ.cod=null;CQ.sig="";renderChequeo();codigoAjeno("c3",cod,k,()=>{const i=$(CQ.man?"#cq-man":"#cq-scan");if(i)try{i.focus()}catch(e){}});return}
   CQ.cod=l[0];CQ.msg="";alBeep(true);
   CQ.sig="";renderChequeo();
 }
@@ -2704,14 +2721,19 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-cq-qok]")){cqGuardarCant();return}
   if(e.target.closest("[data-cq-qx]")){CQ.cod=null;CQ.sig="";renderChequeo();return}
   if((b=e.target.closest("[data-cq-cod]"))){CQ.cod=b.dataset.cqCod;CQ.msg="";CQ.sig="";renderChequeo();return}
-  {const tb=e.target.closest("[data-cq-tec]");if(tb){const v=tb.dataset.cqTec;CQ.teclado=v==="off"?false:v;CQ.sig="";renderChequeo();if(CQ.teclado)setTimeout(()=>{const i=$("#cq-scan");if(i)try{i.blur();i.focus()}catch(x){}},60);return}}
+  {const tb=e.target.closest("[data-cq-tec]");if(tb){const i0=$("#cq-man"),v0=i0?i0.value:"";CQ.teclado=tb.dataset.cqTec==="abc"?"abc":"num";CQ.man=true;CQ.sig="";renderChequeo();setTimeout(()=>{const i=$("#cq-man");if(i)try{i.value=v0;i.blur();i.focus()}catch(x){}},60);return}}
+  if(e.target.closest("[data-cq-man-ok]")){cqManual();return}
   if(e.target.closest("[data-cq-cerrar]")){cqCerrar();return}
 });
+// Código escrito a mano (tablets sin escáner): teclado de números directo (Luis, 15 dic 2026)
+function cqManual(){const i=$("#cq-man");if(!i)return;const v=i.value.trim();if(!v){try{i.focus()}catch(x){}return}i.value="";CQ.man=true;cqEscaneo(v)}
+function rcManual(){const i=$("#rc-man");if(!i)return;const v=i.value.trim();if(!v){try{i.focus()}catch(x){}return}i.value="";RC.man=true;rcEscaneo(v)}
 // La pistola escribe el código y Enter. Si el cursor no está en el cuadro, igual se recoge lo que escribe.
 document.addEventListener("keydown",e=>{
   if(tab!=="chequeo"||!CQ.sel||CQ.rec)return;
   const t=e.target;
-  if(t&&t.id==="cq-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";cqEscaneo(v)}return}
+  if(t&&t.id==="cq-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";CQ.man=false;cqEscaneo(v)}return}
+  if(t&&t.id==="cq-man"){if(e.key==="Enter"){e.preventDefault();cqManual()}return}
   if(t&&t.id==="cq-q"){if(e.key==="Enter"){e.preventDefault();cqGuardarCant()}return}
   if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   const sh=$("#sheet");if(sh&&!sh.hidden)return;
@@ -2723,7 +2745,8 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("keydown",e=>{
   if(tab!=="rechequeo"||!RC.sel||CQ.rec)return;
   const t=e.target;
-  if(t&&t.id==="rc-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";rcEscaneo(v)}return}
+  if(t&&t.id==="rc-scan"){if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const v=t.value;t.value="";RC.man=false;rcEscaneo(v)}return}
+  if(t&&t.id==="rc-man"){if(e.key==="Enter"){e.preventDefault();rcManual()}return}
   if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   const sh=$("#sheet");if(sh&&!sh.hidden)return;
   if(e.key==="Enter"){if(RC.buf){e.preventDefault();const v=RC.buf;RC.buf="";rcEscaneo(v)}return}
@@ -2768,23 +2791,25 @@ function renderRechequeo(){
     detCargar([k],true).then(()=>{RC.sig="";renderRechequeo()})}return}
   const m=rcMarcas(k),ls=rcOrden(d.l),n=ls.filter(x=>rcOk(x,m)).length,todo=n===ls.length;
   const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts+"|"+RC.msg+"|"+RC.teclado;if(sig===RC.sig)return;RC.sig=sig;
+  const _m=$("#rc-man"),_mv=_m?_m.value:"",_mf=!!_m&&document.activeElement===_m;
   root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button>
       <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
       <div class="alr-prog"><b>${n}</b> de ${ls.length} artículos confirmados</div></div>
     <div class="note">Escanee cada artículo con la pistola (o escriba su código). Cada artículo de esta proforma queda confirmado solo; no se puede marcar tocando la línea.</div>
-    <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" inputmode="${RC.teclado==="abc"?"text":RC.teclado?"numeric":"none"}" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮">${RC.teclado?`<button type="button" class="btn small" data-rc-tec="${RC.teclado==="abc"?"num":"abc"}">${RC.teclado==="abc"?"123 · Números":"ABC · Letras"}</button><button type="button" class="btn small" data-rc-tec="off">Ocultar teclado</button>`:`<button type="button" class="btn small" data-rc-tec="num">⌨️ Escribir el código</button>`}</div>
+    <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" inputmode="none" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><div class="cq-man"><label for="rc-man">¿Sin escáner? Escriba el código y toque «Revisar»</label><div class="cq-man-r"><input id="rc-man" class="code" inputmode="${RC.teclado==="abc"?"text":"numeric"}"${RC.teclado==="abc"?"":` pattern="[0-9]*"`} enterkeyhint="done" autocomplete="off" placeholder="Código de barras"><button type="button" class="btn primary" data-rc-man-ok>✓ Revisar</button><button type="button" class="btn small" data-rc-tec="${RC.teclado==="abc"?"num":"abc"}">${RC.teclado==="abc"?"123":"ABC"}</button></div></div></div>
     ${RC.msg?`<div class="cq-msg ${RC.ok?"ok":"bad"}">${RC.msg}</div>`:""}
     <div class="rq-lista" role="list">${ls.map(x=>{const ok=rcOk(x,m);return `<div class="rc-l sl${ok?" ok":""}" role="listitem" aria-label="${esc((x[1]||x[0])+(ok?", confirmado":", falta escanear"))}">
       <span class="rc-ck">${ok?"✓":""}</span><span class="rc-art"><b>${esc(x[1]||x[0])}</b><span class="mono note">${esc(x[0])}</span></span><span class="rc-q">× <b>${fmtCant(x[2])}</b></span></div>`}).join("")}</div>
     <div class="alr-fin"><button type="button" class="btn primary big" data-rc-fin ${todo?"":"disabled"}>Terminar: grabar video e imprimir</button><span class="note">${todo?"Todo confirmado.":"Escanee todos los artículos para poder terminar."}</span></div>`;
-  setTimeout(()=>{const i=$("#rc-scan"),ov=$("#cod-ajeno");if(i&&!CQ.rec&&tab==="rechequeo"&&!(ov&&!ov.hidden))try{i.focus()}catch(e){}},20);
+  {const m=$("#rc-man");if(m&&_mv)m.value=_mv}
+  setTimeout(()=>{if(_mf){const m=$("#rc-man");if(m){try{m.focus()}catch(x){}return}}const i=$(RC.man?"#rc-man":"#rc-scan"),ov=$("#cod-ajeno");if(i&&!CQ.rec&&tab==="rechequeo"&&!(ov&&!ov.hidden))try{i.focus()}catch(e){}},20);
 }
 // Re-chequeo solo con la pistola (Luis, 11 dic 2026): cada código de la proforma confirma su línea; no se desmarca.
 function rcEscaneo(cod){
   const k=RC.sel,d=DET[k];if(!k||!d||!d.l||CQ.rec)return;
   cod=String(cod||"").trim();if(!cod)return;
   const l=d.l.find(x=>alCodN(x[0])===alCodN(cod));
-  if(!l){RC.msg="";RC.sig="";renderRechequeo();codigoAjeno("roja",cod,k,()=>{const i=$("#rc-scan");if(i)try{i.focus()}catch(e){}});return}
+  if(!l){RC.msg="";RC.sig="";renderRechequeo();codigoAjeno("roja",cod,k,()=>{const i=$(RC.man?"#rc-man":"#rc-scan");if(i)try{i.focus()}catch(e){}});return}
   const m=rcMarcas(k),nom=esc(l[1]||l[0]);
   if(rcOk(l,m)){RC.msg="✓ "+nom+" ya estaba confirmado. Escanee el siguiente.";RC.ok=true;alBeep(true);RC.sig="";renderRechequeo();return}
   const dr=RC.draft[k]||(RC.draft[k]={});dr[l[0]]=Number(l[2]);
@@ -2818,7 +2843,8 @@ document.addEventListener("click",e=>{
   let b;
   if((b=e.target.closest("[data-rc]"))){const k=b.dataset.rc;RC.sel=k;RC.msg="";RC.sig="";renderRechequeo();window.scrollTo(0,0);detCargar([k],true).then(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}});marcarInicio(k,"rechequeo");return}
   if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.msg="";RC.sig="";renderRechequeo();return}
-  {const tb=e.target.closest("[data-rc-tec]");if(tb){const v=tb.dataset.rcTec;RC.teclado=v==="off"?false:v;RC.sig="";renderRechequeo();if(RC.teclado)setTimeout(()=>{const i=$("#rc-scan");if(i)try{i.blur();i.focus()}catch(x){}},60);return}}
+  {const tb=e.target.closest("[data-rc-tec]");if(tb){const i0=$("#rc-man"),v0=i0?i0.value:"";RC.teclado=tb.dataset.rcTec==="abc"?"abc":"num";RC.man=true;RC.sig="";renderRechequeo();setTimeout(()=>{const i=$("#rc-man");if(i)try{i.value=v0;i.blur();i.focus()}catch(x){}},60);return}}
+  if(e.target.closest("[data-rc-man-ok]")){rcManual();return}
   if(e.target.closest("[data-rc-fin]")){rcTerminar();return}
   if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false,false);return}   // alistadores: sin precios
   if((b=e.target.closest("[data-imp-precio]"))){imprimirHoja(b.dataset.impPrecio,false,true);return}   // Dixon: con precios
@@ -3059,7 +3085,7 @@ function renderAlisto(){
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
     ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
-  alMultiPintar();
+  alMultiPintar();alTotalPintar();
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
     sab.innerHTML=rs.length?`<div class="panel note" style="margin:10px 0">Sábado: marque las rutas que <b>no</b> salen hoy. ${rs.map(r=>`<label style="margin-right:12px"><input type="checkbox" data-al-ns="${r.id}" ${ns.includes(r.id)?"checked":""}> ${esc(r.nombre)}</label>`).join("")}</div>`:""}
