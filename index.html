@@ -815,6 +815,9 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig:hover{filter:brightness(.96)}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
+#al-multi{margin:6px 0}.al-mtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff8e1;border:1px solid #f0c36d;border-radius:10px;padding:8px 12px}
+.al-chk{border:2px dashed #7048e8;background:#f3f0ff;color:#5f3dc4;border-radius:8px;font:700 13px system-ui;padding:5px 10px;cursor:pointer;white-space:nowrap}.al-chk.on{border-style:solid;background:#7048e8;color:#fff}.al-chk small{font-weight:500;opacity:.85}
+.al-mbar{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:12px;justify-content:flex-end;background:#1b2430;color:#fff;border-radius:12px;padding:10px 14px;margin-top:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.al-mbar span{margin-right:auto;font-size:16px}.al-mbar .btn:not(.primary){background:transparent;color:#fff;border-color:#fff6}
 .alt-top{display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
 .alt-tit{flex:1;min-width:0}.alt-cli{font:800 20px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alt-prog{display:flex;align-items:center;gap:8px;font:600 15px system-ui;white-space:nowrap}.alt-prog b{font-size:18px}
@@ -1003,8 +1006,10 @@ body.tablet .note{font-size:16px}
       <div class="note" id="al-estado"></div></div>
     <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🖨 Imprimir hoja de proforma</label><input id="al-imp-n" class="code" inputmode="numeric" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar e imprimir</button></form>
     <div id="al-sab"></div>
+    <div id="al-multi"></div>
     <div class="al-filtro" id="al-filtro" role="group" aria-label="Ver un cuadro o todos"></div>
     <div class="al-grid" id="al-grid"></div>
+    <div id="al-multi-bar" class="al-mbar" hidden></div>
     </div>
     <div id="al-v-listo" hidden><div id="lsr" style="display:grid;gap:14px"></div></div>
     <div id="al-v-rep" hidden></div>
@@ -2355,10 +2360,53 @@ function alEstadoProc(x,a){
   if(e==="En Alisto")return ["🧺 Alistando por: "+(as?nomCorto(as.nombre):ia6||un||"—"),"en"];
   return null;
 }
+// Asignar varias a la vez (Luis, 15 dic 2026): se marcan las proformas que se quiera y se le dan todas a un mismo alistador
+const ALM={on:false,sel:new Set()};
+function alMultiPintar(){
+  const puede=gas&&(yo("alisto")||yo("ajustes")),top=$("#al-multi"),bar=$("#al-multi-bar");if(!top||!bar)return;
+  if(!puede){top.innerHTML="";bar.hidden=true;return}
+  top.innerHTML=ALM.on?`<div class="al-mtop"><b>Asignar varias:</b> toque «☐ Marcar» en cada proforma que quiere darle al mismo alistador. <button type="button" class="btn small" data-al-mx>Cancelar</button></div>`
+    :`<button type="button" class="btn small" data-al-mon>☑ Asignar varias</button>`;
+  const n=ALM.sel.size;bar.hidden=!(ALM.on&&n);
+  bar.innerHTML=n?`<span><b>${n}</b> proforma${n==1?"":"s"} marcada${n==1?"":"s"}</span><button type="button" class="btn small" data-al-mlimp>Desmarcar todas</button><button type="button" class="btn primary" data-al-masig>Asignar a…</button>`:"";
+}
+function alMultiAsignar(){
+  const ks=[...ALM.sel],lista=alistadoresLista(),sh=$("#sheet");if(!ks.length)return;
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar varias proformas"><div><div class="eyebrow">Asignar ${ks.length} proforma${ks.length==1?"":"s"}</div>
+    <h3 style="font-size:22px">¿A quién se las da?</h3><div class="note mono">${ks.map(k=>esc(k.slice(2))+" "+k[0]).join(" · ")}</div></div>
+    <div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn" data-al-mp="${esc(p.id)}">${esc(p.nombre)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar».</div>`}</div>
+    <div class="note" id="al-mres" aria-live="polite"></div>
+    <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=async ev=>{
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    const p=ev.target.closest("[data-al-mp]");if(!p)return;
+    sh.querySelectorAll("[data-al-mp]").forEach(b=>b.disabled=true);
+    const res=$("#al-mres"),malas=[];let ok=0;
+    for(const k of ks){res.textContent=`Asignando ${k.slice(2)}… (${ok+malas.length+1} de ${ks.length})`;
+      try{const r=await gcall("apiAlistoAsignar",gasToken,k,p.dataset.alMp,gasActor);if(!r||r.ok===false)throw alErr(r);ok++;ALM.sel.delete(k)}
+      catch(x){malas.push(k.slice(2)+": "+((x&&x.message)||"no se pudo"))}}
+    if(!malas.length){sh.hidden=true;sh.onclick=null;ALM.on=false;ALM.sel.clear();toast(`Listo: ${ok} proforma${ok==1?"":"s"} asignada${ok==1?"":"s"} a ${p.textContent}`)}
+    else{res.innerHTML=`<b>${ok}</b> asignada${ok==1?"":"s"} a ${esc(p.textContent)}. <b style="color:var(--bad)">No se pudieron ${malas.length}:</b><br>${malas.map(esc).join("<br>")}`;
+      sh.querySelectorAll("[data-al-mp]").forEach(b=>b.disabled=false)}
+    alMultiPintar();refrescar();
+  };
+}
+document.addEventListener("click",e=>{
+  let b;
+  if(e.target.closest("[data-al-mon]")){ALM.on=true;ALM.sel.clear();alMultiPintar();renderAlisto();return}
+  if(e.target.closest("[data-al-mx]")){ALM.on=false;ALM.sel.clear();alMultiPintar();renderAlisto();return}
+  if(e.target.closest("[data-al-mlimp]")){ALM.sel.clear();alMultiPintar();renderAlisto();return}
+  if(e.target.closest("[data-al-masig]")){alMultiAsignar();return}
+  if((b=e.target.closest("[data-al-chk]"))){e.preventDefault();e.stopPropagation();const k=b.dataset.alChk;ALM.sel.has(k)?ALM.sel.delete(k):ALM.sel.add(k);
+    const m=ALM.sel.has(k);b.classList.toggle("on",m);b.setAttribute("aria-pressed",String(m));b.firstChild.textContent=m?"☑ Marcada":"☐ Marcar";alMultiPintar();return}
+},true);
 function alAsigHtml(x){
   if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
   const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
   {const pe=contaAl(k)!=="ret"&&alEstadoProc(x,a);if(pe)return `<span class="al-asig est ${pe[1]}">${esc(pe[0])}</span>`}
+  if(ALM.on&&contaAl(k)!=="ret"&&!(a&&a.alisto&&a.alisto.estado)){const m=ALM.sel.has(k);
+    return `<button type="button" class="al-chk${m?" on":""}" data-al-chk="${esc(k)}" aria-pressed="${m}">${m?"☑ Marcada":"☐ Marcar"}${as?` <small>(${esc(nomCorto(as.nombre))})</small>`:""}</button>`}
   if(a&&a.rechequeo&&a.rechequeo.estado==="hecho"){t="✅ Re-chequeado · hoja impresa";c="ok"}
   else if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="☑ Chequeado · falta re-chequeo";c="ok"}
   else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
@@ -3010,6 +3058,7 @@ function renderAlisto(){
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
     ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
+  alMultiPintar();
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
     sab.innerHTML=rs.length?`<div class="panel note" style="margin:10px 0">Sábado: marque las rutas que <b>no</b> salen hoy. ${rs.map(r=>`<label style="margin-right:12px"><input type="checkbox" data-al-ns="${r.id}" ${ns.includes(r.id)?"checked":""}> ${esc(r.nombre)}</label>`).join("")}</div>`:""}
