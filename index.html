@@ -814,6 +814,26 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig.est{cursor:default}.al-asig.en{border-style:solid;border-color:#9775fa;color:#5f3dc4;background:rgba(112,72,232,.10)}.al-sinven{font:800 11px/1 system-ui;border-radius:5px;padding:3px 6px;background:#fff3bf;color:#8a5a00;border:1px dashed #f59f00;white-space:nowrap}
 .al-asig:hover{filter:brightness(.96)}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+input[data-pin]{-webkit-text-security:disc;text-security:disc}
+.alt-top{display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.alt-tit{flex:1;min-width:0}.alt-cli{font:800 20px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alt-prog{display:flex;align-items:center;gap:8px;font:600 15px system-ui;white-space:nowrap}.alt-prog b{font-size:18px}
+.alt-bar{display:inline-block;width:160px;height:10px;border-radius:9px;background:var(--sunk);overflow:hidden;border:1px solid var(--line)}.alt-bar i{display:block;height:100%;background:#2f9e44}
+.alt-term{background:#c9480b;color:#fff;border:0;border-radius:10px;padding:11px 16px;font:800 16px system-ui;cursor:pointer;white-space:nowrap}.alt-term:disabled{opacity:.45;cursor:default}
+.alt-tabla{display:grid;gap:4px}
+.alt-r{display:grid;grid-template-columns:78px minmax(0,1fr) 128px 200px 70px 196px;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px;min-height:42px}
+.alt-r.ok{background:var(--t-ok);border-color:var(--t-ok-b)}.alt-r.falta{background:var(--t-bad);border-color:var(--t-bad-b)}
+.alt-h{background:none;border:0;min-height:0;padding:2px 8px;font:700 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.alt-up{display:block;text-align:center;background:#1e3a8a;color:#fff;border-radius:7px;font:800 17px/1 ui-monospace,monospace;padding:7px 0}.alt-tm{font:600 11px system-ui;color:var(--muted)}
+.alt-up.sin{background:#868e96;font:700 11px/1 system-ui;padding:9px 0}
+.alt-art b{font:700 15px/1.2 system-ui}.alt-cod{font-size:12.5px;color:var(--muted)}
+.alt-ot{font-size:11px}.alt-ot b{display:inline-block;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:1px 1px 0 0;font:700 11px system-ui;color:var(--ink)}
+.alt-q{text-align:right;font:800 24px system-ui;white-space:nowrap}.alt-q small{font-size:13px;color:var(--muted);margin-right:2px}.alt-h .alt-q{font:700 11px system-ui}
+.alt-bt{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.alt-b{border-radius:8px;font:800 14px system-ui;padding:7px 12px;min-height:36px;cursor:pointer;white-space:nowrap}
+.alt-b.ok{background:#c9480b;color:#fff;border:0}.alt-b.fa{background:var(--panel);color:#c92a2a;border:1.5px solid #e03131}.alt-b.des{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-weight:600;padding:8px 10px}
+.alt-st{font:800 14px system-ui;white-space:nowrap}.alt-st.ok{color:#2b8a3e}.alt-st.falta{color:#c92a2a}
+@media (max-width:1000px){.alt-r{grid-template-columns:70px minmax(0,1fr) 60px 180px}.alt-cod,.alt-ot{display:none}.alt-h>div:nth-child(3),.alt-h>div:nth-child(4){display:none}.alt-bar{width:90px}}
 .alr-lista{display:grid;gap:10px}
 .alr-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px;text-align:left;font:600 18px/1.3 system-ui;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .alr-item:hover{border-color:var(--ink)}.alr-n{font-size:24px;font-weight:800}.alr-c{flex:1 1 200px}
@@ -1039,7 +1059,7 @@ body.tablet .note{font-size:16px}
             </div>
             <div class="field">
               <label for="rx-pin">Clave de quien registra</label>
-              <input id="rx-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••">
+              <input id="rx-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off" placeholder="••••">
               <div id="rx-who" class="note" aria-live="polite">Digite su clave personal.</div>
             </div>
           </div>
@@ -1197,7 +1217,7 @@ body.tablet .note{font-size:16px}
       <div><h2 style="font-size:30px">Contabilidad</h2>
         <div class="note">Todo lo de Contabilidad en un solo lugar: autorizar pedidos, contado o crédito, y cerrar cada ruta con su chofer cuando regresa.</div></div>
       <div class="kquick">
-        <form id="ka-llego" autocomplete="off"><label for="ka-pin" style="font-weight:700">¿Llegó un chofer?</label><input id="ka-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Su clave" aria-label="Clave del chofer"><button class="btn dark" type="submit">Abrir su ruta</button></form>
+        <form id="ka-llego" autocomplete="off"><label for="ka-pin" style="font-weight:700">¿Llegó un chofer?</label><input id="ka-pin" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" placeholder="Su clave" aria-label="Clave del chofer"><button class="btn dark" type="submit">Abrir su ruta</button></form>
         <button class="btn" type="button" id="ka-cli-btn">Contado o crédito de clientes</button>
         <button class="btn" type="button" id="ka-saldos-btn" hidden>Saldos de clientes</button>
         <button class="btn" type="button" id="ka-tal-btn" hidden>Talonarios de recibos</button>
@@ -1677,7 +1697,7 @@ function pedirClave(target){
       <div><div class="eyebrow">Primera vez</div><h3 style="font-size:26px">Cree la clave del administrador</h3>
       <div class="note">Esta persona tendrá todos los permisos. Después, en Ajustes → Personas, claves y permisos, agrega a los demás y escoge qué puede hacer cada uno.</div></div>
       <div class="field"><label for="bj-name">Nombre del administrador</label><input id="bj-name" autocomplete="off"></div>
-      <div class="field"><label for="bj-pin">Clave (4 a 6 números)</label><input id="bj-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+      <div class="field"><label for="bj-pin">Clave (4 a 6 números)</label><input id="bj-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
       <div id="bj-err" class="err" role="alert"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-okj>Crear y entrar</button></div></div>`;
     sh.hidden=false;
@@ -1696,7 +1716,7 @@ function pedirClave(target){
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Entrar con clave" style="max-width:420px">
     <div><div class="eyebrow">Acceso restringido</div><h3 style="font-size:26px">${target?esc(TAB_NOMBRE[target]||target)+" requiere clave":"Entrar con clave"}</h3>
     <div class="note">Cada persona entra a lo que tiene permitido en Ajustes.</div></div>
-    <div class="field"><label for="lg-pin">Clave</label><input id="lg-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div class="field"><label for="lg-pin">Clave</label><input id="lg-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
     <div id="lg-err" class="err" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-oklg>Entrar</button></div></div>`;
   sh.hidden=false;
@@ -2379,13 +2399,15 @@ function misAlistos(){
 const alMarcas=k=>{const a=alDe(k),m={...((a&&a.alisto&&a.alisto.marcas)||{})},d=AL2.draft[k]||{};for(const c in d){if(d[c]===null)delete m[c];else m[c]=d[c]}return m};
 function alLineaHtml(l,m){
   const [cod,art,cant,up,otras]=l,est=m?(m.falta?"falta":"ok"):"";
-  return `<div class="alr-l ${est}" data-alr-cod="${esc(cod)}">
-    <div class="alr-ub">${up?`<span class="alr-up">📍 ${esc(up)}<small>PRINCIPAL</small></span>`:`<span class="alr-up sin">Sin ubicación · preguntar</span>`}${(otras||[]).length?`<span class="alr-ot">También en: ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}</span>`:""}</div>
-    <div class="alr-art"><b>${esc(art||cod)}</b><span class="mono note">${esc(cod)}</span></div>
-    <div class="alr-q">× <b>${fmtCant(cant)}</b></div>
-    <div class="alr-bt">${est==="ok"?`<span class="alr-st ok">✓ Alistado</span><button type="button" class="btn small" data-alr-m="x">Deshacer</button>`
-      :est==="falta"?`<span class="alr-st falta">Faltan ${fmtCant(m.falta)}</span><button type="button" class="btn small" data-alr-m="x">Deshacer</button>`
-      :`<button type="button" class="btn primary" data-alr-m="ok">✓ Alistado</button><button type="button" class="btn danger" data-alr-m="falta">Faltante</button>`}</div></div>`;
+  return `<div class="alt-r ${est}" data-alr-cod="${esc(cod)}" role="row">
+    <div class="alt-c"><span class="alt-up${up?"":" sin"}">${up?esc(up):"Sin ubic."}</span></div>
+    <div class="alt-c alt-art"><b>${esc(art||cod)}</b></div>
+    <div class="alt-c mono alt-cod">${esc(cod)}</div>
+    <div class="alt-c alt-ot">${(otras||[]).length?`<span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:`<span class="alt-tm">—</span>`}</div>
+    <div class="alt-c alt-q"><small>×</small>${fmtCant(cant)}</div>
+    <div class="alt-c alt-bt">${est==="ok"?`<span class="alt-st ok">✓ Alistado</span><button type="button" class="alt-b des" data-alr-m="x">Deshacer</button>`
+      :est==="falta"?`<span class="alt-st falta">Faltan ${fmtCant(m.falta)}</span><button type="button" class="alt-b des" data-alr-m="x">Deshacer</button>`
+      :`<button type="button" class="alt-b ok" data-alr-m="ok">✓ Alistado</button><button type="button" class="alt-b fa" data-alr-m="falta">Faltante</button>`}</div></div>`;
 }
 function renderAlistar(){
   const root=$("#alr");if(!root)return;
@@ -2407,13 +2429,14 @@ function renderAlistar(){
   const marcas=alMarcas(k),lineas=d.l.slice().sort((x,y)=>ubicOrd(x[3],y[3])||String(x[1]).localeCompare(String(y[1])));
   const hechas=lineas.filter(x=>marcas[x[0]]).length,falt=lineas.filter(x=>marcas[x[0]]&&marcas[x[0]].falta).length;
   const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts;if(sig===AL2.sig)return;AL2.sig=sig;
-  const y=window.scrollY;
-  root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-alr-volver>← Mis proformas</button>
-      <div class="alr-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
-      <div class="alr-prog"><b>${hechas}</b> de ${lineas.length} artículos${falt?` · <span style="color:var(--bad)">${falt} con faltante</span>`:""}</div></div>
-    <div class="note">Van ordenados por estante, para recorrer la bodega en orden. Marque cada artículo.</div>
-    <div class="alr-lineas">${lineas.map(x=>alLineaHtml(x,marcas[x[0]])).join("")}</div>
-    <div class="alr-fin"><button type="button" class="btn primary big" data-alr-fin ${hechas<lineas.length?"disabled":""}>✓ Terminar alisto</button><span class="note">${hechas<lineas.length?"Marque todos los artículos para poder terminar.":"Todo marcado: toque «Terminar alisto»."}</span></div>`;
+  const y=window.scrollY,pct=lineas.length?Math.round(hechas*100/lineas.length):0;
+  root.innerHTML=`<div class="alt-top"><button type="button" class="btn small" data-alr-volver>← Mis proformas</button>
+      <div class="alt-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><div class="alt-cli">${esc(a&&a.cliente||"")}</div></div>
+      <div class="alt-prog"><b>${hechas}</b> de ${lineas.length}${falt?` · <span style="color:var(--bad)">${falt} faltante${falt==1?"":"s"}</span>`:""}<span class="alt-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>
+      <button type="button" class="alt-term" data-alr-fin ${hechas<lineas.length?"disabled":""} title="${hechas<lineas.length?"Marque todos los artículos para poder terminar":"Todo marcado"}">✓ Terminar alisto</button></div>
+    <div class="alt-tabla" role="table" aria-label="Artículos de la proforma, ordenados por estante">
+      <div class="alt-r alt-h" role="row"><div>Ubicación</div><div>Artículo</div><div>Código</div><div>También en</div><div class="alt-q">Cant.</div><div></div></div>
+      ${lineas.map(x=>alLineaHtml(x,marcas[x[0]])).join("")}</div>`;
   window.scrollTo(0,y);
 }
 async function alEnviar(){
@@ -2539,7 +2562,7 @@ function renderChequeo(){
         ${(()=>{const f=((a&&a.alisto&&a.alisto.faltantes)||[]).find(x=>x.cod===ln[0]);return f?`<div class="cq-falt">⚠ En el alisto se reportó <b>faltante de ${fmtCant(f.falta)}</b>. Escriba la cantidad de la proforma: <b>${fmtCant(ln[2])}</b>, aunque no estén todas. El ajuste lo hace otra persona.</div>`:""})()}
         <label for="cq-q" style="font-weight:700;font-size:18px">¿Cuántas unidades de este artículo hay en total?</label>
         ${document.body.classList.contains("tablet")?`<div class="cq-qw"><div class="cq-qi"><input id="cq-q" class="code" type="text" inputmode="none" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off" aria-label="Cantidad"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div><div class="cq-pad" role="group" aria-label="Teclado de números">${["1","2","3","4","5","6","7","8","9","borrar","0","⌫"].map(n=>`<button type="button" data-cq-k="${n}"${n==="borrar"?' class="t"':""}>${n==="borrar"?"Borrar":n}</button>`).join("")}</div></div>`:`<div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div>`}</div>`
-      :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" ${CQ.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-cq-tec>${CQ.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>`}
+      :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" inputmode="${CQ.teclado==="abc"?"text":CQ.teclado?"numeric":"none"}" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮">${CQ.teclado?`<button type="button" class="btn small" data-cq-tec="${CQ.teclado==="abc"?"num":"abc"}">${CQ.teclado==="abc"?"123 · Números":"ABC · Letras"}</button><button type="button" class="btn small" data-cq-tec="off">Ocultar teclado</button>`:`<button type="button" class="btn small" data-cq-tec="num">⌨️ Escribir el código</button>`}</div>`}
     ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
     </div><div class="cq-der"><div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
     <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div></div></div>`;
@@ -2632,7 +2655,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-cq-qok]")){cqGuardarCant();return}
   if(e.target.closest("[data-cq-qx]")){CQ.cod=null;CQ.sig="";renderChequeo();return}
   if((b=e.target.closest("[data-cq-cod]"))){CQ.cod=b.dataset.cqCod;CQ.msg="";CQ.sig="";renderChequeo();return}
-  if(e.target.closest("[data-cq-tec]")){CQ.teclado=!CQ.teclado;CQ.sig="";renderChequeo();return}
+  {const tb=e.target.closest("[data-cq-tec]");if(tb){const v=tb.dataset.cqTec;CQ.teclado=v==="off"?false:v;CQ.sig="";renderChequeo();if(CQ.teclado)setTimeout(()=>{const i=$("#cq-scan");if(i)try{i.blur();i.focus()}catch(x){}},60);return}}
   if(e.target.closest("[data-cq-cerrar]")){cqCerrar();return}
 });
 // La pistola escribe el código y Enter. Si el cursor no está en el cuadro, igual se recoge lo que escribe.
@@ -2700,7 +2723,7 @@ function renderRechequeo(){
       <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}</h2></div>
       <div class="alr-prog"><b>${n}</b> de ${ls.length} artículos confirmados</div></div>
     <div class="note">Escanee cada artículo con la pistola (o escriba su código). Cada artículo de esta proforma queda confirmado solo; no se puede marcar tocando la línea.</div>
-    <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" ${RC.teclado?'inputmode="text"':'inputmode="none"'} autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><button type="button" class="btn small" data-rc-tec>${RC.teclado?"Ocultar teclado":"⌨️ Escribir el código"}</button></div>
+    <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" inputmode="${RC.teclado==="abc"?"text":RC.teclado?"numeric":"none"}" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮">${RC.teclado?`<button type="button" class="btn small" data-rc-tec="${RC.teclado==="abc"?"num":"abc"}">${RC.teclado==="abc"?"123 · Números":"ABC · Letras"}</button><button type="button" class="btn small" data-rc-tec="off">Ocultar teclado</button>`:`<button type="button" class="btn small" data-rc-tec="num">⌨️ Escribir el código</button>`}</div>
     ${RC.msg?`<div class="cq-msg ${RC.ok?"ok":"bad"}">${RC.msg}</div>`:""}
     <div class="rq-lista" role="list">${ls.map(x=>{const ok=rcOk(x,m);return `<div class="rc-l sl${ok?" ok":""}" role="listitem" aria-label="${esc((x[1]||x[0])+(ok?", confirmado":", falta escanear"))}">
       <span class="rc-ck">${ok?"✓":""}</span><span class="rc-art"><b>${esc(x[1]||x[0])}</b><span class="mono note">${esc(x[0])}</span></span><span class="rc-q">× <b>${fmtCant(x[2])}</b></span></div>`}).join("")}</div>
@@ -2746,7 +2769,7 @@ document.addEventListener("click",e=>{
   let b;
   if((b=e.target.closest("[data-rc]"))){const k=b.dataset.rc;RC.sel=k;RC.msg="";RC.sig="";renderRechequeo();window.scrollTo(0,0);detCargar([k],true).then(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}});marcarInicio(k,"rechequeo");return}
   if(e.target.closest("[data-rc-volver]")){if(RC.sel)rcEnviar(RC.sel);RC.sel=null;RC.msg="";RC.sig="";renderRechequeo();return}
-  if(e.target.closest("[data-rc-tec]")){RC.teclado=!RC.teclado;RC.sig="";renderRechequeo();return}
+  {const tb=e.target.closest("[data-rc-tec]");if(tb){const v=tb.dataset.rcTec;RC.teclado=v==="off"?false:v;RC.sig="";renderRechequeo();if(RC.teclado)setTimeout(()=>{const i=$("#rc-scan");if(i)try{i.blur();i.focus()}catch(x){}},60);return}}
   if(e.target.closest("[data-rc-fin]")){rcTerminar();return}
   if((b=e.target.closest("[data-rc-imp]"))){imprimirHoja(b.dataset.rcImp,false,false);return}   // alistadores: sin precios
   if((b=e.target.closest("[data-imp-precio]"))){imprimirHoja(b.dataset.impPrecio,false,true);return}   // Dixon: con precios
@@ -3398,7 +3421,7 @@ function openRetiro(id){
     <div><div class="eyebrow">Entrega en bodega</div><h3 style="font-size:26px">${esc(o.cliente)}</h3>
     <div class="note"><span class="tag">${esc(ubicTxt(o))}</span> · proforma <span class="mono">${esc(o.proforma)}</span> · <b>${cj(o.bultos)}</b></div></div>
     <div class="field"><label for="ret-nombre">Nombre y cédula de quien retira</label><input id="ret-nombre" autocomplete="off" placeholder="Ej. Carlos Rojas · 1-1234-5678"></div>
-    <div class="field"><label for="ret-clave">Clave de quien entrega</label><input id="ret-clave" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><div class="note">Queda como responsable de esta entrega y de entregar el cobro a Contabilidad.</div></div>
+    <div class="field"><label for="ret-clave">Clave de quien entrega</label><input id="ret-clave" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"><div class="note">Queda como responsable de esta entrega y de entregar el cobro a Contabilidad.</div></div>
     <div id="ret-err" class="err" role="alert"></div>
     <div class="note">La orden pasa a Facturación y se descarga el comprobante de entrega para firmar.</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-okret>Confirmar entrega</button></div></div>`;
@@ -4059,7 +4082,7 @@ function renderCarga(){
       <h3 style="font-size:26px">Digite su clave</h3>
       <div class="note">Le aparece solo la ruta que le asignaron para contar.</div>
       <form id="cg-login" style="display:grid;gap:10px" autocomplete="off">
-        <input id="cg-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" aria-label="Clave del rutero">
+        <input id="cg-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off" placeholder="••••" aria-label="Clave del rutero">
         <div id="cg-lerr" class="err" role="alert"></div>
         <button class="btn primary" type="submit">Ver mi ruta</button>
       </form>${sesion&&cargaOtra===sesion.id?`<button type="button" class="linkbtn" data-cg-yo>Volver a ${esc(sesion.nombre)}</button>`:""}</div>`;
@@ -4599,9 +4622,9 @@ async function abrirCierreLiq(cid){
     ${avisoControlHtml(c,L)}
     ${devs.length?`<div class="note"><b>${devs.length==1?"Regresa a bodega":"Regresan a bodega"}:</b> ${devs.map(i=>`${esc(i.cliente)} (${esc(i.proforma)}${i.bultos!==undefined?", "+cj(i.bultos):""})`).join("; ")}. Quedan en su ruta para el siguiente día.</div>`:""}
     ${pideNota?`<div class="field"><label for="kf-nota">Explique la diferencia</label><textarea id="kf-nota" rows="2" style="font-size:16px">${esc(L.nota||"")}</textarea></div>`:""}
-    <div class="field"><label for="kf-ch">Clave del chofer${rut?" ("+esc(rut.nombre)+")":""}</label><input id="kf-ch" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div class="field"><label for="kf-ch">Clave del chofer${rut?" ("+esc(rut.nombre)+")":""}</label><input id="kf-ch" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
     ${papelOk?`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="kf-papel" style="width:20px;height:20px"> ${rid?"El chofer no tiene clave":"La ruta no tiene chofer asignado"}: firma en el papel</label>`:""}
-    <div class="field"><label for="kf-co">Clave de Contabilidad</label><input id="kf-co" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div class="field"><label for="kf-co">Clave de Contabilidad</label><input id="kf-co" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
     <div id="kf-err" class="err" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-kfok>Cerrar ruta</button></div></div>`;
   sh.hidden=false;
@@ -5052,7 +5075,7 @@ function pantallaEntrada(msg){
     el.innerHTML=`<form class="gl-box" autocomplete="off"><img src="${LOGO_SRC}" alt="Grupo IMPOHOGAR"><h1>Despacho y Rutas</h1>
       <div class="note" style="text-align:center">Primera vez: cree la clave del administrador. Tendrá todos los permisos; después agrega a las demás personas en Ajustes.</div>
       <div class="field"><label for="bj-name">Nombre del administrador</label><input id="bj-name" autocomplete="off"></div>
-      <div class="field"><label for="bj-pin">Clave (4 a 6 números)</label><input id="bj-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+      <div class="field"><label for="bj-pin">Clave (4 a 6 números)</label><input id="bj-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
       <div id="bj-err" class="err" role="alert"></div>
       <button class="btn primary" type="submit" data-okj>Crear y entrar</button></form>`;
     el.querySelector("form").onsubmit=async ev=>{ev.preventDefault();
@@ -5067,7 +5090,7 @@ function pantallaEntrada(msg){
   el.innerHTML=`<form class="gl-box" autocomplete="off"><img src="${LOGO_SRC}" alt="Grupo IMPOHOGAR"><h1>Despacho y Rutas</h1>
     <div class="note" style="text-align:center">Digite su clave. Le aparecen solo los módulos que tiene asignados.</div>
     ${msg?`<div class="note" id="en-msg" style="text-align:center;font-weight:600">${esc(msg)}</div>`:""}
-    <div class="field"><label for="en-pin">Clave</label><input id="en-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>
+    <div class="field"><label for="en-pin">Clave</label><input id="en-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off" placeholder="••••"></div>
     <div class="err" id="en-err" role="alert"></div>
     <button class="btn primary" type="submit" id="en-ok">Entrar</button></form>`;
   el.querySelector("form").onsubmit=ev=>{ev.preventDefault();
@@ -8095,7 +8118,7 @@ async function abrirCierreBodega(c0){
     <div class="note">${c.items.length} factura${c.items.length==1?"":"s"} en este cierre${quedan?` · ${quedan} queda${quedan==1?"":"n"} para después`:""} · cobrado ${colon(t.cobradoTotal)} · entregaron ${colon(t.recibido)} en efectivo de ${colon(t.esperado)}${t.falta?` · quedó sin cobrar ${colon(t.falta)}`:""}</div>
     ${avisoControlHtml(c,L)}
     ${pideNota?`<div class="field"><label for="kf-nota">Explique la diferencia</label><textarea id="kf-nota" rows="2" style="font-size:16px">${esc(L.nota||"")}</textarea></div>`:""}
-    <div class="field"><label for="kf-co">Clave de Contabilidad</label><input id="kf-co" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div class="field"><label for="kf-co">Clave de Contabilidad</label><input id="kf-co" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>
     <div id="kf-err" class="err" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-kfok>Cerrar</button></div></div>`;
   sh.hidden=false;
@@ -8211,7 +8234,7 @@ function abrirFactBodega(opt){
         <span class="seg fb-formas" role="group" aria-label="Forma de pago">${FB_FORMAS.map(([v,t])=>`<button type="button" data-fb-forma="${v}" aria-pressed="${st.forma===v}">${t}</button>`).join("")}</span>
         ${st.forma==="efectivo"?"":`<input class="kin" id="fb-ref" value="${esc(st.ref)}" placeholder="N.º de comprobante" autocomplete="off" style="max-width:260px">`}</div>`:`<div class="note">${os.some(o=>st.sel[o.id]&&yaPago(o)&&st.cond[o.id]!=="credito")?"Ya está cancelado (pagó antes): no se cobra ahora.":"Todo es a crédito: queda en Saldos de clientes, no se cobra ahora."}</div>`}
       <div class="field"><label for="fb-ret">Nombre y cédula de quien retira</label><input id="fb-ret" value="${esc(ret?ret.retira||"":st.retira||"")}" autocomplete="off" placeholder="Ej. Carlos Rojas · 1-1234-5678"></div>
-      <div class="field"><label for="fb-clave">Clave de quien factura y entrega</label><input id="fb-clave" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><div class="note">Queda como responsable de la entrega y de entregar el cobro a Contabilidad.</div></div>
+      <div class="field"><label for="fb-clave">Clave de quien factura y entrega</label><input id="fb-clave" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"><div class="note">Queda como responsable de la entrega y de entregar el cobro a Contabilidad.</div></div>
       <div id="fb-err" class="err" role="alert"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-fb-ok>Facturar y entregar</button></div></div>`;
     sh.hidden=false};
@@ -9619,7 +9642,7 @@ function pedirFirma(dep,accion){
     const perm=DEP_PERM[dep]||dep;const hay=personas().some(x=>tiene(x,perm));
     sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Autorizar con clave" style="max-width:440px;border-top:8px solid var(--ink)">
       <div><div class="eyebrow">Autorización · ${DEP_NOMBRE[dep]}</div><h3 style="font-size:24px">Firme con su clave</h3><div class="note">${esc(accion)}</div></div>
-      ${hay?`<div class="field"><label for="fm-pin">Clave de quien autoriza</label><input id="fm-pin" class="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`
+      ${hay?`<div class="field"><label for="fm-pin">Clave de quien autoriza</label><input id="fm-pin" class="code" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off"></div>`
         :`<div class="err">Nadie tiene permiso para autorizar ${DEP_NOMBRE[dep]}. Márquelo en Ajustes → Personas, claves y permisos.</div>`}
       <div id="fm-err" class="err" role="alert"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Cancelar</button>${hay?`<button class="btn primary" data-fmok>Autorizar</button>`:""}</div></div>`;
@@ -10289,9 +10312,9 @@ function gasPantallaCodigo(msg){
   el.innerHTML=`<form class="ca-card" autocomplete="off"><div class="ca-izq"><img src="${LOGO_SRC}" alt="Grupo IMPOHOGAR"><b>Despacho y Rutas</b><i></i></div><div class="ca-div"></div>
     <div class="ca-der"><h1>Control de acceso <span aria-hidden="true">🔒</span></h1>
     <div class="ca-box">
-      <label for="ca-cod">Código:</label><input id="ca-cod" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required>
+      <label for="ca-cod">Código:</label><input id="ca-cod" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="4" autocomplete="off" required>
       <label>Usuario:</label><div class="ca-nom vacio" id="ca-nom" aria-live="polite">Se llena solo</div>
-      <label for="ca-pin">Clave:</label><input id="ca-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+      <label for="ca-pin">Clave:</label><input id="ca-pin" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off" required>
     </div>
     <button class="btn primary" type="submit" id="ca-ok" style="min-height:50px;font-size:18px">Entrar</button>
     <div class="err" id="ca-err" role="alert">${esc(msg||"")}</div><div id="ca-bloq"></div>
