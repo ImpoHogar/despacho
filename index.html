@@ -2940,7 +2940,7 @@ document.addEventListener("submit",e=>{
 
 // (Luis, 15 dic 2026) Perfumería: las proformas nuevas solo le salen a Dixon cuando Ventas las registra. Bodega entra sola.
 // Lo que ya estaba antes del cambio se queda como estaba.
-const VEN_REQ_DESDE="20261215 10:50:00";   // proformas hechas en Interakzion desde el 15 dic 2026, 10:50 a. m.
+const VEN_REQ_DESDE="20261215 13:40:00";   // proformas hechas en Interakzion desde el 15 dic 2026, 1:40 p. m. (antes de eso se ven todas)
 function alFaltaVentas(x){
   if(x.d!=="P"||String(x.e||"").trim()!=="Proformado"||(String(x.f||"")+" "+String(x.h||"00:00:00").slice(0,8))<VEN_REQ_DESDE)return false;
   if(sinPrisa(iaCod(x)))return false;   // Colaboradores: no van en ruta
