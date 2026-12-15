@@ -5389,6 +5389,9 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}.al-kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.al-kpi b{display:block;font-size:26px;margin:4px 0 2px}
 .al-tab{width:100%;border-collapse:collapse;font-size:14px}.al-tab th,.al-tab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.al-tab .num{text-align:right;white-space:nowrap}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
+.al-cli-h.timb,.al-card .al-cli-h.timb{background:#6f2dbd;color:#fff;border-color:#4c1d95}.al-cli-h.timb .al-timb{background:#fff;color:#6f2dbd}.al-cli-h.timb .al-dep{box-shadow:0 0 0 1.5px #fff}
+.al-chip.timb,.al-card .al-chip.timb,.al-chip.timb.f-listo{background:#6f2dbd;color:#fff;border:2px solid #4c1d95}.al-chip.timb .al-dep{box-shadow:0 0 0 1.5px #fff}.al-timb{font:800 11px/1 system-ui;letter-spacing:.04em;border-radius:5px;padding:3px 6px;background:#6f2dbd;color:#fff;white-space:nowrap}.al-chip.timb .al-timb{background:#fff;color:#6f2dbd}.al-pri.timb{border-left:6px solid #6f2dbd}
+.rt-timb{display:flex;gap:8px;flex-wrap:wrap}.rt-timb.falta,.ap-timb.falta{outline:3px solid var(--bad);outline-offset:3px;border-radius:8px}.ap-timb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .al-chip.rey,.al-card.rojo .al-chip.rey{background:#ffd43b;color:#e03131;border:2px solid #f59f00}.al-chip.rey .al-ic{font-size:20px;line-height:1}.al-logo{width:28px;height:28px;display:block;flex:none}.al-chip.walmart,.al-card.rojo .al-chip.walmart{background:#0053e2;color:#fff;border:2px solid #0053e2}.al-chip.walmart .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.automercado,.al-card.rojo .al-chip.automercado{background:#00a652;color:#fff;border:2px solid #00a652}.al-chip.automercado .al-dep{box-shadow:0 0 0 1.5px #fff}.al-logo.ancho{width:auto;height:22px}.al-chip.aliss,.al-card.rojo .al-chip.aliss{background:#e9082a;color:#fff;border:2px solid #e9082a}.al-chip.aliss .al-dep{box-shadow:0 0 0 1.5px #fff}.al-chip.moi,.al-card.rojo .al-chip.moi{background:#fff;color:#a11e24;border:2px solid #a11e24}.al-chip.ekono,.al-card.rojo .al-chip.ekono{background:#000;color:#fff;border:2px solid #000}.al-chip.ekono .al-dep{box-shadow:0 0 0 1.5px #fff}
 .al-card{min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:7px solid #94a3b8;border-radius:12px;padding:14px}
 .al-card.rojo{border-left-color:#e03131;box-shadow:inset 0 0 0 999px rgba(224,49,49,.07)}.al-card.amar{border-left-color:#f59f00}.al-card.gris{border-left-color:#94a3b8}
@@ -5622,6 +5625,7 @@ body.tablet .note{font-size:16px}
               <button type="button" data-timb="1" aria-pressed="false">Timbrado</button>
               <button type="button" data-timb="0" aria-pressed="false">No timbrado</button>
             </div>
+            <div class="note" id="rx-timb-av" aria-live="polite"></div>
           </div>
           <div class="row2">
             <div class="field">
@@ -6715,6 +6719,7 @@ function iaAplicar(elegido){
   const box=$("#rx-ia");if(!box)return;
   const num=$("#rx-prof").value.trim().replace(/^0+/,"");
   rxIA=null;
+  if(rxTimbVen){if(rxTimb===rxTimbVen.v)rxTimb=null;rxTimbVen=null;pintarTimb();rxTimbAviso()}
   if(!gas||!num||IA.off){box.innerHTML="";return}
   if(!IA.t){box.innerHTML=`<span class="note">Buscando en Interakzion…</span>`;iaRefrescar(true);return}
   const hits=IA.p[num]||[];
@@ -6722,6 +6727,11 @@ function iaAplicar(elegido){
   const x=hits.length===1?hits[0]:(elegido?hits.find(h=>h.d===elegido):null);
   if(!x){box.innerHTML=`<span class="note">Esa proforma existe en los dos sistemas. ¿De cuál es?</span> `+hits.map(h=>`<button type="button" class="btn small" data-ia-dep="${h.d}">${iaDep(h)} · ${esc(h.nm)}</button>`).join(" ");return}
   rxIA=x;try{rxDupRevisar()}catch(e){}
+  {const ap=(S.aprob||{})[x.d+"_"+String(x.n).replace(/^0+/,"")],ve=ap&&ap.ventas;
+    const vt=ve&&typeof ve.timbrado==="boolean"?{v:ve.timbrado,por:ve.por||""}:null;
+    const antes=rxTimbVen;rxTimbVen=vt;
+    if(vt&&(rxTimb===null||(antes&&rxTimb===antes.v))){rxTimb=vt.v;pintarTimb()}
+    rxTimbAviso()}
   const cl=iaCliente(x),nombre=cl?cl.nombre:x.nm,inp=$("#rx-cli"),actual=inp.value.trim();
   if(!actual||actual===rxIAauto){
     inp.value=nombre;rxIAauto=nombre;
@@ -6794,10 +6804,10 @@ function alGruposHtml(i,ahora,chip){
   return gs.map(g=>{const x0=g.l[0],esp=x0.esp,id=i.k+"|"+g.k,ab=AL_ABIERTOS.has(id);
     const nom=esp?esp.nombre:(x0.cliN||x0.nm||"Sin nombre"),n=g.l.length;
     const ds=[...new Set(g.l.map(x=>x.d))].sort().map(d=>`<b class="al-dep ${d==="P"?"p":"b"}">${d}</b>`).join("");
-    const nen=g.l.filter(x=>x.fase==="en").length,nli=g.l.filter(x=>x.fase==="listo").length,atr=Math.max(0,...g.l.map(x=>x.hab||0));
-    return `<div class="al-cli${ab?" open":""}"><button type="button" class="al-cli-h${esp?" "+esp.cls:""}" data-alc="${esc(id)}" aria-expanded="${ab}">
+    const nen=g.l.filter(x=>x.fase==="en").length,nli=g.l.filter(x=>x.fase==="listo").length,atr=Math.max(0,...g.l.map(x=>x.hab||0)),nti=g.l.filter(x=>x.timb).length;
+    return `<div class="al-cli${ab?" open":""}"><button type="button" class="al-cli-h${esp?" "+esp.cls:nti?" timb":""}" data-alc="${esc(id)}" aria-expanded="${ab}">
       <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
-      <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
+      <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nti?`<b class="al-timb" title="Ventas indicó que es timbrado">TIMBRADO${nti<n?" "+nti+"/"+n:""}</b>`:""}${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
         return (ok?`<span class="al-ce ok" title="Autorizadas por Contabilidad">✓ ${ok}</span>`:"")+(pe?`<span class="al-ce pe" title="Por aprobar en Contabilidad: Dixon no las ve">⏳ ${pe}</span>`:"")+(rt?`<span class="al-ce rt" title="Retenidas por Contabilidad: Dixon no las ve">✕ ${rt}</span>`:"")})():""}</button>
       <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
@@ -6867,7 +6877,7 @@ function alPrioHtml(i,ahora){
   const fila=x=>{const urg=x.prio.tipo==="urg",ms=urg?0:x.lim-ahora;
     const nivel=urg||ms<3600e3?"r":ms<7200e3?"n":"a";
     const cuando=urg?`Urgente · pedido ${fmtHora(x.prio.ts||x.ven.ts||ahora)}`:`${prioTxt(x.prio).replace("🕓 ","")} · <b>${prioFalta(ms)}</b>`;
-    return `<div class="al-pri ${x.fase?"f-"+x.fase:nivel}${x.esp?" "+x.esp.cls:""}"><div class="al-pri-n">${x.esp&&x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:""}<b class="mono">${esc(x.n)}</b><b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b></div>
+    return `<div class="al-pri ${x.fase?"f-"+x.fase:nivel}${x.esp?" "+x.esp.cls:""}${x.timb?" timb":""}"><div class="al-pri-n">${x.esp&&x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:""}<b class="mono">${esc(x.n)}</b><b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb">TIMBRADO</b>`:""}</div>
       <div class="al-pri-t"><div><b>${esc(x.cli?x.cli.nombre:x.nm||"")}</b> <span class="note">· ${esc(x.rutaN)}</span></div>
       <div class="al-pri-c">${urg?"🚨 ":"🕓 "}${cuando}</div>${x.fase?`<div>${alFaseHtml(x,ahora)}</div>`:""}${x.ven&&x.ven.nota?`<div class="note">${esc(x.ven.nota)}</div>`:""}<div class="note">Lo pidió ${esc(x.ven&&x.ven.por||"Ventas")}</div></div>
       <div class="al-pri-v">${alAsigHtml(x)}${x.fase?"":x.visto?`<span class="note">👀 Visto · ${esc(fmtHora(x.visto.ts))}</span>`:`<button type="button" class="btn small primary" data-al-visto="${esc(x.d+"_"+x.n)}">👀 Visto</button>`}</div></div>`};
@@ -7507,7 +7517,7 @@ function renderAlisto(){
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
     const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
-    const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";
+    const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";y.timb=!!(ap&&ap.ventas&&ap.ventas.timbrado===true);
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
   let items=Object.keys(grupos).map(k=>{if(k==="_col")return {k,col:true,r:null,retiro:false,px:null,pf:alOrdenCli(grupos[k])};const r=k==="_"?null:rutaById(k);
@@ -7537,7 +7547,7 @@ function renderAlisto(){
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
@@ -7547,9 +7557,14 @@ function renderAlisto(){
 document.addEventListener("change",e=>{const c=e.target.closest("[data-al-ns]");if(!c)return;const ns=new Set(alNoSale());c.checked?ns.add(c.dataset.alNs):ns.delete(c.dataset.alNs);lsSet("despacho.alisto.nosale",JSON.stringify({f:alHoy(),r:[...ns]}));renderAlisto()});
 setInterval(()=>{if(tab==="alisto"){iaRefrescar();renderAlisto()}},20000);
 
-let rxTimb=null;
+let rxTimb=null,rxTimbVen=null;   // rxTimbVen: lo que marcó Ventas para esta proforma (si lo marcó)
+function rxTimbAviso(){const a=$("#rx-timb-av");if(!a)return;
+  if(rxTimbVen===null){a.textContent="";a.style.color="";return}
+  const t=rxTimbVen.v?"timbrado":"no timbrado";
+  if(rxTimb===rxTimbVen.v){a.textContent=`✓ Ventas lo marcó como ${t}${rxTimbVen.por?" ("+rxTimbVen.por+")":""}. Revise que coincida.`;a.style.color=""}
+  else{a.textContent=`⚠ Ventas lo marcó como ${t.toUpperCase()}${rxTimbVen.por?" ("+rxTimbVen.por+")":""}. Revise el pedido antes de registrarlo.`;a.style.color="var(--bad)"}}
 const pintarTimb=()=>{const g=$("#rx-timb");if(!g)return;g.querySelectorAll("[data-timb]").forEach(b=>b.setAttribute("aria-pressed",String(rxTimb!==null&&String(+rxTimb)===b.dataset.timb)));if(rxTimb!==null)g.classList.remove("falta")};
-$("#rx-timb").addEventListener("click",e=>{const b=e.target.closest("[data-timb]");if(!b)return;rxTimb=b.dataset.timb==="1";pintarTimb();const er=$("#rx-err");if(er&&/timbrado/.test(er.textContent))er.textContent=""});
+$("#rx-timb").addEventListener("click",e=>{const b=e.target.closest("[data-timb]");if(!b)return;rxTimb=b.dataset.timb==="1";pintarTimb();rxTimbAviso();const er=$("#rx-err");if(er&&/timbrado/.test(er.textContent))er.textContent=""});
 const timbTag=o=>o&&o.timbrado===true?'<span class="tg-timb">Timbrado</span>':o&&o.timbrado===false?'<span class="tg-notimb">No timbrado</span>':"";
 $("#rxform").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -7608,7 +7623,7 @@ let rxPorConfirmar=null;
 /* Recibir en blanco para el siguiente pedido: formulario, ruta, cajas en 0, timbrado, clave y el recuadro de ubicación. */
 function rxLimpiar(){
   ["rx-prof","rx-cli","rx-newcod","rx-ubic","rx-pin"].forEach(i=>{const el=$("#"+i);if(el)el.value=""});$("#rx-bul").value=0;
-  rxRuta=null;rxRutaMan=false;rxTimb=null;rxJunto=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";
+  rxRuta=null;rxRutaMan=false;rxTimb=null;rxTimbVen=null;rxJunto=null;pintarTimb();rxTimbAviso();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";
   const er=$("#rx-err");if(er)er.textContent="";const g=$("#rx-timb");if(g)g.classList.remove("falta");
   clearTimeout(rxCjT);ultimaOrden=null;
   const el=$("#rx-result");el.classList.remove("on");el.style.removeProperty("--rc");
@@ -13621,8 +13636,9 @@ function apRow(it){
   const fh=it.f?`${it.f.slice(6,8)}/${it.f.slice(4,6)}${it.h?" "+esc(it.h.slice(0,5)):""}`:"";
   const ven=puedeDet(it.dep)?`<input class="ap-vnota" data-k="${esc(it.k)}" value="${esc(v&&v.nota||"")}" placeholder="Ej.: Sale el miércoles 25.11.26" maxlength="200" aria-label="Detalle de Ventas para la proforma ${esc(it.n)}">
       <label class="note" style="display:flex;gap:6px;align-items:center">Sale desde <input type="date" class="ap-vfecha" data-k="${esc(it.k)}" value="${esc(v&&v.fecha||"")}"></label>
+      ${it.dep==="P"?`<div class="ap-timb" data-k="${esc(it.k)}" role="group" aria-label="¿Timbrado? (obligatorio)"><span class="note">¿Timbrado? <b style="color:var(--bad)">*</b></span>${[["1","Timbrado","#6f2dbd"],["0","No timbrado","var(--ink)"]].map(([t,l,c])=>`<button type="button" class="chip" style="--c:${c}" data-apt="${t}" aria-pressed="${!!v&&typeof v.timbrado==="boolean"&&String(+v.timbrado)===t}">${l}</button>`).join("")}</div>`:""}
       ${v&&v.por?`<div class="note">${esc(v.por)} · ${v.ts?fmtFecha(v.ts):""}</div>`:""}`
-    :v?`<div><b>${esc(v.nota||"")}</b>${v.fecha?` <span class="kc pend">Sale desde ${esc(v.fecha.split("-").reverse().join("/"))}</span>`:""}</div><div class="note">${esc(v.por||"")}${v.ts?" · "+fmtFecha(v.ts):""}</div>`
+    :v?`<div><b>${esc(v.nota||"")}</b>${v.fecha?` <span class="kc pend">Sale desde ${esc(v.fecha.split("-").reverse().join("/"))}</span>`:""}${v.timbrado===true?` <b class="al-timb">TIMBRADO</b>`:v.timbrado===false?` <span class="kc mut">No timbrado</span>`:""}</div><div class="note">${esc(v.por||"")}${v.ts?" · "+fmtFecha(v.ts):""}</div>`
     :`<div class="note">Ventas no ha puesto detalle.</div>`;
   let con="";
   if(vc){
@@ -13659,10 +13675,14 @@ async function apGuardarVentas(k){
   const n=$(`.ap-vnota[data-k="${CSS.escape(k)}"]`),f=$(`.ap-vfecha[data-k="${CSS.escape(k)}"]`);if(!n)return;
   const nota=n.value.trim(),fecha=f?f.value:"";
   const it=apCache.get(k),prev=it&&it.ven;
-  if(prev&&(prev.nota||"")===nota&&(prev.fecha||"")===fecha)return;
+  const g=$(`.ap-timb[data-k="${CSS.escape(k)}"]`),tb=g&&g.querySelector("[data-apt][aria-pressed=true]");
+  const timbrado=tb?tb.dataset.apt==="1":(prev&&typeof prev.timbrado==="boolean"?prev.timbrado:undefined);
+  if(prev&&(prev.nota||"")===nota&&(prev.fecha||"")===fecha&&prev.timbrado===timbrado)return;
   if(!prev&&!nota&&!fecha)return;
+  // Timbrado obligatorio para Perfumería (Luis, 15 dic 2026): sin eso no se registra el detalle
+  if(g&&(nota||fecha)&&timbrado===undefined){toast("Indique si el pedido es timbrado o no timbrado");g.classList.add("falta");return}
   const leida=!fecha&&nota?fechaTexto(nota,Date.now()):null,fecha2=leida?leida.f:fecha;
-  try{await apGuardar(k,"ventas",{nota,fecha:fecha2,...apFirma()});toast(nota||fecha?"Detalle guardado"+(leida?` · fecha de salida: ${fechaLarga(leida.f)} (leída del detalle)`:""):"Detalle quitado")}catch(x){fail(x)}
+  try{await apGuardar(k,"ventas",{nota,fecha:fecha2,...(timbrado===undefined?{}:{timbrado}),...apFirma()});toast(nota||fecha?"Detalle guardado"+(leida?` · fecha de salida: ${fechaLarga(leida.f)} (leída del detalle)`:""):"Detalle quitado")}catch(x){fail(x)}
 }
 function apRetener(k){
   const it=apCache.get(k);if(!it)return;const sh=$("#sheet");
@@ -13693,6 +13713,7 @@ function apRetener(k){
     const t=e.target;let b;
     if((b=t.closest("[data-av]"))){apVista=b.dataset.av;if(apVista!=="conta"&&liqT&&liqCid)liqGuardar(liqCid);renderAprobar();if(apVista==="conta"){kaRepintar()}return}
     if((b=t.closest("[data-apret]"))){apRetener(b.dataset.apret);return}
+    if((b=t.closest("[data-apt]"))){const g=b.closest(".ap-timb");g.querySelectorAll("[data-apt]").forEach(z=>z.setAttribute("aria-pressed",String(z===b)));g.classList.remove("falta");apGuardarVentas(g.dataset.k);return}
     try{
       if((b=t.closest("[data-apc]"))){const [est,k]=b.dataset.apc.split("|");b.disabled=true;
         await apGuardar(k,"conta",{estado:est,motivo:"",...apFirma()});toast(est==="ok"?"Autorizado para despacho":"Queda pendiente de Contabilidad");return}
@@ -13870,6 +13891,7 @@ function rtPintarSel(){
       <div class="field" style="flex:1;min-width:220px"><label for="rt-nota">Detalle para despacho</label><input id="rt-nota" maxlength="200" value="${esc(v.nota||"")}" placeholder="Ej.: Martes ruta Cartago · Encomienda · Entregar en la casa de ella"></div>
       <div class="field"><label for="rt-fecha">Sale desde (opcional)</label><input id="rt-fecha" type="date" value="${esc(v.fecha||"")}"></div>
     </div>
+    ${dep==="P"?`<div class="field"><label id="rt-timb-l">¿El pedido es timbrado? <span class="note">(obligatorio)</span></label><div class="rt-timb" id="rt-timb" role="group" aria-labelledby="rt-timb-l">${[["1","Timbrado","#6f2dbd"],["0","No timbrado","var(--ink)"]].map(([t,l,c])=>`<button type="button" class="chip" style="--c:${c}" data-rtt="${t}" aria-pressed="${typeof v.timbrado==="boolean"&&String(+v.timbrado)===t}">${l}</button>`).join("")}</div></div>`:""}
     <div class="field rt-prio" ${PRIO_ON?"":"hidden"}><label>Prioridad de alisto</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${[["","Normal"],["hora","🕓 Para una hora"],["urg","🚨 Urgente"]].map(([t,l])=>`<button type="button" class="chip" style="--c:${t==="urg"?"var(--bad)":t==="hora"?"#f59f00":"var(--ink)"}" data-rtp="${t}" aria-pressed="${((v.prio&&v.prio.tipo)||"")===t}">${l}</button>`).join("")}
       <span id="rt-ph" ${v.prio&&v.prio.tipo==="hora"?"":"hidden"}>${hora12Html("rt-phora",v.prio&&v.prio.hora||"16:00")} <input id="rt-pfecha" type="date" value="${esc(v.prio&&v.prio.fecha||ymd(Date.now()))}" aria-label="Día en que lo necesitan"></span>
@@ -13990,11 +14012,16 @@ async function rtGuardarSel(){
   const prioNueva=!!(prio&&(!vAnt||vAnt.ts!==prio.ts));
   if(!pf.length){toast("Marque al menos una proforma");return}
   if(!nota&&!fecha&&!prio){toast("Escriba el detalle para despacho");$("#rt-nota").focus();return}
+  // Timbrado obligatorio para Perfumería (Luis, 15 dic 2026): sin eso no se registra
+  let timbrado;
+  if(dep==="P"){const tb=$("#rt-sel [data-rtt][aria-pressed=true]");
+    if(!tb){toast("Indique si el pedido es timbrado o no timbrado");const g=$("#rt-timb");if(g){g.classList.add("falta");g.scrollIntoView({block:"center",behavior:"smooth"});g.querySelector("button").focus()}return}
+    timbrado=tb.dataset.rtt==="1"}
   let fecha2=fecha,avFecha="";const leida=fechaTexto(nota,Date.now());
   if(leida&&!fecha){fecha2=leida.f;avFecha=` · fecha de salida: ${fechaLarga(leida.f)} (leída del detalle)`}
   else if(leida&&fecha&&leida.f!==fecha&&!confirm(`El detalle dice «${leida.t}» (${fechaLarga(leida.f)}), pero la fecha escogida es ${fechaLarga(fecha)}.\n\n¿Guardar así de todas formas?`)){$("#rt-fecha").focus();return}
   rtDisponibles();const it0=apCache.get(pf[0])||rtCache.get(pf[0]);
-  const ven={nota,fecha:fecha2,prio,...apFirma()};
+  const ven={nota,fecha:fecha2,prio,...(timbrado===undefined?{}:{timbrado}),...apFirma()};
   const id=act?act.id:`C_${dep}_${String(cod).replace(/[^\w-]/g,"")}_${Date.now().toString(36)}`;
   const quitar=act?(act.x.pf||[]).filter(k=>!pf.includes(k)&&(apCache.has(k)||rtCache.has(k))):[];
   try{
@@ -14065,6 +14092,7 @@ async function rtMarcar(keys,sale){
     if((b=t.closest("[data-rtc]"))){const [dep,cod]=b.dataset.rtc.split("|");rtSel={dep,cod};$("#rt-sug").innerHTML="";rtPintarSel();$("#rt-sel").scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>{const n=$("#rt-nota");if(n)n.focus()},50);return}
     if(t.closest("[data-rtx]")){rtSel=null;rtPintarSel();return}
     if(t.closest("[data-rtsave]")){rtGuardarSel();return}
+    if((b=t.closest("[data-rtt]"))){const g=$("#rt-timb");g.querySelectorAll("[data-rtt]").forEach(z=>z.setAttribute("aria-pressed",String(z===b)));g.classList.remove("falta");return}
     if((b=t.closest("[data-rtp]"))){$("#rt-sel").querySelectorAll("[data-rtp]").forEach(z=>z.setAttribute("aria-pressed",String(z===b)));const ph=$("#rt-ph");if(ph)ph.hidden=b.dataset.rtp!=="hora";return}
     if((b=t.closest("[data-rtf]"))){rtFiltro=b.dataset.rtf;renderRuta();return}
     if((b=t.closest("[data-rtr]"))){rtRetener(b.dataset.rtr);return}
@@ -15259,17 +15287,20 @@ const FAQ={
   ["¿Cuánto efectivo entrego al final?","Toque <b>Terminé la ruta</b>: le dice exactamente cuánto efectivo entregar en Contabilidad. Lo pagado con SINPE, datáfono, transferencia o a crédito no se entrega en efectivo."],
   ["No me aparece mi ruta","Solo ve las rutas en las que Carlos lo escogió como chofer. Pídale a Carlos que revise a quién le asignó la ruta."]],
  recibir:[
-  ["No me deja registrar","Revise que marcó <b>timbrado</b> o <b>no timbrado</b> (es obligatorio), que puso las cajas y que digitó su clave."],
+  ["Ya sale marcado timbrado o no timbrado","Lo marcó Ventas. Revise que coincida con el pedido; si no, márquelo bien y sale un aviso en rojo para que lo revise."],
+   ["No me deja registrar","Revise que marcó <b>timbrado</b> o <b>no timbrado</b> (es obligatorio), que puso las cajas y que digitó su clave."],
   ["Dice que la proforma ya está registrada","Alguien ya la registró, y le dice en qué estante está. No la registre otra vez."],
   ["El cliente no se llena solo","Revise el número de la proforma. Si está bien y es nueva, espere un minuto: los datos de Interakzion llegan solos cada minuto."],
   ["Me dice que la clave no es correcta","Escríbala otra vez con calma. Si no la recuerda, pídale a Luis Emilio que le asigne una nueva."],
   ["Me equivoqué en las cajas o en el timbrado","Avísele a Carlos de inmediato, antes de que la ruta salga."]],
  alisto:[
-  ["Arriba dice «Interakzion sin actualizar»","La computadora que manda los datos de Interakzion no se ha comunicado. Avísele a Luis Emilio. Mientras tanto la lista puede estar atrasada."],
+  ["Una proforma sale en morado con la palabra TIMBRADO","Ventas indicó que el pedido es timbrado. Si el cliente tiene su propio color (El Rey, Walmart…), conserva su color y solo lleva la etiqueta TIMBRADO."],
+   ["Arriba dice «Interakzion sin actualizar»","La computadora que manda los datos de Interakzion no se ha comunicado. Avísele a Luis Emilio. Mientras tanto la lista puede estar atrasada."],
   ["Ya se alistó una proforma y sigue en la lista","Sale sola cuando un alistador la registra en Recibir. Mientras tanto se ve punteada (alistando) o verde (lista, falta registrar)."],
   ["El reporte dice «sin dato» en un pedido","Ese pedido se registró sin que la herramienta viera su paso por «En Alisto» (por ejemplo, si pasó y se registró en menos de un minuto)."]],
  ventas:[
-  ["No encuentro al cliente o la proforma","Búsquelo por nombre, número de cliente o número de proforma. Si la proforma es recién hecha, espere un minuto. Usted solo ve los clientes de su departamento (Perfumería o Bodega)."],
+  ["No me deja agregar a Ruta (Perfumería)","Marque si el pedido es <b>Timbrado</b> o <b>No timbrado</b>: es obligatorio. Lo que marque le sale al alistador en Recibir, y los timbrados le salen a Dixon en morado con la palabra TIMBRADO."],
+   ["No encuentro al cliente o la proforma","Búsquelo por nombre, número de cliente o número de proforma. Si la proforma es recién hecha, espere un minuto. Usted solo ve los clientes de su departamento (Perfumería o Bodega)."],
   ["El cliente cambió el día de entrega","Toque <b>Editar detalle o proformas</b> y cambie «Sale desde». Con una fecha futura, Logística no lo puede sacar antes."],
   ["El cliente agregó otra proforma","Toque <b>Editar detalle o proformas</b> y márquela."],
   ["Un pedido regresó sin entregar","Llame al cliente, acuerden el nuevo día y actualice el detalle con <b>Editar detalle o proformas</b>."]],
