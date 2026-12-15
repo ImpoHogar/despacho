@@ -811,6 +811,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-chip.c-ok{outline:2px solid #22c55e;outline-offset:1px}.al-chip.c-pend{outline:2px dashed #d4a017;outline-offset:1px;opacity:.85}.al-chip.c-pend::before{content:"⏳";margin-right:3px}.al-chip.c-ret{outline:2px solid var(--bad);outline-offset:1px;opacity:.75}.al-chip.c-ret::before{content:"✕";margin-right:3px;color:var(--bad)}
 .al-asig.espera{border-style:solid;border-color:var(--t-warn-b,#e3b341);color:var(--t-warn-i,#8a5a00);background:var(--t-warn,#fff5d6)}.al-asig.ret{border-style:solid;border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
 .al-asig.asig{border-style:solid;border-color:var(--t-info-b);color:var(--t-info-i);background:var(--t-info)}.al-asig.ok{border-style:solid;border-color:var(--t-ok-b);color:var(--t-ok-i);background:var(--t-ok)}
+.al-asig.est{cursor:default}.al-asig.en{border-style:solid;border-color:#9775fa;color:#5f3dc4;background:rgba(112,72,232,.10)}.al-sinven{font:800 11px/1 system-ui;border-radius:5px;padding:3px 6px;background:#fff3bf;color:#8a5a00;border:1px dashed #f59f00;white-space:nowrap}
 .al-asig:hover{filter:brightness(.96)}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .alr-lista{display:grid;gap:10px}
@@ -2177,7 +2178,7 @@ function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.t
   const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
   // Según el alisto y chequeo registrados en Interakzion (quién y cuántos minutos), aunque no se haya usado la tablet
   const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${nomIa(ax[6])||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${nomIa(ax[7])}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
-  return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">🧺 ${x.e==="Chequeo"&&x.eIa?"Por chequear":"Alistando"}${t}</span>`}
+  return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">${String(x.e||"").trim()==="En Chequeo"?"🔎 En chequeo":x.e==="Chequeo"&&x.eIa?"🧺 Por chequear":"🧺 Alistando"}${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */
 const alCliKey=x=>x.esp?"*"+x.esp.nombre:(String(x.nm||"").trim().toUpperCase().replace(/\s+/g," ")||iaCod(x)||("_"+x.d+x.n));
@@ -2318,9 +2319,25 @@ let alBeepCtx=null;
 function alBeep(bien){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.webkitAudioContext)();const o=alBeepCtx.createOscillator(),g=alBeepCtx.createGain();o.frequency.value=bien?880:220;o.type=bien?"sine":"square";g.gain.value=.15;o.connect(g);g.connect(alBeepCtx.destination);o.start();o.stop(alBeepCtx.currentTime+(bien?.12:.45))}catch(e){}}
 
 /* ---------- Panel de pedidos: Dixon asigna ---------- */
+// (Luis, 15 dic 2026) Dixon solo asigna lo que está en «Proformado»; lo que ya va en proceso dice quién lo tiene.
+function alEstadoProc(x,a){
+  const as=a&&a.asig,ax=Array.isArray(x.ax)?x.ax:null,ia6=ax&&ax[6]?nomIa(ax[6]):"",ia7=ax&&ax[7]?nomIa(ax[7]):"",nc=v=>nomCorto(v||"")||"—";
+  if(a&&a.rechequeo&&a.rechequeo.estado==="en")return ["🔁 En re-chequeo por: "+nc(a.rechequeo.por),"en"];
+  if(a&&a.chequeo&&a.chequeo.estado==="hecho")return ["☑ Chequeado por "+nc(a.chequeo.por)+" · falta re-chequeo","ok"];
+  if(a&&a.chequeo&&a.chequeo.estado==="en")return ["🔎 Chequeando por: "+nc(a.chequeo.por),"en"];
+  if(a&&a.alisto&&a.alisto.estado==="hecho")return ["✓ Alistado por "+nc(a.alisto.por||(as&&as.nombre))+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo","ok"];
+  if(a&&a.alisto&&a.alisto.estado==="en")return ["🧺 Alistando por: "+nc(a.alisto.por||(as&&as.nombre)),"en"];
+  const e=String(x.e||"").trim();
+  if(e==="En Chequeo")return ["🔎 Chequeando por: "+(ia7||"—"),"en"];
+  if(e==="Chequeo")return ["☑ Alistado"+(ia6?" por "+ia6:as?" por "+nomCorto(as.nombre):"")+" · por chequear","ok"];
+  if(/^listo/i.test(e))return ["✓ Listo"+(ia7?" · chequeó "+ia7:"")+" · falta registrar en Recibir","ok"];
+  if(e==="En Alisto")return ["🧺 Alistando por: "+(as?nomCorto(as.nombre):ia6||"—"),"en"];
+  return null;
+}
 function alAsigHtml(x){
   if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
   const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
+  {const pe=contaAl(k)!=="ret"&&alEstadoProc(x,a);if(pe)return `<span class="al-asig est ${pe[1]}">${esc(pe[0])}</span>`}
   if(a&&a.rechequeo&&a.rechequeo.estado==="hecho"){t="✅ Re-chequeado · hoja impresa";c="ok"}
   else if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="☑ Chequeado · falta re-chequeo";c="ok"}
   else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
@@ -2828,21 +2845,25 @@ function lsPedidos(){
     if(!o||o.ejemplo||o.estado==="cancelada"||!(Number(o.recibido)>=lim))continue;
     const k=apKeyOrden(o)||("?_"+String(o.proforma||"").replace(/^0+/,""));
     if(!por[k]||(o.recibido||0)>(por[k].o.recibido||0))por[k]={k,id,o}}
+  // Hoja impresa al terminar el re-chequeo: ya está listo aunque falte registrarlo en Recibir (Luis, 15 dic 2026)
+  for(const [k,a] of Object.entries(S.alistos||{})){const rc=a&&a.rechequeo;
+    if(!rc||rc.estado!=="hecho"||!(Number(rc.fin)>=lim)||por[k])continue;
+    por[k]={k,id:null,o:{proforma:a.proforma||k.slice(2),cliente:a.cliente||"",recibido:rc.fin,alistador:"",estado:"_sinreg"},sinReg:true,a}}
   const ix=rtIndice();
   return Object.values(por).map(z=>{const x=ix.ia.get(z.k)||null,ax=x&&Array.isArray(x.ax)?x.ax:null,o=z.o;
     const ta=(x&&(Number(x.ta)||0))||(ax&&ax[0])||0,c=o.cierreId?(S.cierres||{})[o.cierreId]:null;
-    const est=o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
+    const est=o.estado==="_sinreg"?"Hoja impresa · falta registrar en Recibir":o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
       o.estado==="despachada"?"Ya salió"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):(o.estado||"");
     return {...z,x,dep:(z.k[0]==="P"||z.k[0]==="B")?z.k[0]:(o.depto||"B"),n:String(o.proforma||""),cli:colNom(x?iaCod(x):"",o.cliente||(x&&x.nm)||""),
       rec:Number(o.recibido)||0,por:o.alistador||"",ubic:o.ubic||"",bul:Number(o.bultos)||0,ta,
-      ua:ax&&ax[6]?nomIa(ax[6]):"",uc:ax&&ax[7]?nomIa(ax[7]):"",am:ax?Number(ax[4])||0:0,cm:ax?Number(ax[5])||0:0,est,enRack:o.estado==="bodega"}})
+      ua:ax&&ax[6]?nomIa(ax[6]):(z.a&&z.a.alisto&&z.a.alisto.por)||"",uc:ax&&ax[7]?nomIa(ax[7]):(z.a&&z.a.chequeo&&z.a.chequeo.por)||"",am:ax?Number(ax[4])||0:0,cm:ax?Number(ax[5])||0:0,est,enRack:o.estado==="bodega"}})
     .sort((a,b)=>b.rec-a.rec)}
 const lsMin=m=>m>0?(m<60?Math.round(m)+" min":Math.floor(m/60)+" h "+String(Math.round(m%60)).padStart(2,"0")+" min"):"—";
 function lsCardHtml(a){const ab=!!LSO.abiertos[a.k],ls=ab?lineasHoja(a.k):[],tot=a.ta&&a.rec>a.ta?a.rec-a.ta:0,h0=new Date();h0.setHours(0,0,0,0);
   return `<div class="ls-card" style="border-left-color:${a.enRack?"var(--t-ok-b)":"var(--muted)"}">
     <div class="ls-top"><span class="mono ls-n">${esc(a.n)}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep)}</b><span class="ls-c">${esc(a.cli)}</span>
       <span class="kc ${a.enRack?"ok":"mut"}">${esc(a.est)}</span>${a.bul?`<span class="note">${a.bul} bulto${a.bul==1?"":"s"}</span>`:""}
-      <span class="note">Registrado ${a.rec>=h0.getTime()?"hoy ":esc(fmtDia(a.rec))+" "}${esc(fmtHora(a.rec))}${a.por?" · por "+esc(a.por):""}</span></div>
+      <span class="note">${a.sinReg?"Hoja impresa":"Registrado"} ${a.rec>=h0.getTime()?"hoy ":esc(fmtDia(a.rec))+" "}${esc(fmtHora(a.rec))}${a.por?" · por "+esc(a.por):""}</span></div>
     <div class="ls-quien"><span>👤 <b>Alistó:</b> ${esc(a.ua||"—")}</span><span><b>Chequeó:</b> ${esc(a.uc||"—")}</span></div>
     <div class="ls-t"><div><span>Alisto</span><b>${lsMin(a.am)}</b></div><div><span>Chequeo</span><b>${lsMin(a.cm)}</b></div><div><span>En Alisto desde</span><b>${a.ta?esc(fmtHora(a.ta)):"—"}</b></div><div class="tot"><span>Proceso completo</span><b>${fmtDur(tot)}</b><small>de «En Alisto» a registrado</small></div></div>
     <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-imp-precio="${esc(a.k)}">🖨 Reimprimir hoja</button></div>
@@ -2859,7 +2880,7 @@ function renderListo(){
   const deHoy=cajas[0][2],tots=deHoy.map(a=>a.ta&&a.rec>a.ta?a.rec-a.ta:0).filter(v=>v>0),ams=deHoy.map(a=>a.am).filter(v=>v>0);
   const prom=v=>v.length?v.reduce((s,n)=>s+n,0)/v.length:0;
   const filtro=[["","Todos"],["P","Perfumería"],["B","Bodega"]].map(([v,t])=>`<button type="button" class="btn small${LSO.dep===v?" primary":""}" data-ls-dep="${v}">${t}</button>`).join("");
-  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Todo pedido registrado en Recibir está listo y acomodado. Después de 30 días deja de salir aquí.</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
+  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Llega aquí apenas se imprime la hoja al terminar el re-chequeo, y queda acomodado al registrarlo en Recibir. Después de 30 días deja de salir aquí.</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
     <div class="ls-res"><div><b>${deHoy.length}</b><span>listos hoy</span></div><div><b>${lsMin(prom(ams))}</b><span>alisto promedio hoy (Interakzion)</span></div><div><b>${fmtDur(prom(tots))}</b><span>proceso completo promedio hoy</span></div></div>
     ${cajas.map(([id,t,arr])=>`<details class="panel" style="margin-top:12px" data-ls-caja="${id}" ${LSO.cajas[id]?"open":""}><summary style="cursor:pointer;font:800 22px/1.2 var(--display)">${esc(t)} <b style="display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 12px;font:800 16px/1.2 var(--body,inherit);vertical-align:middle">${arr.length}</b>${id!=="hoy"&&!LSO.hist?` <span class="note">cargando…</span>`:""}</summary>
       <div class="ls-lista" style="margin-top:10px">${LSO.cajas[id]?(arr.length?arr.map(lsCardHtml).join(""):`<div class="note">No hay pedidos en este recuadro.</div>`):""}</div></details>`).join("")}`;
@@ -2889,6 +2910,15 @@ document.addEventListener("submit",e=>{
   sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")||ev.target.closest("[data-imp-precio]")){sh.hidden=true;sh.onclick=null}};
 });
 
+// (Luis, 15 dic 2026) Perfumería: las proformas nuevas solo le salen a Dixon cuando Ventas las registra. Bodega entra sola.
+// Lo que ya estaba antes del cambio se queda como estaba.
+const VEN_REQ_DESDE="20261215 10:50:00";   // proformas hechas en Interakzion desde el 15 dic 2026, 10:50 a. m.
+function alFaltaVentas(x){
+  if(x.d!=="P"||String(x.e||"").trim()!=="Proformado"||(String(x.f||"")+" "+String(x.h||"00:00:00").slice(0,8))<VEN_REQ_DESDE)return false;
+  if(sinPrisa(iaCod(x)))return false;   // Colaboradores: no van en ruta
+  const ap=(S.aprob||{})[alKey(x)],v=ap&&ap.ventas;
+  return !(v&&(v.reg||v.nota||v.fecha||(v.prio&&v.prio.tipo)));
+}
 function renderAlisto(){
   const grid=$("#al-grid");if(!grid)return;
   iaRefrescar();
@@ -2908,6 +2938,8 @@ function renderAlisto(){
   const verTodo=yo("ajustes");   // Gerencia ve todo (verde lo autorizado, reloj lo que falta); Dixon solo lo autorizado por Contabilidad
   Object.values(IA.p).flat().filter(x=>{
     if(!verTodo&&contaAl(alKey(x))!=="ok")return false;
+    {const a=alDe(alKey(x));if(a&&a.rechequeo&&a.rechequeo.estado==="hecho")return false}   // hoja impresa: pasa a «Listo»
+    if(!verTodo&&alFaltaVentas(x))return false;   // Perfumería nueva: espera el registro de Ventas
     if(x.e==="Proformado")return true;
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
@@ -2917,7 +2949,7 @@ function renderAlisto(){
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
     const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
-    const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";y.timb=!!(ap&&ap.ventas&&ap.ventas.timbrado===true);
+    const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";y.timb=!!(ap&&ap.ventas&&ap.ventas.timbrado===true);y.sinVen=alFaltaVentas(x);
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
   let items=Object.keys(grupos).map(k=>{if(k==="_col")return {k,col:true,r:null,retiro:false,px:null,pf:alOrdenCli(grupos[k])};const r=k==="_"?null:rutaById(k);
@@ -2947,7 +2979,7 @@ function renderAlisto(){
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
