@@ -68,7 +68,45 @@ function Limpiar([string]$s) {
   return $sb.ToString().Trim()
 }
 
-function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos) {
+# 5.12 (15 dic 2026): sucursales de los clientes (SUCURSALES.DBF: CODCLI + CODIGO -> NOMBRE). Ej. Vision Macrocomos 2 = ESTE.
+function Leer-Sucursales([string]$ruta) {
+  $m = @{}
+  if (-not (Test-Path -LiteralPath $ruta)) { return $m }
+  $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try {
+    $br = New-Object IO.BinaryReader($fs)
+    $h = $br.ReadBytes(32)
+    $n = [BitConverter]::ToUInt32($h, 4); $hl = [BitConverter]::ToUInt16($h, 8); $rl = [BitConverter]::ToUInt16($h, 10)
+    $campos = @{}; $off = 1
+    while ($true) {
+      $fd = $br.ReadBytes(32)
+      if ($fd.Length -lt 32 -or $fd[0] -eq 13) { break }
+      $nom = [Text.Encoding]::ASCII.GetString($fd, 0, 11).Split([char]0)[0]
+      $campos[$nom] = @($off, [int]$fd[16], [char]$fd[11]); $off += [int]$fd[16]
+    }
+    if (-not ($campos.ContainsKey('CODCLI') -and $campos.ContainsKey('CODIGO') -and $campos.ContainsKey('NOMBRE'))) { return $m }
+    [void]$fs.Seek([int64]$hl, [IO.SeekOrigin]::Begin)
+    $buf = $br.ReadBytes([int]$n * $rl)
+    for ($i = 0; $i -lt [int]($buf.Length / $rl); $i++) {
+      $b = $i * $rl
+      if ($buf[$b] -eq 42) { continue }
+      $v = @{}
+      foreach ($k in 'CODCLI', 'CODIGO', 'NOMBRE') {
+        $c = $campos[$k]; $t = $enc.GetString($buf, $b + $c[0], $c[1])
+        if ($c[2] -eq 'V' -and $t.Length -gt 0) {
+          $L = [int][char]$t[$t.Length - 1]
+          if ($L -lt $c[1]) { $resto = $t.Substring($L, $t.Length - 1 - $L); if ($resto.Trim(' ', [char]0) -eq '') { $t = $t.Substring(0, $L) } }
+        }
+        $v[$k] = (Limpiar $t.Replace([char]0, ' '))
+      }
+      $cc = ($v['CODCLI'] -replace '\.0+$', ''); $cs = ($v['CODIGO'] -replace '\.0+$', '')
+      if ($cc -match '^[0-9]+$' -and $cs -match '^[0-9]+$' -and $v['NOMBRE']) { $m[([int]$cc).ToString() + '|' + ([int]$cs).ToString()] = $v['NOMBRE'] }
+    }
+  } finally { $fs.Close() }
+  return $m
+}
+
+function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos, $sucs) {
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
   try {
     $br = New-Object IO.BinaryReader($fs)
@@ -118,7 +156,17 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       $ua = ''; if ($vivo -and $est -ne 'Proformado' -and $campos.ContainsKey('USU_ALISTO')) { $ua = ((& $get 'USU_ALISTO') -replace '\.0+$', '').Trim(); if ($ua -eq '0') { $ua = '' } }
       $pl = ''
       if ($fa -and $plazos -and $plazos.ContainsKey($fa)) { $pl = $plazos[$fa] }
-      [void]$out.Add(@{ n = $num; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua })
+      $cod = ((& $get 'CODIGO') -replace '\.0+$', '')
+      # 5.12: sucursal del cliente a la que va el pedido (Vision, El Rey, Auto Mercado...)
+      $sn = ''
+      if ($campos.ContainsKey('SUCURSAL')) {
+        $su = ((& $get 'SUCURSAL') -replace '\.0+$', '').Trim()
+        if ($su -match '^[0-9]+$' -and [int]$su -gt 0 -and $cod -match '^[0-9]+$') {
+          $kk = ([int]$cod).ToString() + '|' + ([int]$su).ToString()
+          if ($sucs -and $sucs.ContainsKey($kk)) { $sn = $sucs[$kk] } else { $sn = 'Sucursal ' + ([int]$su).ToString() }
+        }
+      }
+      [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua; sn = $sn })
     }
     return $out
   } finally { $fs.Close() }
@@ -263,7 +311,9 @@ try {
     if (-not $ruta) { throw ('No encuentro la tabla de ' + $s.nombre + ' (' + (@($s.tablas) -join ' o ') + ')') }
     $plazos = @{}
     try { $plazos = Leer-Plazos (Join-Path (Split-Path -Parent $ruta) 'TABLA202.DBF') 6000 } catch { $plazos = @{} }
-    $lista = Leer-Proformas $ruta $s.depto ([int]$cfg.ultimos) $desde $plazos
+    $sucs = @{}
+    try { $sucs = Leer-Sucursales (Join-Path (Split-Path -Parent $ruta) 'SUCURSALES.DBF') } catch { $sucs = @{} }
+    $lista = Leer-Proformas $ruta $s.depto ([int]$cfg.ultimos) $desde $plazos $sucs
     foreach ($x in $lista) { [void]$todo.Add($x) }
     $resumen += ('{0}: {1}' -f $s.nombre, $lista.Count)
     $tc = Join-Path (Split-Path -Parent $ruta) 'tabla201.dbf'
@@ -274,7 +324,7 @@ try {
   $primero = $true
   foreach ($x in $todo) {
     if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms -and $x.d -eq 'P' -and $x.c -eq '331') { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + '}')
+    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms -and $x.d -eq 'P' -and $x.c -eq '331') { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + '}')
   }
   [void]$sb.Append(']}]}')
   $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())
