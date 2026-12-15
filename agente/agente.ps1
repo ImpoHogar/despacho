@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.10)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.11)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -114,9 +114,11 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       $cj = (& $get 'CAJAS'); if (-not $cj) { $cj = '0' }
       $fa = ((& $get 'NROFAC') -replace '\.0+$', '').TrimStart('0')
       $mo = (& $get 'MONTO')
+      # 5.11: quien esta alistando (USU_ALISTO), para que el Panel de pedidos diga «Alistando por»
+      $ua = ''; if ($vivo -and $est -ne 'Proformado' -and $campos.ContainsKey('USU_ALISTO')) { $ua = ((& $get 'USU_ALISTO') -replace '\.0+$', '').Trim(); if ($ua -eq '0') { $ua = '' } }
       $pl = ''
       if ($fa -and $plazos -and $plazos.ContainsKey($fa)) { $pl = $plazos[$fa] }
-      [void]$out.Add(@{ n = $num; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC') })
+      [void]$out.Add(@{ n = $num; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua })
     }
     return $out
   } finally { $fs.Close() }
@@ -272,7 +274,7 @@ try {
   $primero = $true
   foreach ($x in $todo) {
     if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms -and $x.d -eq 'P' -and $x.c -eq '331') { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + '}')
+    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms -and $x.d -eq 'P' -and $x.c -eq '331') { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + '}')
   }
   [void]$sb.Append(']}]}')
   $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())

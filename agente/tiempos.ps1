@@ -179,6 +179,8 @@ $tmArch = Join-Path $aqui 'tiempos2.marca'
       foreach ($x in $tt.Values) { [void]$tiempos.Add($x) }
       $us = Leer-Usuarios $dir
       foreach ($x in $tt.Values) { foreach ($cu in @($x.ua, $x.uc)) { if ($cu -and $us.ContainsKey($cu)) { $usuarios[$s.depto + '|' + $cu] = $us[$cu] } } }
+      # 5.11: tambien todos los demas usuarios (solo codigo y nombre), para saber quien esta alistando apenas empieza
+      $dd = $(if ($s.depto -eq 'P') { 'P' } else { 'B' }); foreach ($cu in @($us.Keys)) { if ($cu -and -not $usuarios.ContainsKey($dd + '|' + $cu)) { $usuarios[$dd + '|' + $cu] = $us[$cu] } }
     }
     $enviados = 0; $okT = $true
     for ($p = 0; $p -lt [Math]::Max(1, $tiempos.Count); $p += 1500) {

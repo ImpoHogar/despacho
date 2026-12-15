@@ -2329,9 +2329,10 @@ function alEstadoProc(x,a){
   if(a&&a.alisto&&a.alisto.estado==="en")return ["🧺 Alistando por: "+nc(a.alisto.por||(as&&as.nombre)),"en"];
   const e=String(x.e||"").trim();
   if(e==="En Chequeo")return ["🔎 Chequeando por: "+(ia7||"—"),"en"];
-  if(e==="Chequeo")return ["☑ Alistado"+(ia6?" por "+ia6:as?" por "+nomCorto(as.nombre):"")+" · por chequear","ok"];
+  const un=x.un&&!/^Usuario \d+$/.test(x.un)?nomIa(x.un):(x.un||"");   // quien tomó el alisto en Interakzion (USU_ALISTO)
+  if(e==="Chequeo")return ["☑ Alistado"+(ia6?" por "+ia6:as?" por "+nomCorto(as.nombre):un?" por "+un:"")+" · por chequear","ok"];
   if(/^listo/i.test(e))return ["✓ Listo"+(ia7?" · chequeó "+ia7:"")+" · falta registrar en Recibir","ok"];
-  if(e==="En Alisto")return ["🧺 Alistando por: "+(as?nomCorto(as.nombre):ia6||"—"),"en"];
+  if(e==="En Alisto")return ["🧺 Alistando por: "+(as?nomCorto(as.nombre):ia6||un||"—"),"en"];
   return null;
 }
 function alAsigHtml(x){
@@ -2849,10 +2850,14 @@ function lsPedidos(){
   for(const [k,a] of Object.entries(S.alistos||{})){const rc=a&&a.rechequeo;
     if(!rc||rc.estado!=="hecho"||!(Number(rc.fin)>=lim)||por[k])continue;
     por[k]={k,id:null,o:{proforma:a.proforma||k.slice(2),cliente:a.cliente||"",recibido:rc.fin,alistador:"",estado:"_sinreg"},sinReg:true,a}}
+  // Listo en Interakzion sin registrar en Recibir: también está listo (Luis, 15 dic 2026)
+  for(const x of Object.values(IA.p||{}).flat()){if(!x||!/^listo/i.test(String(x.e||"").trim()))continue;
+    const k=alKey(x);if(por[k])continue;const t=Number(x.tl)||Number(x.te)||0;if(t&&t<lim)continue;
+    por[k]={k,id:null,o:{proforma:String(x.n),cliente:x.nm||"",recibido:t||Date.now(),alistador:"",estado:"_listoia"},sinReg:true,a:alDe(k)}}
   const ix=rtIndice();
   return Object.values(por).map(z=>{const x=ix.ia.get(z.k)||null,ax=x&&Array.isArray(x.ax)?x.ax:null,o=z.o;
     const ta=(x&&(Number(x.ta)||0))||(ax&&ax[0])||0,c=o.cierreId?(S.cierres||{})[o.cierreId]:null;
-    const est=o.estado==="_sinreg"?"Hoja impresa · falta registrar en Recibir":o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
+    const est=o.estado==="_sinreg"?"Hoja impresa · falta registrar en Recibir":o.estado==="_listoia"?"Listo en Interakzion · falta registrar en Recibir":o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
       o.estado==="despachada"?"Ya salió"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):(o.estado||"");
     return {...z,x,dep:(z.k[0]==="P"||z.k[0]==="B")?z.k[0]:(o.depto||"B"),n:String(o.proforma||""),cli:colNom(x?iaCod(x):"",o.cliente||(x&&x.nm)||""),
       rec:Number(o.recibido)||0,por:o.alistador||"",ubic:o.ubic||"",bul:Number(o.bultos)||0,ta,
@@ -2863,7 +2868,7 @@ function lsCardHtml(a){const ab=!!LSO.abiertos[a.k],ls=ab?lineasHoja(a.k):[],tot
   return `<div class="ls-card" style="border-left-color:${a.enRack?"var(--t-ok-b)":"var(--muted)"}">
     <div class="ls-top"><span class="mono ls-n">${esc(a.n)}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep)}</b><span class="ls-c">${esc(a.cli)}</span>
       <span class="kc ${a.enRack?"ok":"mut"}">${esc(a.est)}</span>${a.bul?`<span class="note">${a.bul} bulto${a.bul==1?"":"s"}</span>`:""}
-      <span class="note">${a.sinReg?"Hoja impresa":"Registrado"} ${a.rec>=h0.getTime()?"hoy ":esc(fmtDia(a.rec))+" "}${esc(fmtHora(a.rec))}${a.por?" · por "+esc(a.por):""}</span></div>
+      <span class="note">${a.o&&a.o.estado==="_listoia"?"Listo":a.sinReg?"Hoja impresa":"Registrado"} ${a.rec>=h0.getTime()?"hoy ":esc(fmtDia(a.rec))+" "}${esc(fmtHora(a.rec))}${a.por?" · por "+esc(a.por):""}</span></div>
     <div class="ls-quien"><span>👤 <b>Alistó:</b> ${esc(a.ua||"—")}</span><span><b>Chequeó:</b> ${esc(a.uc||"—")}</span></div>
     <div class="ls-t"><div><span>Alisto</span><b>${lsMin(a.am)}</b></div><div><span>Chequeo</span><b>${lsMin(a.cm)}</b></div><div><span>En Alisto desde</span><b>${a.ta?esc(fmtHora(a.ta)):"—"}</b></div><div class="tot"><span>Proceso completo</span><b>${fmtDur(tot)}</b><small>de «En Alisto» a registrado</small></div></div>
     <div class="ls-bt"><button type="button" class="btn small" data-ls-ver="${esc(a.k)}">${ab?"Ocultar productos":"Ver productos y montos"}</button><button type="button" class="btn small" data-imp-precio="${esc(a.k)}">🖨 Reimprimir hoja</button></div>
@@ -2941,6 +2946,7 @@ function renderAlisto(){
     {const a=alDe(alKey(x));if(a&&a.rechequeo&&a.rechequeo.estado==="hecho")return false}   // hoja impresa: pasa a «Listo»
     if(!verTodo&&alFaltaVentas(x))return false;   // Perfumería nueva: espera el registro de Ventas
     if(x.e==="Proformado")return true;
+    if(/^listo/i.test(String(x.e||"").trim()))return false;   // Listo en Interakzion: pasa a la sección «Listo» (Luis, 15 dic 2026)
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
   }).forEach(x=>{
