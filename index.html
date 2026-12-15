@@ -818,6 +818,9 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 #al-multi{margin:6px 0}
 .al-suc{display:inline-block;background:#fff3bf;color:#5c3c00;border:1px solid #f0c36d;border-radius:6px;font:800 12px/1.2 system-ui;padding:2px 6px;white-space:nowrap;vertical-align:middle}
 .al-pfw .al-suc{display:block;text-align:center;margin:2px 0}
+.al-msj{display:inline-block;background:#e7f5ff;color:#0b3d6e;border:1px solid #74c0fc;border-radius:6px;font:700 12px/1.25 system-ui;padding:2px 6px;vertical-align:middle;max-width:100%;white-space:normal}
+.al-pfw .al-msj{display:block;margin:2px 0;max-width:150px}
+.alt-msj{display:inline-block;margin-top:3px;background:#e7f5ff;color:#0b3d6e;border:1px solid #74c0fc;border-radius:7px;font:800 15px/1.25 system-ui;padding:3px 8px}
 .bp-r{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.bp-no{font-weight:700;color:#9c4a00}.bp-b{display:flex;gap:8px;flex-wrap:wrap}
 .al-tp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;background:#10291b;color:#fff;border-radius:12px;padding:12px 16px;margin:8px 0}
 .al-tp .eyebrow{color:#8ce99a;display:block}.al-tp-t b{display:block;font:800 30px/1.1 system-ui;letter-spacing:-.01em}.al-tp-t span:last-child{font-size:13px;opacity:.8}
@@ -923,7 +926,7 @@ body.tablet .note{font-size:16px}
 .hp-pf svg{width:38mm;height:7mm;display:block;margin:.6mm auto 0;overflow:hidden}
 .hp-cli{padding-left:3.5mm!important}.hp-cli .cn{font-size:12.5pt;font-weight:900;line-height:1.15}
 .hp-suc{display:inline-block;border:1.5px solid #111;border-radius:1.5mm;padding:0 1.6mm;font-size:10.5pt;font-weight:900;margin-left:1mm}
-.hp-l{font-size:9pt;margin-top:.8mm}.hp-l2{font-size:8pt;color:#444;margin-top:.5mm;line-height:1.2}
+.hp-l{font-size:9pt;margin-top:.8mm}.hp-msj{font-size:10pt;font-weight:900;margin-top:.8mm}.hp-l2{font-size:8pt;color:#444;margin-top:.5mm;line-height:1.2}
 .hp-emp{width:26mm;text-align:right;font-size:11pt;font-weight:900;letter-spacing:.5px;color:#444}
 .hp-cols th{background:#111;color:#fff;font-weight:700;font-size:8pt;padding:1.2mm 1.6mm;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hp-cols th.r{text-align:right}.hp-cols th.c{text-align:center}
@@ -2248,7 +2251,7 @@ function alGruposHtml(i,ahora,chip){
       <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
       <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nti?`<b class="al-timb" title="Ventas indicó que es timbrado">TIMBRADO${nti<n?" "+nti+"/"+n:""}</b>`:""}${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
         return (ok?`<span class="al-ce ok" title="Autorizadas por Contabilidad">✓ ${ok}</span>`:"")+(pe?`<span class="al-ce pe" title="Por aprobar en Contabilidad: Dixon no las ve">⏳ ${pe}</span>`:"")+(rt?`<span class="al-ce rt" title="Retenidas por Contabilidad: Dixon no las ve">✕ ${rt}</span>`:"")})():""}</button>
-      <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${x.sn?`<span class="al-suc">📍 ${esc(x.sn)}</span>`:""}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
+      <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${x.sn?`<span class="al-suc">📍 ${esc(x.sn)}</span>`:""}${x.msj?`<span class="al-msj" title="Mensaje de la proforma en Interakzion">💬 ${esc(x.msj)}</span>`:""}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
   try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
@@ -2441,6 +2444,9 @@ function alAsigHtml(x){
 // Sucursal del cliente a la que va el pedido (Vision, El Rey, Auto Mercado...): viene de Interakzion con el agente 5.12 (Luis, 15 dic 2026)
 function sucDe(k){const x=iaDe(k);return (x&&x.sn)||((alDe(k)||{}).sucursal)||""}
 const sucHtml=s=>s?` <span class="al-suc">📍 ${esc(s)}</span>`:"";
+// Mensaje que lleva la proforma en Interakzion (NOTAFAC): «timbrado y etiquetas», «entregar en Cartago»... (agente 5.13, Luis 15 dic 2026)
+function msjDe(k){const x=iaDe(k);return (x&&x.msj)||((alDe(k)||{}).mensaje)||""}
+const msjHtml=m=>m?` <span class="al-msj">💬 ${esc(m)}</span>`:"";
 function cliSuc(o){return String((o&&o.cliente)||"")+(o&&o.sucursal?" · "+o.sucursal:"")}
 function alNombreIA(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x.nm||"";return ""}
 function abrirAsignar(k){
@@ -2497,7 +2503,7 @@ function renderAlistar(){
     if(sig===AL2.sig)return;AL2.sig=sig;
     root.innerHTML=`<div><h2 style="font-size:30px">Alisto</h2><div class="note">Proformas que Dixon le asignó${yo("ajustes")?" (Gerencia ve las de todos)":""}. Toque una para ver qué alistar y dónde está cada artículo.</div></div>
       <div class="alr-lista">${l.length?l.map(a=>{const m=a.alisto?Object.keys(a.alisto.marcas||{}).length:0;
-        return `<button type="button" class="alr-item" data-alr="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}</span>${yo("ajustes")?`<span class="note">👤 ${esc(a.asig.nombre)}</span>`:""}${m?`<span class="al-fase en">🧺 empezada</span>`:""}${a.conta&&a.conta!=="ok"?`<span class="al-asig ${a.conta==="ret"?"ret":"espera"}">${a.conta==="ret"?"✕ Retenido":"⏳ Esperando a Contabilidad"} · el alistador no la ve</span>`:""}<span class="note">asignada ${esc(fmtHora(a.asig.ts))}</span></button>`}).join("")
+        return `<button type="button" class="alr-item" data-alr="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}${msjHtml(msjDe(a.k)||a.mensaje)}</span>${yo("ajustes")?`<span class="note">👤 ${esc(a.asig.nombre)}</span>`:""}${m?`<span class="al-fase en">🧺 empezada</span>`:""}${a.conta&&a.conta!=="ok"?`<span class="al-asig ${a.conta==="ret"?"ret":"espera"}">${a.conta==="ret"?"✕ Retenido":"⏳ Esperando a Contabilidad"} · el alistador no la ve</span>`:""}<span class="note">asignada ${esc(fmtHora(a.asig.ts))}</span></button>`}).join("")
         :`<div class="panel empty">No tiene proformas asignadas. Cuando Dixon le asigne una, aparece aquí.</div>`}</div>`;
     return}
   const k=AL2.sel,a=alDe(k),d=DET[k];
@@ -2509,7 +2515,7 @@ function renderAlistar(){
   const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts;if(sig===AL2.sig)return;AL2.sig=sig;
   const y=window.scrollY,pct=lineas.length?Math.round(hechas*100/lineas.length):0;
   root.innerHTML=`<div class="alt-top"><button type="button" class="btn small" data-alr-volver>← Mis proformas</button>
-      <div class="alt-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><div class="alt-cli">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</div></div>
+      <div class="alt-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><div class="alt-cli">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</div>${msjDe(k)?`<div class="alt-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
       <div class="alt-prog"><b>${hechas}</b> de ${lineas.length}${falt?` · <span style="color:var(--bad)">${falt} faltante${falt==1?"":"s"}</span>`:""}<span class="alt-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>
       <button type="button" class="alt-term" data-alr-fin ${hechas<lineas.length?"disabled":""} title="${hechas<lineas.length?"Marque todos los artículos para poder terminar":"Todo marcado"}">✓ Terminar alisto</button></div>
     <div class="alt-tabla" role="table" aria-label="Artículos de la proforma, ordenados por estante">
@@ -2623,7 +2629,7 @@ function renderChequeo(){
     if(sig===CQ.sig)return;CQ.sig=sig;
     root.innerHTML=`<div><h2 style="font-size:30px">Chequeo</h2><div class="note">Pedidos ya alistados que faltan por chequear. Toque uno, escanee cada artículo con la pistola y escriba cuántas unidades hay en total.</div></div>
       <div class="alr-lista">${l.length?l.map(a=>{const nf=(a.alisto.faltantes||[]).length,n=a.chequeo?Object.keys(a.chequeo.conteo||{}).length:0;
-        return `<button type="button" class="alr-item" data-cq="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}</span><span class="note">alistó ${esc(nomCorto(a.alisto.por))} · ${esc(fmtHora(a.alisto.fin))}</span>${nf?`<span class="al-fase" style="background:#fff3bf">⚠ ${nf} faltante${nf==1?"":"s"}</span>`:""}${n?`<span class="al-fase en">🔎 empezado</span>`:""}</button>`}).join("")
+        return `<button type="button" class="alr-item" data-cq="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}${msjHtml(msjDe(a.k)||a.mensaje)}</span><span class="note">alistó ${esc(nomCorto(a.alisto.por))} · ${esc(fmtHora(a.alisto.fin))}</span>${nf?`<span class="al-fase" style="background:#fff3bf">⚠ ${nf} faltante${nf==1?"":"s"}</span>`:""}${n?`<span class="al-fase en">🔎 empezado</span>`:""}</button>`}).join("")
         :`<div class="panel empty">No hay pedidos alistados esperando chequeo.</div>`}</div>`;
     return}
   const k=CQ.sel,a=alDe(k),d=DET[k];
@@ -2636,7 +2642,7 @@ function renderChequeo(){
   const ln=CQ.cod?d.l.find(x=>x[0]===CQ.cod):null;
   const hechos=d.l.filter(x=>c[x[0]]!==undefined).sort((x,y)=>String(x[1]).localeCompare(String(y[1])));
   root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-cq-volver>← Pedidos</button>
-      <div class="alr-tit"><div class="eyebrow">Chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</h2></div>
+      <div class="alr-tit"><div class="eyebrow">Chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</h2>${msjDe(k)?`<div class="alt-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
       <div class="alr-prog"><b>${esc_}</b> de ${d.l.length} artículos escaneados</div></div>
     <div class="cq-cols"><div class="cq-izq">${ln?`<div class="cq-art"><div class="eyebrow">Artículo escaneado</div><div class="cq-art-n">${esc(ln[1])}</div><div class="mono note">${esc(ln[0])}</div>
         ${(()=>{const f=((a&&a.alisto&&a.alisto.faltantes)||[]).find(x=>x.cod===ln[0]);return f?`<div class="cq-falt">⚠ En el alisto se reportó <b>faltante de ${fmtCant(f.falta)}</b>. Escriba la cantidad de la proforma: <b>${fmtCant(ln[2])}</b>, aunque no estén todas. El ajuste lo hace otra persona.</div>`:""})()}
@@ -2798,7 +2804,7 @@ function renderRechequeo(){
     if(sig===RC.sig)return;RC.sig=sig;
     root.innerHTML=`<div><h2 style="font-size:30px">Re-chequeo</h2><div class="note">Pedidos ya chequeados. Es la tercera y última revisión: marque cada artículo cuando confirme que la cantidad va bien. Al final se graba el video y se imprime la hoja de proforma.</div></div>
       <div class="alr-lista">${l.length?l.map(a=>{const n=a.rechequeo?Object.keys(a.rechequeo.marcas||{}).length:0;
-        return `<button type="button" class="alr-item" data-rc="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}</span><span class="note">chequeó ${esc(nomCorto(a.chequeo.por))} · ${esc(fmtHora(a.chequeo.fin))}</span>${n?`<span class="al-fase en">☑ empezado</span>`:""}</button>`}).join("")
+        return `<button type="button" class="alr-item" data-rc="${esc(a.k)}"><span class="mono alr-n">${esc(a.proforma||a.k.slice(2))}</span><b class="al-dep ${a.dep==="P"?"p":"b"}">${esc(a.dep||a.k[0])}</b><span class="alr-c">${esc(a.cliente||"")}${sucHtml(a.sucursal||sucDe(a.k))}${msjHtml(msjDe(a.k)||a.mensaje)}</span><span class="note">chequeó ${esc(nomCorto(a.chequeo.por))} · ${esc(fmtHora(a.chequeo.fin))}</span>${n?`<span class="al-fase en">☑ empezado</span>`:""}</button>`}).join("")
         :`<div class="panel empty">No hay pedidos chequeados esperando re-chequeo.</div>`}</div>
       ${hh.length?`<div><div class="eyebrow" style="margin-top:6px">Ya re-chequeados (últimos 3 días)</div><div class="rc-hechas">${hh.map(a=>`<div class="rc-h"><span class="mono">${esc(a.proforma||a.k.slice(2))}</span><span>${esc(a.cliente||"")}</span><span class="note">${esc(nomCorto(a.rechequeo.por))} · ${esc(fmtHora(a.rechequeo.fin))}</span><button type="button" class="btn small" data-rc-imp="${esc(a.k)}">🖨 Reimprimir hoja</button></div>`).join("")}</div></div>`:""}`;
     return}
@@ -2809,7 +2815,7 @@ function renderRechequeo(){
   const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts+"|"+RC.msg+"|"+RC.teclado;if(sig===RC.sig)return;RC.sig=sig;
   const _m=$("#rc-man"),_mv=_m?_m.value:"",_mf=!!_m&&document.activeElement===_m;
   root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button>
-      <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</h2></div>
+      <div class="alr-tit"><div class="eyebrow">Re-chequeo · proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h2 style="font-size:26px;margin:0">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</h2>${msjDe(k)?`<div class="alt-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
       <div class="alr-prog"><b>${n}</b> de ${ls.length} artículos confirmados</div></div>
     <div class="note">Escanee cada artículo con la pistola (o escriba su código). Cada artículo de esta proforma queda confirmado solo; no se puede marcar tocando la línea.</div>
     <div class="cq-scan"><label for="rc-scan">Escanee un artículo con la pistola</label><input id="rc-scan" class="code" inputmode="none" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><div class="cq-man"><label for="rc-man">¿Sin escáner? Escriba el código y toque «Revisar»</label><div class="cq-man-r"><input id="rc-man" class="code" inputmode="${RC.teclado==="abc"?"text":"numeric"}"${RC.teclado==="abc"?"":` pattern="[0-9]*"`} enterkeyhint="done" autocomplete="off" placeholder="Código de barras"><button type="button" class="btn primary" data-rc-man-ok>✓ Revisar</button><button type="button" class="btn small" data-rc-tec="${RC.teclado==="abc"?"num":"abc"}">${RC.teclado==="abc"?"123":"ABC"}</button></div></div></div>
@@ -2895,6 +2901,7 @@ function hojaProformaHtml(k,precios){
         <td class="hp-pf"><div class="t">PROFORMA</div><div class="n">${esc(num)}</div><svg data-bc="${esc(num)}" data-small="1"></svg></td>
         <td class="hp-cli"><div class="cn">${esc(nom)}${suc?` <span class="hp-suc">SUCURSAL: ${esc(suc)}</span>`:""}</div>
           <div class="hp-l">Cliente <b>${esc(cod)}</b> · ${k[0]==="P"?"Perfumería":"Bodega"} · ${esc(fecha)}${ia.h?" "+esc(String(ia.h).slice(0,5)):""} · <b>${ls.length}</b> artículos · <b>${fmtCant(piezas)}</b> piezas</div>
+          ${(ia.msj||a.mensaje||hj.msj)?`<div class="hp-msj">MENSAJE: ${esc(ia.msj||a.mensaje||hj.msj)}</div>`:""}
           ${dir||tl?`<div class="hp-l2">${dir?esc(dir):""}${dir&&tl?" · ":""}${tl?"Tel. "+esc(tl):""}</div>`:""}</td>
         <td class="hp-emp">IMPOHOGAR</td></tr></table></th></tr>
       <tr class="hp-cols">${precios?`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th>`:`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="r">Cant.</th>`}</tr>
@@ -3037,7 +3044,7 @@ function alBuscarMostrar(n,l){
   const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Proforma ${esc(n)}"><div><div class="eyebrow">Buscar proforma</div><h3 style="font-size:22px">Proforma <span class="mono">${esc(n)}</span></h3></div>
     <div style="display:grid;gap:10px">${l.map(k=>{const ia=iaDe(k)||{},a=alDe(k)||{},no=alPorQueNoAsignar(k),as=a.asig;
-      return `<div class="bp-r"><div><b class="al-dep ${k[0]==="P"?"p":"b"}">${k[0]}</b> <b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}${sucHtml(sucDe(k))}</div>
+      return `<div class="bp-r"><div><b class="al-dep ${k[0]==="P"?"p":"b"}">${k[0]}</b> <b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}${sucHtml(sucDe(k))}${msjHtml(msjDe(k))}</div>
         <div class="note">${ia.e?"Interakzion: <b>"+esc(String(ia.e).trim())+"</b>":""}${as?" · 👤 Asignada a <b>"+esc(as.nombre)+"</b>":ia.e==="Proformado"?" · sin alistador":""}</div>
         ${no?`<div class="bp-no">${esc(no)}</div>`:""}
         <div class="bp-b">${no?"":`<button type="button" class="btn primary" data-bp-asig="${esc(k)}">👤 ${as?"Cambiar alistador":"Asignar alistador"}</button>`}<button type="button" class="btn" data-bp-imp="${esc(k)}">🖨 Imprimir hoja</button></div></div>`}).join("")}</div>
@@ -3190,7 +3197,7 @@ $("#rxform").addEventListener("submit",async e=>{
     const junto=ubicManual?null:ubicDelCliente("n:"+norm(cli?cli.nombre:nombre),ruta,id);
     const ubic=ubicManual||(junto?junto.ubic:ubicCliente(cli));
     rxJunto=junto?{ubic:junto.ubic,proforma:junto.proforma}:null;
-    const o={proforma,cliente:cli?cli.nombre:nombre,clienteId:cli?cli.id:null,clienteCodigo:cliCod(cli)||($("#rx-newcod").value.trim()),bultos,alistador,timbrado:rxTimb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,...(rxIA&&String(rxIA.n)===proforma.replace(/^0+/,"")?{depto:rxIA.d,iaTa:rxIA.ta||0,iaTc:rxIA.tc||0,iaTl:rxIA.tl||0,...(rxIA.sn?{sucursal:rxIA.sn}:{})}:{})};
+    const o={proforma,cliente:cli?cli.nombre:nombre,clienteId:cli?cli.id:null,clienteCodigo:cliCod(cli)||($("#rx-newcod").value.trim()),bultos,alistador,timbrado:rxTimb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,...(rxIA&&String(rxIA.n)===proforma.replace(/^0+/,"")?{depto:rxIA.d,iaTa:rxIA.ta||0,iaTc:rxIA.tc||0,iaTl:rxIA.tl||0,...(rxIA.sn?{sucursal:rxIA.sn}:{}),...(rxIA.msj?{mensaje:rxIA.msj}:{})}:{})};
     await put("ordenes",id,o);
     ultimaOrden={id,...o};
 
@@ -3360,6 +3367,7 @@ function cardVC(o){
   const cb=pe&&pe.cobro?COBROS.filter(([c])=>pe.cobro[c]).map(([,t])=>t).join(" · ")+(pe.cobro.nota?(COBROS.some(([c])=>pe.cobro[c])?" · ":"")+pe.cobro.nota:""):"";
   const c=conDe(o);
   let h="";
+  {const m=o.mensaje||(k?msjDe(k):"");if(m)h+=`<div class="card-v"><b>💬 Interakzion:</b> ${esc(m)}</div>`}
   if(v){const pr=v.prio&&v.prio.tipo?v.prio:null;
     h+=`<div class="card-v"><b>📝 Ventas${v.por?" ("+esc(String(v.por).split(" (")[0])+")":""}:</b> ${esc(v.nota||"")}${v.fecha?` <span class="kc pend">Sale desde ${esc(fechaCorta(v.fecha))}</span>`:""}${pr?` <span class="kc ${pr.tipo==="urg"?"ret":"pend"}" style="font-weight:800">${esc(prioTxt(pr))}</span>`:""}</div>`}
   else if(!o.ejemplo)h+=`<div class="card-v" style="color:#e67700;font-weight:800">✍️ Pedir al vendedor que agregue el detalle</div>`;

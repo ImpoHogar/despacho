@@ -68,6 +68,7 @@ function Limpiar([string]$s) {
   return $sb.ToString().Trim()
 }
 
+# 5.13 (15 dic 2026): el Mensaje de la proforma (NOTAFAC) se manda en todas, no solo en COLABORADORES (ej. «timbrado y etiquetas»)
 # 5.12 (15 dic 2026): sucursales de los clientes (SUCURSALES.DBF: CODCLI + CODIGO -> NOMBRE). Ej. Vision Macrocomos 2 = ESTE.
 function Leer-Sucursales([string]$ruta) {
   $m = @{}
@@ -324,7 +325,7 @@ try {
   $primero = $true
   foreach ($x in $todo) {
     if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms -and $x.d -eq 'P' -and $x.c -eq '331') { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + '}')
+    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms) { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + '}')
   }
   [void]$sb.Append(']}]}')
   $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())
