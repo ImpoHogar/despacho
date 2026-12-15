@@ -5428,7 +5428,7 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .al-chk{border:2px dashed #7048e8;background:#f3f0ff;color:#5f3dc4;border-radius:8px;font:700 13px system-ui;padding:5px 10px;cursor:pointer;white-space:nowrap}.al-chk.on{border-style:solid;background:#7048e8;color:#fff}.al-chk small{font-weight:500;opacity:.85}
 .al-mbar{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:12px;justify-content:flex-end;background:#1b2430;color:#fff;border-radius:12px;padding:10px 14px;margin-top:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.al-mbar span{margin-right:auto;font-size:16px}.al-mbar .btn:not(.primary){background:transparent;color:#fff;border-color:#fff6}
 .alt-top{display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
-.alt-tit{flex:1;min-width:0}.alt-cli{font:800 20px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alt-tit{flex:1;min-width:0}.alt-tit{flex:1 1 180px;min-width:0}.alt-cli{font:800 20px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alt-prog{display:flex;align-items:center;gap:8px;font:600 15px system-ui;white-space:nowrap}.alt-prog b{font-size:18px}
 .alt-bar{display:inline-block;width:160px;height:10px;border-radius:9px;background:var(--sunk);overflow:hidden;border:1px solid var(--line)}.alt-bar i{display:block;height:100%;background:#2f9e44}
 .alt-term{background:#c9480b;color:#fff;border:0;border-radius:10px;padding:11px 16px;font:800 16px system-ui;cursor:pointer;white-space:nowrap}.alt-term:disabled{opacity:.45;cursor:default}
@@ -5438,14 +5438,15 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .alt-h{background:none;border:0;min-height:0;padding:2px 8px;font:700 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .alt-up{display:block;text-align:center;background:#1e3a8a;color:#fff;border-radius:7px;font:800 17px/1 ui-monospace,monospace;padding:7px 0}.alt-tm{font:600 11px system-ui;color:var(--muted)}
 .alt-up.sin{background:#868e96;font:700 11px/1 system-ui;padding:9px 0}
-.alt-art b{font:700 15px/1.2 system-ui}.alt-cod{font-size:12.5px;color:var(--muted)}
+.alt-art b{font:700 15px/1.2 system-ui}.alt-cod{font-size:12.5px;color:var(--muted)}.alt-sub{display:none}
 .alt-ot{font-size:11px}.alt-ot b{display:inline-block;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:1px 1px 0 0;font:700 11px system-ui;color:var(--ink)}
 .alt-q{text-align:right;font:800 24px system-ui;white-space:nowrap}.alt-q small{font-size:13px;color:var(--muted);margin-right:2px}.alt-h .alt-q{font:700 11px system-ui}
 .alt-bt{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .alt-b{border-radius:8px;font:800 14px system-ui;padding:7px 12px;min-height:36px;cursor:pointer;white-space:nowrap}
 .alt-b.ok{background:#c9480b;color:#fff;border:0}.alt-b.fa{background:var(--panel);color:#c92a2a;border:1.5px solid #e03131}.alt-b.des{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-weight:600;padding:8px 10px}
 .alt-st{font:800 14px system-ui;white-space:nowrap}.alt-st.ok{color:#2b8a3e}.alt-st.falta{color:#c92a2a}
-@media (max-width:1000px){.alt-r{grid-template-columns:70px minmax(0,1fr) 60px 180px}.alt-cod,.alt-ot{display:none}.alt-h>div:nth-child(3),.alt-h>div:nth-child(4){display:none}.alt-bar{width:90px}}
+@media (max-width:1000px){.alt-r{grid-template-columns:70px minmax(0,1fr) 60px 180px}.alt-cod,.alt-ot{display:none}.alt-sub{display:block;margin-top:2px;font-size:13.5px;color:var(--ink)}.alt-sub .mono{font-weight:700;letter-spacing:.02em}.alt-sub b{display:inline-block;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:700 11px system-ui}.alt-h>div:nth-child(3),.alt-h>div:nth-child(4){display:none}.alt-bar{width:90px}.alt-top{flex-wrap:wrap;gap:8px 12px}}
+@media (max-width:700px){.alt-r{grid-template-columns:58px minmax(0,1fr) 48px 112px;gap:6px}.alt-bt{flex-direction:column;align-items:stretch;gap:4px}.alt-b{padding:6px 8px}.alt-st{text-align:center}.alt-q{font-size:20px}.alt-up{font-size:15px}}
 .alr-lista{display:grid;gap:10px}
 .alr-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px;text-align:left;font:600 18px/1.3 system-ui;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .alr-item:hover{border-color:var(--ink)}.alr-n{font-size:24px;font-weight:800}.alr-c{flex:1 1 200px}
@@ -7060,7 +7061,7 @@ function alLineaHtml(l,m){
   const [cod,art,cant,up,otras]=l,est=m?(m.falta?"falta":"ok"):"";
   return `<div class="alt-r ${est}" data-alr-cod="${esc(cod)}" role="row">
     <div class="alt-c"><span class="alt-up${up?"":" sin"}">${up?esc(up):"Sin ubic."}</span></div>
-    <div class="alt-c alt-art"><b>${esc(art||cod)}</b></div>
+    <div class="alt-c alt-art"><b>${esc(art||cod)}</b><div class="alt-sub"><span class="mono">${esc(cod)}</span>${(otras||[]).length?` · <span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:""}</div></div>
     <div class="alt-c mono alt-cod">${esc(cod)}</div>
     <div class="alt-c alt-ot">${(otras||[]).length?`<span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:`<span class="alt-tm">—</span>`}</div>
     <div class="alt-c alt-q"><small>×</small>${fmtCant(cant)}</div>
