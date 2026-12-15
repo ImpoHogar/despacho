@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.9)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.10)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -82,6 +82,9 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       $campos[$nom] = @($off, [int]$fd[16], [char]$fd[11]); $off += [int]$fd[16]
     }
     foreach ($k in 'FACTURA', 'CODIGO', 'NOMBRE', 'EST_BODEGA', 'FECHACREA') { if (-not $campos.ContainsKey($k)) { throw "Falta el campo $k en $ruta" } }
+    # 5.10 (15 dic 2026): en Perfumeria Interakzion reescribe mucho las proformas y las facturadas de hace unos dias quedan
+    # muy atras en la tabla; se leen al menos los ultimos 6 MB para no perderlas (luego se filtran por fecha igual que antes).
+    $ultimos = [Math]::Max([int64]$ultimos, [int64][Math]::Floor(6MB / [Math]::Max(1, $rl)))
     $ini = [Math]::Max(0, [int64]$n - $ultimos)
     [void]$fs.Seek([int64]$hl + $ini * $rl, [IO.SeekOrigin]::Begin)
     $cant = [int]($n - $ini)
