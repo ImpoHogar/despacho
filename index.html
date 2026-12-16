@@ -2704,6 +2704,65 @@ async function cqCerrar(){
 }
 const nomArchivo=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g," ").replace(/\s+/g," ").trim().slice(0,80);
 function descargarBlob(blob,nombre){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=nombre;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(u);x.remove()},120000)}
+// (Luis, 16 dic 2026) Chrome en tablets graba el video por pedazos y deja la duración del encabezado en 0 (MP4) o sin anotar
+// (WebM): el reproductor muestra «0:04» aunque el video está completo. Aquí se anota la duración real antes de guardarlo.
+function vidFixMp4(u8,ms){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),tipo=o=>String.fromCharCode(u8[o+4],u8[o+5],u8[o+6],u8[o+7]);
+  const tam=o=>{let s=dv.getUint32(o);return s};
+  const hijos=(ini,fin)=>{const r=[];let o=ini;while(o+8<=fin){const s=tam(o);if(s<8||o+s>fin)break;r.push({o,s,t:tipo(o)});o+=s}return r};
+  const top=hijos(0,u8.length),moov=top.find(b=>b.t==="moov");if(!moov)return null;
+  let movTs=1000,cambio=false;
+  const pon=(o,v1,v)=>{if(v1){dv.setUint32(o,Math.floor(v/4294967296));dv.setUint32(o+4,v>>>0)}else dv.setUint32(o,Math.min(v,4294967295)>>>0)};
+  const enMoov=hijos(moov.o+8,moov.o+moov.s);
+  const mvhd=enMoov.find(b=>b.t==="mvhd");
+  if(mvhd){const v1=u8[mvhd.o+8]===1,b=mvhd.o+12;movTs=dv.getUint32(b+(v1?16:8))||1000;pon(b+(v1?20:12),v1,Math.round(ms*movTs/1000));cambio=true}
+  for(const tr of enMoov.filter(b=>b.t==="trak")){
+    const ht=hijos(tr.o+8,tr.o+tr.s),tk=ht.find(b=>b.t==="tkhd");
+    if(tk){const v1=u8[tk.o+8]===1,b=tk.o+12;pon(b+(v1?24:16),v1,Math.round(ms*movTs/1000))}
+    const md=ht.find(b=>b.t==="mdia");
+    if(md){const mh=hijos(md.o+8,md.o+md.s).find(b=>b.t==="mdhd");if(mh){const v1=u8[mh.o+8]===1,b=mh.o+12,ts=dv.getUint32(b+(v1?16:8))||1000;pon(b+(v1?20:12),v1,Math.round(ms*ts/1000))}}
+  }
+  const mvex=enMoov.find(b=>b.t==="mvex");
+  if(mvex){
+    const mehd=hijos(mvex.o+8,mvex.o+mvex.s).find(b=>b.t==="mehd");
+    if(mehd){const v1=u8[mehd.o+8]===1;pon(mehd.o+12,v1,Math.round(ms*movTs/1000))}
+    else{ // agregar mehd (versión 1): 20 bytes dentro de mvex; crecen mvex y moov
+      const nuevo=new Uint8Array(20),nd=new DataView(nuevo.buffer);nd.setUint32(0,20);nuevo.set([109,101,104,100],4);nuevo[8]=1;
+      const v=Math.round(ms*movTs/1000);nd.setUint32(12,Math.floor(v/4294967296));nd.setUint32(16,v>>>0);
+      const out=new Uint8Array(u8.length+20);const ins=mvex.o+8;
+      out.set(u8.subarray(0,ins),0);out.set(nuevo,ins);out.set(u8.subarray(ins),ins+20);
+      const od=new DataView(out.buffer);od.setUint32(mvex.o,mvex.s+20);od.setUint32(moov.o,moov.s+20);
+      return out}
+  }
+  return cambio?u8:null;
+}
+function vidFixWebm(u8,ms){
+  // EBML: Segment(18538067) > Info(1549A966); se agrega Duration(4489, float 8 bytes) en milisegundos×(1e6/TimecodeScale)
+  const vint=o=>{const b=u8[o];let l=1,m=0x80;while(l<=8&&!(b&m)){m>>=1;l++}if(l>8)return null;let v=b&(m-1);let unk=v===m-1;for(let i=1;i<l;i++){v=v*256+u8[o+i];if(u8[o+i]!==255)unk=false}return {l,v,unk}};
+  const id=o=>{const b=u8[o];let l=b&0x80?1:b&0x40?2:b&0x20?3:b&0x10?4:0;if(!l)return null;let v=0;for(let i=0;i<l;i++)v=v*256+u8[o+i];return {l,v}};
+  let o=0;const h=id(o);if(!h||h.v!==0x1A45DFA3)return null;const hs=vint(o+h.l);o+=h.l+hs.l+hs.v;
+  const sg=id(o);if(!sg||sg.v!==0x18538067)return null;const ss=vint(o+sg.l);const segData=o+sg.l+ss.l,segFin=ss.unk?u8.length:segData+ss.v;
+  o=segData;let info=null;
+  while(o<segFin&&o<u8.length-8){const e=id(o);if(!e)return null;const s=vint(o+e.l);if(!s)return null;if(e.v===0x1549A966){info={o,il:e.l,sl:s.l,d:o+e.l+s.l,v:s.v};break}if(e.v===0x1F43B675)break;o+=e.l+s.l+s.v}
+  if(!info)return null;
+  let escala=1e6,dur=null;o=info.d;
+  while(o<info.d+info.v){const e=id(o),s=vint(o+e.l);const d0=o+e.l+s.l;if(e.v===0x2AD7B1){let v=0;for(let i=0;i<s.v;i++)v=v*256+u8[d0+i];escala=v||1e6}if(e.v===0x4489)dur={o:d0,l:s.v};o=d0+s.v}
+  const val=ms*1e6/escala;
+  if(dur){const dv=new DataView(u8.buffer,u8.byteOffset+dur.o,dur.l);if(dur.l===8)dv.setFloat64(0,val);else if(dur.l===4)dv.setFloat32(0,val);return u8}
+  const extra=new Uint8Array(11);extra.set([0x44,0x89,0x88],0);new DataView(extra.buffer).setFloat64(3,val);
+  const nuevoTam=info.v+11;const tamB=new Uint8Array(8);tamB[0]=1;let t=nuevoTam;for(let i=7;i>=1;i--){tamB[i]=t%256;t=Math.floor(t/256)}   // tamaño con 8 bytes
+  const cab=u8.subarray(info.o,info.o+info.il);
+  const out=new Uint8Array(u8.length-(info.sl)+8+11);let p=0;
+  out.set(u8.subarray(0,info.o),p);p+=info.o;out.set(cab,p);p+=info.il;out.set(tamB,p);p+=8;out.set(u8.subarray(info.d,info.d+info.v),p);p+=info.v;out.set(extra,p);p+=11;out.set(u8.subarray(info.d+info.v),p);
+  if(!ss.unk)return null;   // Chrome deja el Segment con tamaño desconocido; si no, no se toca
+  return out;
+}
+async function vidArreglarDuracion(blob,ms){
+  try{if(!(ms>0))return blob;const u8=new Uint8Array(await blob.arrayBuffer());
+    const r=/mp4/.test(blob.type)?vidFixMp4(u8,ms):/webm/.test(blob.type)?vidFixWebm(u8,ms):null;
+    return r?new Blob([r],{type:blob.type}):blob}
+  catch(e){console.error("duración del video",e);return blob}
+}
 async function grabarVideo(k,opt){
   const a=alDe(k)||{},sh=$("#sheet");
   if(!navigator.mediaDevices||!window.MediaRecorder){toast("Esta pantalla no puede grabar video. Use la tablet con Chrome.");return}
@@ -2712,7 +2771,8 @@ async function grabarVideo(k,opt){
   catch(e){toast("No se pudo abrir la cámara. Dé permiso a la cámara en Chrome y vuelva a intentar.");return}
   const tipo=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t))||"";
   const nombre=nomArchivo((a.proforma||k.slice(2))+" - "+(a.cliente||""))+"."+(/mp4/.test(tipo)?"mp4":"webm");
-  CQ.rec={stream,chunks:[],mr:null,ini:0,tick:null};
+  CQ.rec={stream,chunks:[],mr:null,ini:0,tick:null,acum:0,pausa:false};
+  const grabadoMs=()=>!CQ.rec?0:CQ.rec.acum+(CQ.rec.pausa||!CQ.rec.ini?0:Date.now()-CQ.rec.ini);   // sin contar las pausas (16 dic 2026)
   const parar=()=>{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}if(CQ.rec)clearInterval(CQ.rec.tick);CQ.rec=null};
   const cerrarSheet=()=>{sh.hidden=true;sh.onclick=null;opt.render()};
   sh.innerHTML=`<div class="box cq-vid" role="dialog" aria-modal="true" aria-label="Video del pedido">
@@ -2727,17 +2787,24 @@ async function grabarVideo(k,opt){
       const mr=new MediaRecorder(stream,tipo?{mimeType:tipo,videoBitsPerSecond:1500000}:undefined);CQ.rec.mr=mr;
       mr.ondataavailable=x=>{if(x.data&&x.data.size&&CQ.rec)CQ.rec.chunks.push(x.data)};
       mr.onstop=async()=>{
-        const seg=Math.round((Date.now()-CQ.rec.ini)/1000),blob=new Blob(CQ.rec.chunks,{type:(tipo||"video/webm").split(";")[0]});parar();
+        const ms=grabadoMs(),seg=Math.round(ms/1000);let blob=new Blob(CQ.rec.chunks,{type:(tipo||"video/webm").split(";")[0]});parar();
         if(seg<3){toast("El video quedó muy corto. Grábelo de nuevo.");cerrarSheet();return}
+        {const t=$("#cq-t");if(t)t.textContent="Preparando el video…"}
+        blob=await vidArreglarDuracion(blob,ms);   // que el reproductor muestre la duración real
         descargarBlob(blob,nombre);
         const t=$("#cq-t");if(t)t.textContent="Guardando…";
         try{await opt.guardar(nombre,seg);cerrarSheet();opt.listo(nombre)}
         catch(x){cerrarSheet();if(x.code==="FALTAN_MARCAR"||x.code==="NO_COINCIDE"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Vuelva a confirmar: <b>${esc(x.detalle||"")}</b>. El video ya quedó guardado en la tablet; al terminar se graba otro.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null;opt.render()}}}else fail(x)}};
       CQ.rec.ini=Date.now();mr.start(1000);
-      b.outerHTML=`<button type="button" class="btn danger big" data-cqv="stop">⏹ Terminar video</button>`;
-      CQ.rec.tick=setInterval(()=>{if(!CQ.rec)return;const s=Math.round((Date.now()-CQ.rec.ini)/1000),t=$("#cq-t");if(t)t.innerHTML=`<b style="color:#e03131">● Grabando</b> ${Math.floor(s/60)}:${pad(s%60)}`},500);
+      b.outerHTML=`<button type="button" class="btn big" data-cqv="pausa">⏸ Pausar</button><button type="button" class="btn danger big" data-cqv="stop">⏹ Terminar video</button>`;
+      CQ.rec.tick=setInterval(()=>{if(!CQ.rec)return;const s=Math.round(grabadoMs()/1000),t=$("#cq-t");if(t)t.innerHTML=CQ.rec.pausa?`<b style="color:#e67700">⏸ En pausa</b> ${Math.floor(s/60)}:${pad(s%60)} · toque «▶ Reanudar» para seguir`:`<b style="color:#e03131">● Grabando</b> ${Math.floor(s/60)}:${pad(s%60)}`},500);
       return}
-    if(accion==="stop"&&CQ.rec&&CQ.rec.mr){b.disabled=true;CQ.rec.mr.stop()}
+    // Pausar y reanudar en el mismo video (Luis, 16 dic 2026)
+    if(accion==="pausa"&&CQ.rec&&CQ.rec.mr&&CQ.rec.mr.state==="recording"){try{CQ.rec.mr.pause()}catch(e){return}CQ.rec.acum+=Date.now()-CQ.rec.ini;CQ.rec.pausa=true;
+      b.outerHTML=`<button type="button" class="btn primary big" data-cqv="seguir">▶ Reanudar</button>`;return}
+    if(accion==="seguir"&&CQ.rec&&CQ.rec.mr&&CQ.rec.mr.state==="paused"){try{CQ.rec.mr.resume()}catch(e){return}CQ.rec.ini=Date.now();CQ.rec.pausa=false;
+      b.outerHTML=`<button type="button" class="btn big" data-cqv="pausa">⏸ Pausar</button>`;return}
+    if(accion==="stop"&&CQ.rec&&CQ.rec.mr){b.disabled=true;if(!CQ.rec.pausa)CQ.rec.acum+=Date.now()-CQ.rec.ini;CQ.rec.ini=0;CQ.rec.pausa=true;CQ.rec.mr.stop()}
   };
 }
 document.addEventListener("click",e=>{
