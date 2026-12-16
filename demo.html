@@ -2439,6 +2439,34 @@ function alHojaCopia_(id, a, lineas, filas) {
 }
 /** El pedido ya pasó todo lo de la herramienta: chequeo cerrado (o re-chequeo de antes del 16 dic 2026). Devuelve ese paso. */
 function alTerminado_(d) { d = d || {}; if (d.rechequeo && d.rechequeo.estado === 'hecho') return d.rechequeo; if (d.chequeo && d.chequeo.estado === 'hecho') return d.chequeo; return null; }
+/** Reporte «Faltantes» (Luis, 16 dic 2026): lo que los alistadores marcaron como faltante al alistar, de todas las fechas
+ *  (no solo de los últimos días). Por fecha en que se terminó el alisto. Lo ve quien tiene Reportes. */
+function apiFaltantes(token, desde, hasta, actor) {
+  return envolver_(function () {
+    var ctx = contexto_(token, actor);
+    if (!tiene_(ctx, 'reportes')) throw err_('SIN_PERMISO');
+    desde = Number(desde) || (Date.now() - 31 * 86400000); hasta = Number(hasta) || Date.now();
+    var out = [];
+    leerFilas_('datos').forEach(function (f) {
+      if (f.col !== 'alistos' || !f.data) return;
+      var a = f.data, al = a.alisto || {};
+      if (al.estado !== 'hecho') return;
+      var fin = Number(al.fin) || 0; if (fin < desde || fin > hasta) return;
+      var fl = al.faltantes || [];
+      if (!fl.length && al.marcas) {
+        Object.keys(al.marcas).forEach(function (c) { var m = al.marcas[c]; if (m && Number(m.falta) > 0) fl.push({ cod: c, art: '', pedida: '', falta: Number(m.falta) }); });
+      }
+      fl.forEach(function (x) {
+        if (!(Number(x.falta) > 0)) return;
+        out.push({ k: f.id, d: String(f.id).charAt(0), n: String(a.proforma || String(f.id).slice(2)), cli: String(a.cliente || ''), suc: String(a.sucursal || ''),
+          cod: String(x.cod || ''), art: String(x.art || ''), ped: Number(x.pedida) || 0, falta: Number(x.falta) || 0, ubic: String(x.ubic || ''),
+          por: String(al.por || (a.asig || {}).nombre || ''), fin: fin });
+      });
+    });
+    out.sort(function (x, y) { return y.fin - x.fin; });
+    return { ok: true, f: out };
+  });
+}
 function alFacturada_(id) { var ia = null; try { ia = alIa_(id); } catch (e) { ia = null; } return !!(ia && /^factur/i.test(String(ia.e || '').trim())); }
 function alFicha_(filas, id) { return filas.filter(function (x) { return x.col === 'alistos' && x.id === id; })[0] || null; }
 /** Estado de Contabilidad de una proforma para Alisto: 'ok' (aprobada), 'ret' (retenida o cliente retenido) o 'pend'. */
@@ -14506,6 +14534,9 @@ const AL_P80={P:[[10,7],[30,16],[60,27],[120,34],[250,47],[500,69],[Infinity,92]
 const alMax=(d,u)=>{for(const [h,m] of AL_P80[d==="B"?"B":"P"])if((Number(u)||0)<h)return m;return 92};
 const alFecha=s=>{s=String(s||"");if(s.length!==14)return 0;return new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),+s.slice(8,10),+s.slice(10,12),+s.slice(12,14)).getTime()};
 let repTA=null,repTAkey="";
+// Reporte «Faltantes» (Luis, 16 dic 2026): lo que los alistadores marcaron como faltante; filtro Perfumería / Bodega
+let repFA=null,repFAkey="";const REP_FA={dep:""};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-rfa-dep]");if(!b)return;REP_FA.dep=b.dataset.rfaDep;pintarReporte()});
 const REP_TA={ord:"reciente",al:"",est:""};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-rta-ord],[data-rta-al],[data-rta-est]");if(!b)return;
   if(b.hasAttribute("data-rta-ord"))REP_TA.ord=b.dataset.rtaOrd;else if(b.hasAttribute("data-rta-al"))REP_TA.al=b.dataset.rtaAl;else REP_TA.est=b.dataset.rtaEst;pintarReporte()});
@@ -14513,6 +14544,7 @@ const REPORTES=[
   {id:"despachos",t:"Cajas despachadas",d:"Por día y por ruta"},
   {id:"alistadores",t:"Por alistador",d:"Órdenes y cajas registradas"},
   {id:"tiemposAlisto",t:"Tiempos de Alisto",d:"Cuánto duró cada alistador en alisto, chequeo y empaque con registro",adm:true},
+  {id:"faltantes",t:"Faltantes",d:"Lo que no se encontró al alistar: cliente, proforma, artículo y unidades"},
   {id:"devoluciones",t:"Devoluciones",d:"Pedidos que regresaron a bodega, por motivo y por cliente"},
   {id:"bodega",t:"Entregas en bodega",d:"Quién retiró y cuándo"},
   {id:"personas",t:"Cumplimiento por persona",d:"Ventas, Contabilidad, Alisto, alistadores y choferes: qué tanto cumple cada uno",adm:true},
@@ -14557,6 +14589,13 @@ async function actualizarReportes(force){
     }
   }else repData={ordenes:Object.values(S.ordenes),cierres:Object.values(S.cierres)};
   if((repSel==="flujo"||repSel==="personas")&&gas&&!IA.t){$("#rp-out").innerHTML=`<div class="note">Cargando las proformas de Interakzion…</div>`;try{await iaRefrescar(true)}catch(e){}}
+  if(repSel==="faltantes"){
+    if(!gas){repData.faltantes=[]}
+    else{if(force||repFAkey!==key||!repFA){
+      $("#rp-out").innerHTML=`<div class="note">Cargando faltantes…</div>`;
+      try{const r=await gcall("apiFaltantes",gasToken,d,h,gasActor);if(!r||r.ok===false)throw r;repFA=(r&&r.f)||[];repFAkey=key}catch(e){repFA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los faltantes.</div>`;return}}
+      repData.faltantes=repFA||[]}
+  }
   if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
       $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
@@ -14578,6 +14617,21 @@ function calcReporte(id,D,d,h){
       cols:["Fecha","Ruta","Facturas","Clientes","Cajas","Devueltos"],
       rows:cs.map(c=>[fmtDia(salidaDe(c)),c.rutaNombre+(c.tipo==="bodega"?" · "+c.cliente:""),c.items.length,new Set(c.items.map(i=>i.cliente)).size,c.totalBultos,Object.keys(c.devueltos||{}).length]),
       vacio:"No salió ninguna ruta en estas fechas."};
+  }
+  if(id==="faltantes"){
+    const F0=(D.faltantes||[]).filter(x=>inR(x.fin)),F=F0.filter(x=>!REP_FA.dep||x.d===REP_FA.dep);
+    const nP=F0.filter(x=>x.d==="P").length,nB=F0.filter(x=>x.d==="B").length;
+    const controles=`<div class="al-filtro">${taChips("Departamento","data-rfa-dep",[["","Todos ("+F0.length+")"],["P","Solo Perfumería ("+nP+")"],["B","Solo Bodega ("+nB+")"]],REP_FA.dep)}</div>`;
+    const porArt={};F.forEach(x=>{const k=x.d+"|"+x.cod;const z=porArt[k]=porArt[k]||{d:x.d,cod:x.cod,art:x.art,veces:0,u:0};z.veces++;z.u+=x.falta});
+    const dep=d=>d==="P"?"Perfumería":"Bodega";
+    return {titulo:"Faltantes"+(REP_FA.dep?" · "+dep(REP_FA.dep):""),controles,
+      kpis:[["Proformas con faltante",new Set(F.map(x=>x.k)).size],["Artículos",F.length],["Unidades que faltaron",sumBy(F,x=>x.falta)]],
+      resumen:{titulo:"Artículos que más faltan",cols:["Depto.","Código","Artículo","Veces","Unidades"],
+        rows:Object.values(porArt).sort((a,b)=>b.u-a.u||b.veces-a.veces).slice(0,15).map(z=>[dep(z.d),z.cod,z.art,z.veces,z.u]),bar:4},
+      cols:["Fecha","Depto.","Proforma","Cliente","Artículo","Pedidas","Faltan","Alistador","Ubicación"],
+      rows:F.map(x=>[fmtFecha(x.fin),dep(x.d),x.n,x.cli+(x.suc?" · "+x.suc:""),(x.cod?x.cod+" · ":"")+x.art,x.ped||"",x.falta,x.por||"",x.ubic||""]),
+      nota:"Faltantes marcados al alistar en la herramienta",
+      vacio:REP_FA.dep?"No hubo faltantes de "+dep(REP_FA.dep)+" en estas fechas.":"No hubo faltantes en estas fechas."};
   }
   if(id==="tiemposAlisto"){
     // Datos de Interakzion (tabla de tiempos de alisto y chequeo), que manda el agente. Máximo = lo que logran 8 de cada 10 pedidos del mismo tamaño.
