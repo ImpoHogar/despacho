@@ -935,7 +935,7 @@ body.tablet .note{font-size:16px}
 .hp-t td.cb{width:50mm;white-space:nowrap;font-size:8pt}.hp-t td.cb svg{width:22mm;height:3.4mm;display:inline-block;vertical-align:middle;margin-right:1.6mm;overflow:hidden}
 .hp-t td.c{text-align:center;width:9mm}.hp-t td.r{text-align:right;white-space:nowrap}.hp-t td.b{font-weight:700}.hp-t td.q{font-size:10.5pt}
 .hp-tot{margin-top:2mm;break-inside:avoid;page-break-inside:avoid}.hp-tot td{vertical-align:top;padding:0}
-.hp-quien{font-size:8pt;color:#444;margin-bottom:.8mm}.hp-firma{font-size:9.5pt;font-weight:700;margin:2.5mm 0 1.5mm}
+.hp-quien{font-size:8pt;color:#444;margin-bottom:.8mm}.hp-firma{font-size:9.5pt;font-weight:700;margin:2.5mm 0 1.5mm}.hp-falta{font-weight:900;font-size:9pt;margin-top:.4mm}.hp-fq{font-weight:900;white-space:nowrap}
 .hp-t td.rcf{width:20mm;text-align:center;font-size:12pt;font-weight:700;white-space:nowrap;letter-spacing:1px}.hp-nota{color:#b3261e;font-size:7.5pt;font-weight:700;line-height:1.3;max-width:110mm}
 .hp-sum{text-align:right;font-size:9pt;white-space:nowrap}.hp-sum .gt{display:inline-block;border:2px solid #111;border-radius:1.5mm;padding:1mm 3mm;margin-top:.8mm;font-size:11pt}
 .cq-falt{background:var(--t-warn);border:1px solid var(--t-warn-b);border-radius:10px;padding:10px 12px;font-size:16px}
@@ -2894,11 +2894,14 @@ function hojaProformaHtml(k,precios){
   const suc=ia.sn||a.sucursal||hj.sn||"";
   const f=String(ia.f||""),fecha=f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
   const conPrecio=precios&&ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
-  let piezas=0,sub=0,desc=0,iva=0;
-  const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
+  let piezas=0,sub=0,desc=0,iva=0,faltT=0;
+  // (Luis, 16 dic 2026) Faltante marcado en el alisto: la hoja de alisto lo dice en la línea («10 − 2», faltan 2 · lleva 8)
+  const faltDe=c=>{if(precios||!a.alisto)return 0;const m=(a.alisto.marcas||{})[c];let f=Number(m&&m.falta)||0;
+    if(!f){const fx=(a.alisto.faltantes||[]).find(z=>String(z.cod)===String(c));f=Number(fx&&fx.falta)||0}return f>0?f:0};
+  const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;const fq=faltDe(c);faltT+=fq;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
     return precios?`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
       <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b q">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`
-      :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="r b q">${fmtCant(q)}</td><td class="rcf">(&nbsp;&nbsp;&nbsp;&nbsp;)</td></tr>`}).join("");
+      :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}${fq?`<div class="hp-falta">⚠ FALTAN ${fmtCant(fq)} PIEZA${fq==1?"":"S"} · lleva ${fmtCant(Math.max(0,(Number(q)||0)-fq))}</div>`:""}</td><td class="r b q">${fmtCant(q)}${fq?`<span class="hp-fq"> − ${fmtCant(fq)}</span>`:""}</td><td class="rcf">(&nbsp;&nbsp;&nbsp;&nbsp;)</td></tr>`}).join("");
   const nm=s=>s?esc(nomCorto(s)):"—",nc=precios?7:5;
   const dir=dr?[dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · "):(hj.dir||""),tl=tel||hj.tel||"";
   return `<div class="hp"><table class="hp-t">
@@ -2916,7 +2919,7 @@ function hojaProformaHtml(k,precios){
     <table class="hp-tot"><tr><td class="hp-tl">
         <div class="hp-quien">Alistó: ${nm(a.alisto&&a.alisto.por)} · Chequeó: ${a.chequeo&&a.chequeo.estado==="hecho"?nm(a.chequeo.por):"—"}</div>${precios?"":`<div class="hp-firma">Re-chequeó (nombre y firma): ________________________________</div>`}
         <div class="hp-nota">*IMPORTANTE* TODA MERCADERÍA DEBE PASAR POR EL PROCESO DE CHEQUEO, DE LO CONTRARIO NO SE ACEPTAN RECLAMOS NI DEVOLUCIONES.</div></td>
-      <td class="hp-sum">${!precios?`<div class="gt">${ls.length} artículos · <b>${fmtCant(piezas)}</b> piezas</div>`:conPrecio?`<div>Subtotal ₡${mon(sub)} · Desc. ₡${mon(desc)} · I.V. ₡${mon(iva)}</div><div class="gt">TOTAL <b>₡${mon(sub-desc+iva)}</b></div>`:`<div class="note">Los precios todavía no llegan de Interakzion.</div>`}</td></tr></table>
+      <td class="hp-sum">${!precios?`<div class="gt">${ls.length} artículos · <b>${fmtCant(piezas-faltT)}</b> piezas${faltT?` <span class="hp-fq">(faltan ${fmtCant(faltT)})</span>`:""}</div>`:conPrecio?`<div>Subtotal ₡${mon(sub)} · Desc. ₡${mon(desc)} · I.V. ₡${mon(iva)}</div><div class="gt">TOTAL <b>₡${mon(sub-desc+iva)}</b></div>`:`<div class="note">Los precios todavía no llegan de Interakzion.</div>`}</td></tr></table>
   </div>`;
 }
 async function imprimirHoja(k,auto,precios){
