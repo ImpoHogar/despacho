@@ -1455,7 +1455,7 @@ function estadoCompleto_(filas) {
     if (f.col === 'etiquetas' && d.estado === 'impresa' && (d.creada || 0) < hace1) return;
     if (f.col === 'cxc' && (d.anulada || saldoCxc_(d) <= 0) && ultimoMovCxc_(d) < hace150) return;
     if (f.col === 'tareas' && (d.estado === 'hecha' || d.estado === 'cancelada') && Math.max(Number(d.hechaTs) || 0, Number(d.creada) || 0) < hace150) return;
-    if (f.col === 'alistos' && ((d.rechequeo && d.rechequeo.estado === 'hecho' && (Number(d.rechequeo.fin) || 0) < Date.now() - 7 * DIA) || (!(d.rechequeo && d.rechequeo.estado === 'hecho') && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0, Number((d.chequeo || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
+    if (f.col === 'alistos' && ((alTerminado_(d) && (Number(alTerminado_(d).fin) || 0) < Date.now() - 7 * DIA) || (!alTerminado_(d) && Math.max(Number((d.asig || {}).ts) || 0, Number((d.alisto || {}).fin) || 0, Number((d.chequeo || {}).fin) || 0) < Date.now() - 30 * DIA))) return;
     if (f.col === 'devgar' && (d.anulado || (d.original && d.merc)) && Math.max(Number(d.ts) || 0, Number((d.original || {}).ts) || 0, Number((d.merc || {}).ts) || 0) < hace150) return;
     out[f.col][f.id] = d;
   });
@@ -2420,6 +2420,25 @@ function alIa_(id) {
 }
 // (Luis, 15 dic 2026) Factura = pedido listo o despachado: una proforma facturada en Interakzion no se vuelve a alistar,
 // chequear ni re-chequear.
+/** Copia del pedido para «Listo» y para reimprimir la hoja aunque la proforma ya se haya facturado (v32; desde 16 dic 2026 al cerrar el chequeo). */
+function alHojaCopia_(id, a, lineas, filas) {
+  // Copia del pedido para la pestaña «Listo» y para reimprimir la hoja aunque la proforma ya se haya facturado (v32)
+  var ia = alIa_(id) || {}, sub = 0, dsc = 0, iva = 0;
+  var hl = lineas.map(function (l) {
+    var pt = Number(l[6]) || 0, im = Number(l[8]) || 0, ds = Number(l[9]) || 0; sub += pt; dsc += ds; iva += im;
+    return [l[0], l[1], l[2], l.length > 6 ? Number(l[5]) || 0 : null, l.length > 6 ? pt : null, l.length > 6 ? String(l[7] || '') : '', im, ds];
+  });
+  var conPrecio = lineas.every(function (l) { return l.length > 6; });
+  var ccod = (String(id).charAt(0) === 'P' ? 'P' : '') + String(ia.c || a.codigo || '').replace(/\.0+$/, '');
+  var cl = filas.filter(function (f) { return f.col === 'clientes' && f.data && String(f.data.codigo) === ccod; })[0], cd = (cl && cl.data) || {};
+  var d0 = (cd.direcciones || []).filter(function (x) { return x && (x.direccion || x.local); })[0];
+  return { l: hl, c: String(ia.c || a.codigo || ''), nm: String(ia.nm || a.cliente || ''), sn: String(ia.sn || a.sucursal || ''), msj: String(ia.msj || a.mensaje || ''), f: String(ia.f || ''), h: String(ia.h || ''),
+    tel: String(cd.telefono || '').trim().slice(0, 60), dir: d0 ? [d0.local && d0.local !== 'Principal' ? d0.local : '', d0.direccion || ''].filter(Boolean).join(' · ').slice(0, 200) : '',
+    sub: conPrecio ? Math.round(sub * 100) / 100 : null, desc: conPrecio ? Math.round(dsc * 100) / 100 : null, iva: conPrecio ? Math.round(iva * 100) / 100 : null,
+    total: conPrecio ? Math.round((sub - dsc + iva) * 100) / 100 : null, piezas: lineas.reduce(function (x, l) { return x + (Number(l[2]) || 0); }, 0) };
+}
+/** El pedido ya pasó todo lo de la herramienta: chequeo cerrado (o re-chequeo de antes del 16 dic 2026). Devuelve ese paso. */
+function alTerminado_(d) { d = d || {}; if (d.rechequeo && d.rechequeo.estado === 'hecho') return d.rechequeo; if (d.chequeo && d.chequeo.estado === 'hecho') return d.chequeo; return null; }
 function alFacturada_(id) { var ia = null; try { ia = alIa_(id); } catch (e) { ia = null; } return !!(ia && /^factur/i.test(String(ia.e || '').trim())); }
 function alFicha_(filas, id) { return filas.filter(function (x) { return x.col === 'alistos' && x.id === id; })[0] || null; }
 /** Estado de Contabilidad de una proforma para Alisto: 'ok' (aprobada), 'ret' (retenida o cliente retenido) o 'pend'. */
@@ -2560,7 +2579,12 @@ function apiChequeo(token, id, datos, actor) {
       if (datos.cerrar) {
         var mal = lineas.filter(function (l) { return conteo[l[0]] === undefined || Math.abs(Number(conteo[l[0]]) - Number(l[2])) > 1e-6; });
         if (mal.length) throw err_('NO_COINCIDE', mal.slice(0, 6).map(function (l) { return l[1] || l[0]; }).join(' | '));
-        ch.estado = 'hecho'; ch.fin = ahora;   // desde v31 el video se graba al cerrar el re-chequeo
+        // (Luis, 16 dic 2026) Ya no hay re-chequeo en la herramienta (es físico, con la hoja): el video obligatorio pasa al chequeo
+        var vd = datos.video || {};
+        if (!vd.nombre || !(Number(vd.seg) > 0)) throw err_('FALTA_VIDEO');
+        ch.estado = 'hecho'; ch.fin = ahora;
+        ch.video = { nombre: String(vd.nombre).slice(0, 140), ts: Number(vd.ts) || ahora, seg: Math.round(Number(vd.seg) || 0) };
+        ch.hoja = alHojaCopia_(id, a, lineas, filas);
       }
       var data = JSON.parse(JSON.stringify(a)); data.chequeo = ch;
       aplicarOps_([{ op: 'set', col: 'alistos', id: id, data: data }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
@@ -2608,20 +2632,7 @@ function apiRechequeo(token, id, datos, actor) {
         if (!vd.nombre || !(Number(vd.seg) > 0)) throw err_('FALTA_VIDEO');
         rc.estado = 'hecho'; rc.fin = ahora;
         rc.video = { nombre: String(vd.nombre).slice(0, 140), ts: Number(vd.ts) || ahora, seg: Math.round(Number(vd.seg) || 0) };
-        // Copia del pedido para la pestaña «Listo» y para reimprimir la hoja aunque la proforma ya se haya facturado (v32)
-        var ia = alIa_(id) || {}, sub = 0, dsc = 0, iva = 0;
-        var hl = lineas.map(function (l) {
-          var pt = Number(l[6]) || 0, im = Number(l[8]) || 0, ds = Number(l[9]) || 0; sub += pt; dsc += ds; iva += im;
-          return [l[0], l[1], l[2], l.length > 6 ? Number(l[5]) || 0 : null, l.length > 6 ? pt : null, l.length > 6 ? String(l[7] || '') : '', im, ds];
-        });
-        var conPrecio = lineas.every(function (l) { return l.length > 6; });
-        var ccod = (String(id).charAt(0) === 'P' ? 'P' : '') + String(ia.c || a.codigo || '').replace(/\.0+$/, '');
-        var cl = filas.filter(function (f) { return f.col === 'clientes' && f.data && String(f.data.codigo) === ccod; })[0], cd = (cl && cl.data) || {};
-        var d0 = (cd.direcciones || []).filter(function (x) { return x && (x.direccion || x.local); })[0];
-        rc.hoja = { l: hl, c: String(ia.c || a.codigo || ''), nm: String(ia.nm || a.cliente || ''), sn: String(ia.sn || a.sucursal || ''), msj: String(ia.msj || a.mensaje || ''), f: String(ia.f || ''), h: String(ia.h || ''),
-          tel: String(cd.telefono || '').trim().slice(0, 60), dir: d0 ? [d0.local && d0.local !== 'Principal' ? d0.local : '', d0.direccion || ''].filter(Boolean).join(' · ').slice(0, 200) : '',
-          sub: conPrecio ? Math.round(sub * 100) / 100 : null, desc: conPrecio ? Math.round(dsc * 100) / 100 : null, iva: conPrecio ? Math.round(iva * 100) / 100 : null,
-          total: conPrecio ? Math.round((sub - dsc + iva) * 100) / 100 : null, piezas: lineas.reduce(function (x, l) { return x + (Number(l[2]) || 0); }, 0) };
+        rc.hoja = alHojaCopia_(id, a, lineas, filas);
       }
       var data = JSON.parse(JSON.stringify(a)); data.rechequeo = rc;
       aplicarOps_([{ op: 'set', col: 'alistos', id: id, data: data }], { sistema: true, quien: quien, usuario: ctx.usuario }, filas);
@@ -3684,16 +3695,16 @@ function nfFlujo_(lista) {
     else if (f.col === 'panel' && f.data && f.data.tipo === 'cli') pans.push(f);
   });
   var av = [];
-  // 1) Recibir en menos de 45 minutos después del re-chequeo
+  // 1) Recibir en menos de 45 minutos después del chequeo
   var dixon = pers.filter(function (p) { return tieneP_(p, 'alisto') && !tieneP_(p, 'ajustes'); });
   als.forEach(function (a) {
-    var rc = a.d.rechequeo; if (!rc || rc.estado !== 'hecho') return;
+    var rc = alTerminado_(a.d); if (!rc) return;   // desde el 16 dic 2026: al cerrar el chequeo
     var fin = Number(rc.fin) || 0; if (!fin || fin < desde || ahora - fin < 45 * 60000 || regK[a.id]) return;
     var quien = pers.filter(function (p) { return String(p.id) === String(rc.porId || (a.d.asig || {}).id); });
     var etq = 'La proforma ' + (a.d.proforma || a.id.slice(2)) + (a.d.cliente ? ' de ' + a.d.cliente : '');
     quien.concat(dixon).forEach(function (p) {
       av.push({ para: nfClave_(p), tipo: 'rec45', clave: 'r45|' + a.id + '|' + nfClave_(p), tab: 'recibir', titulo: 'Pedido sin registrar en Recibir',
-        texto: etq + ' terminó el re-chequeo hace más de 45 minutos y todavía no se registra en Recibir (PC de despacho).' });
+        texto: etq + ' terminó el chequeo hace más de 45 minutos y todavía no se registra en Recibir (PC de despacho).' });
     });
   });
   // 2) Facturación: 4 p. m. (sábado 11 a. m.), una vez al día
@@ -5570,7 +5581,8 @@ body.tablet .note{font-size:16px}
 .hp-t td.cb{width:50mm;white-space:nowrap;font-size:8pt}.hp-t td.cb svg{width:22mm;height:3.4mm;display:inline-block;vertical-align:middle;margin-right:1.6mm;overflow:hidden}
 .hp-t td.c{text-align:center;width:9mm}.hp-t td.r{text-align:right;white-space:nowrap}.hp-t td.b{font-weight:700}.hp-t td.q{font-size:10.5pt}
 .hp-tot{margin-top:2mm;break-inside:avoid;page-break-inside:avoid}.hp-tot td{vertical-align:top;padding:0}
-.hp-quien{font-size:8pt;color:#444;margin-bottom:.8mm}.hp-nota{color:#b3261e;font-size:7.5pt;font-weight:700;line-height:1.3;max-width:110mm}
+.hp-quien{font-size:8pt;color:#444;margin-bottom:.8mm}.hp-firma{font-size:9.5pt;font-weight:700;margin:2.5mm 0 1.5mm}
+.hp-t td.rcf{width:20mm;text-align:center;font-size:12pt;font-weight:700;white-space:nowrap;letter-spacing:1px}.hp-nota{color:#b3261e;font-size:7.5pt;font-weight:700;line-height:1.3;max-width:110mm}
 .hp-sum{text-align:right;font-size:9pt;white-space:nowrap}.hp-sum .gt{display:inline-block;border:2px solid #111;border-radius:1.5mm;padding:1mm 3mm;margin-top:.8mm;font-size:11pt}
 .cq-falt{background:var(--t-warn);border:1px solid var(--t-warn-b);border-radius:10px;padding:10px 12px;font-size:16px}
 .cq-lista{display:grid;gap:6px}.cq-f{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.cq-f b{font-size:22px}
@@ -5588,7 +5600,6 @@ body.tablet .note{font-size:16px}
       <button class="tab" role="tab" data-tab="recibir" id="t-recibir">Recibir</button>
       <button class="tab" role="tab" data-tab="alistar" id="t-alistar">Alisto</button>
       <button class="tab" role="tab" data-tab="chequeo" id="t-chequeo">Chequeo</button>
-      <button class="tab" role="tab" data-tab="rechequeo" id="t-rechequeo">Re-chequeo</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
@@ -6251,11 +6262,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","rechequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -6399,6 +6410,7 @@ function pedirClave(target){
 }
 function setTab(t){
   if(t==="contab"){apVista="conta";t="aprobar"}
+  if(t==="rechequeo")t="chequeo";   // (Luis, 16 dic 2026) el re-chequeo ya no está en la herramienta: es físico, con la hoja
   if(t!=="carga")salirCarga();
   if(t!=="inventario"&&window.InventarioModulo){try{InventarioModulo.ocultar()}catch(e){}}
   if(t!=="gps"){clearTimeout(gpsT);gpsIniciado=false}
@@ -7000,8 +7012,7 @@ function alBeep(bien){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.
 // (Luis, 15 dic 2026) Dixon solo asigna lo que está en «Proformado»; lo que ya va en proceso dice quién lo tiene.
 function alEstadoProc(x,a){
   const as=a&&a.asig,ax=Array.isArray(x.ax)?x.ax:null,ia6=ax&&ax[6]?nomIa(ax[6]):"",ia7=ax&&ax[7]?nomIa(ax[7]):"",nc=v=>nomCorto(v||"")||"—";
-  if(a&&a.rechequeo&&a.rechequeo.estado==="en")return ["🔁 En re-chequeo por: "+nc(a.rechequeo.por),"en"];
-  if(a&&a.chequeo&&a.chequeo.estado==="hecho")return ["☑ Chequeado por "+nc(a.chequeo.por)+" · falta re-chequeo","ok"];
+  if(alTerm(a))return ["✅ Chequeado por "+nc(alTerm(a).por)+" · listo","ok"];
   if(a&&a.chequeo&&a.chequeo.estado==="en")return ["🔎 Chequeando por: "+nc(a.chequeo.por),"en"];
   if(a&&a.alisto&&a.alisto.estado==="hecho")return ["✓ Alistado por "+nc(a.alisto.por||(as&&as.nombre))+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo","ok"];
   if(a&&a.alisto&&a.alisto.estado==="en")return ["🧺 Alistando por: "+nc(a.alisto.por||(as&&as.nombre)),"en"];
@@ -7069,8 +7080,7 @@ function alAsigHtml(x){
   {const pe=contaAl(k)!=="ret"&&alEstadoProc(x,a);if(pe)return `<span class="al-asig est ${pe[1]}">${esc(pe[0])}</span>`}
   if(ALM.on&&contaAl(k)!=="ret"&&!(a&&a.alisto&&a.alisto.estado)){const m=ALM.sel.has(k);
     return `<button type="button" class="al-chk${m?" on":""}" data-al-chk="${esc(k)}" aria-pressed="${m}">${m?"☑ Marcada":"☐ Marcar"}${as?` <small>(${esc(nomCorto(as.nombre))})</small>`:""}</button>`}
-  if(a&&a.rechequeo&&a.rechequeo.estado==="hecho"){t="✅ Re-chequeado · hoja impresa";c="ok"}
-  else if(a&&a.chequeo&&a.chequeo.estado==="hecho"){t="☑ Chequeado · falta re-chequeo";c="ok"}
+  if(alTerm(a)){t="✅ Chequeado · listo";c="ok"}
   else if(a&&a.alisto&&a.alisto.estado==="hecho"){t="✓ Alistado"+(as?" · "+nomCorto(as.nombre):"")+((a.alisto.faltantes||[]).length?" · ⚠ faltante":"")+" · falta chequeo";c="ok"}
   else{const ce=contaAl(k);
     if(ce==="ret"){t="✕ Retenido por Contabilidad"+(as?" · "+nomCorto(as.nombre)+" en pausa":"");c="ret"}
@@ -7110,6 +7120,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-al-asig]")
 const AL2={sel:null,draft:{},envT:null,sig:""};
 // (Luis, 15 dic 2026) Factura = pedido listo o despachado: lo facturado en Interakzion sale de Alisto, Chequeo y Re-chequeo
 // Si Interakzion ya no la manda (facturada hace días o anulada) tampoco se alista; solo se decide cuando ya llegó la lista.
+// (Luis, 16 dic 2026) Ya pasó todo lo de la herramienta: chequeo cerrado (o re-chequeo de antes). Devuelve ese paso (fin, hoja, video).
+function alTerm(a){if(!a)return null;if(a.rechequeo&&a.rechequeo.estado==="hecho")return a.rechequeo;if(a.chequeo&&a.chequeo.estado==="hecho")return a.chequeo;return null}
 function alFacturadaIA(k){const x=iaDe(k);if(!x)return !!(IA.t&&!IA.off&&Object.keys(IA.p||{}).length);return /^factur/i.test(String(x.e||"").trim())}
 function misAlistos(){
   const yoId=String(sesion&&sesion.id||""),adm=yo("ajustes");
@@ -7196,7 +7208,8 @@ function alTerminar(){
     clearTimeout(AL2.envT);
     try{const r=await gcall("apiAlistoMarcar",gasToken,k,{marcas:AL2.draft[k]||{},terminar:true},gasActor);if(!r||r.ok===false)throw alErr(r);
       delete AL2.draft[k];const a=alDe(k);if(a)a.alisto=r.alisto;
-      sh.hidden=true;sh.onclick=null;AL2.sel=null;AL2.sig="";toast("Alisto terminado. Ya se puede chequear.");renderAlistar();refrescar()}
+      sh.hidden=true;sh.onclick=null;AL2.sel=null;AL2.sig="";toast("Alisto terminado. Se imprime la hoja para el re-chequeo físico.");renderAlistar();refrescar();
+      imprimirHoja(k,true)}   // (Luis, 16 dic 2026) la hoja sale apenas se termina el alisto
     catch(x){b.disabled=false;fail(x)}
   };
 }
@@ -7329,9 +7342,13 @@ async function cqCerrar(){
     sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()}};
     return}
   if(!(await cqEnviar(k)))return;
-  try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true},gasActor);if(!r||r.ok===false)throw alErr(r);
-    const x=alDe(k);if(x)x.chequeo=r.chequeo;delete CQ.conteo[k];CQ.sel=null;CQ.msg="";CQ.sig="";renderChequeo();toast("Chequeo cerrado. El pedido pasa a Re-chequeo.");refrescar()}
-  catch(x){if(x.code==="NO_COINCIDE"){alBeep(false);const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Revise la cantidad de: <b>${esc(x.detalle||"")}</b> y vuelva a cerrar.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null}}}else fail(x)}
+  // (Luis, 16 dic 2026) El re-chequeo es físico, con la hoja impresa al terminar el alisto: el video obligatorio cierra el chequeo
+  grabarVideo(k,{
+    titulo:"Grabe el video del pedido para cerrar el chequeo",
+    guardar:async(nombre,seg)=>{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true,video:{nombre,ts:Date.now(),seg}},gasActor);if(!r||r.ok===false)throw alErr(r);const x=alDe(k);if(x)x.chequeo=r.chequeo},
+    listo:nombre=>{delete CQ.conteo[k];CQ.sel=null;CQ.msg="";CQ.sig="";renderChequeo();toast("Chequeo cerrado. El video quedó en la tablet: "+nombre+". El pedido pasa a Listo.");refrescar()},
+    render:()=>{CQ.sig="";renderChequeo()}
+  });
 }
 const nomArchivo=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g," ").replace(/\s+/g," ").trim().slice(0,80);
 function descargarBlob(blob,nombre){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=nombre;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(u);x.remove()},120000)}
@@ -7363,7 +7380,7 @@ async function grabarVideo(k,opt){
         descargarBlob(blob,nombre);
         const t=$("#cq-t");if(t)t.textContent="Guardando…";
         try{await opt.guardar(nombre,seg);cerrarSheet();opt.listo(nombre)}
-        catch(x){cerrarSheet();if(x.code==="FALTAN_MARCAR"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Vuelva a confirmar: <b>${esc(x.detalle||"")}</b>. El video ya quedó guardado en la tablet; al terminar se graba otro.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null;opt.render()}}}else fail(x)}};
+        catch(x){cerrarSheet();if(x.code==="FALTAN_MARCAR"||x.code==="NO_COINCIDE"){const s2=$("#sheet");s2.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div><div class="eyebrow">No se cerró</div><h3 style="font-size:22px;color:var(--bad)">La cantidad cambió en Interakzion</h3><div class="note">Vuelva a confirmar: <b>${esc(x.detalle||"")}</b>. El video ya quedó guardado en la tablet; al terminar se graba otro.</div></div><div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;s2.hidden=false;s2.onclick=ev=>{if(ev.target===s2||ev.target.closest("[data-x]")){s2.hidden=true;s2.onclick=null;opt.render()}}}else fail(x)}};
       CQ.rec.ini=Date.now();mr.start(1000);
       b.outerHTML=`<button type="button" class="btn danger big" data-cqv="stop">⏹ Terminar video</button>`;
       CQ.rec.tick=setInterval(()=>{if(!CQ.rec)return;const s=Math.round((Date.now()-CQ.rec.ini)/1000),t=$("#cq-t");if(t)t.innerHTML=`<b style="color:#e03131">● Grabando</b> ${Math.floor(s/60)}:${pad(s%60)}`},500);
@@ -7520,7 +7537,7 @@ function cliDeProforma(cod,nombre){
 // Hoja de proforma (Luis, 15 dic 2026): compacta. Arriba la franja con el número de proforma y el cliente (se repite en cada
 // hoja si el pedido es largo) y enseguida todo el pedido. Hecha con tablas simples para que ningún navegador la deforme.
 function hojaProformaHtml(k,precios){
-  const a=alDe(k)||{},hj=(a.rechequeo&&a.rechequeo.hoja)||{},ia=iaDe(k)||{c:hj.c,nm:hj.nm,f:hj.f,h:hj.h,sn:hj.sn},ls=lineasHoja(k);
+  const a=alDe(k)||{},hj=(a.chequeo&&a.chequeo.hoja)||(a.rechequeo&&a.rechequeo.hoja)||{},ia=iaDe(k)||{c:hj.c,nm:hj.nm,f:hj.f,h:hj.h,sn:hj.sn},ls=lineasHoja(k);
   const num=a.proforma||k.slice(2),nom=ia.nm||a.cliente||"",cod=ia.c||"",cli=cliDeProforma(cod,nom),dr=dirsCli(cli)[0],tel=telCli(cli);
   const suc=ia.sn||a.sucursal||hj.sn||"";
   const f=String(ia.f||""),fecha=f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4):"";
@@ -7529,8 +7546,8 @@ function hojaProformaHtml(k,precios){
   const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
     return precios?`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
       <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b q">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`
-      :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="r b q">${fmtCant(q)}</td></tr>`}).join("");
-  const nm=s=>s?esc(nomCorto(s)):"—",nc=precios?7:4;
+      :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="r b q">${fmtCant(q)}</td><td class="rcf">(&nbsp;&nbsp;&nbsp;&nbsp;)</td></tr>`}).join("");
+  const nm=s=>s?esc(nomCorto(s)):"—",nc=precios?7:5;
   const dir=dr?[dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · "):(hj.dir||""),tl=tel||hj.tel||"";
   return `<div class="hp"><table class="hp-t">
     <thead>
@@ -7541,11 +7558,11 @@ function hojaProformaHtml(k,precios){
           ${(ia.msj||a.mensaje||hj.msj)?`<div class="hp-msj">MENSAJE: ${esc(ia.msj||a.mensaje||hj.msj)}</div>`:""}
           ${dir||tl?`<div class="hp-l2">${dir?esc(dir):""}${dir&&tl?" · ":""}${tl?"Tel. "+esc(tl):""}</div>`:""}</td>
         <td class="hp-emp">IMPOHOGAR</td></tr></table></th></tr>
-      <tr class="hp-cols">${precios?`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th>`:`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="r">Cant.</th>`}</tr>
+      <tr class="hp-cols">${precios?`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="c">I.V</th><th class="r">Precio</th><th class="r">Cant.</th><th class="r">Subtotal</th>`:`<th class="r">#</th><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="c">Re-chequeo</th>`}</tr>
     </thead>
     <tbody>${filas}</tbody></table>
     <table class="hp-tot"><tr><td class="hp-tl">
-        <div class="hp-quien">Alistó: ${nm(a.alisto&&a.alisto.por)} · Chequeó: ${nm(a.chequeo&&a.chequeo.por)} · Re-chequeó: ${nm(a.rechequeo&&a.rechequeo.por)}</div>
+        <div class="hp-quien">Alistó: ${nm(a.alisto&&a.alisto.por)} · Chequeó: ${a.chequeo&&a.chequeo.estado==="hecho"?nm(a.chequeo.por):"—"}</div>${precios?"":`<div class="hp-firma">Re-chequeó (nombre y firma): ________________________________</div>`}
         <div class="hp-nota">*IMPORTANTE* TODA MERCADERÍA DEBE PASAR POR EL PROCESO DE CHEQUEO, DE LO CONTRARIO NO SE ACEPTAN RECLAMOS NI DEVOLUCIONES.</div></td>
       <td class="hp-sum">${!precios?`<div class="gt">${ls.length} artículos · <b>${fmtCant(piezas)}</b> piezas</div>`:conPrecio?`<div>Subtotal ₡${mon(sub)} · Desc. ₡${mon(desc)} · I.V. ₡${mon(iva)}</div><div class="gt">TOTAL <b>₡${mon(sub-desc+iva)}</b></div>`:`<div class="note">Los precios todavía no llegan de Interakzion.</div>`}</td></tr></table>
   </div>`;
@@ -7564,7 +7581,7 @@ async function imprimirHoja(k,auto,precios){
   // (9 dic 2026) La hoja NO se borra después de imprimir: en celulares y tablets la ventana de imprimir se abre
   // después de que print() termina y, si se borra, sale en blanco. Se reemplaza en la próxima impresión.
   if(auto){const sh=$("#sheet");
-    sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Hoja de proforma"><div><div class="eyebrow">Re-chequeo terminado</div><h3 style="font-size:24px">Hoja de proforma ${esc(k.slice(2))}</h3><div class="note">Si no salió la hoja, tóquelo de nuevo.</div></div>
+    sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Hoja de proforma"><div><div class="eyebrow">Alisto terminado</div><h3 style="font-size:24px">Hoja de proforma ${esc(k.slice(2))}</h3><div class="note">Con esta hoja se hace el re-chequeo físico: marque ✓ en el paréntesis de cada artículo. Si no salió la hoja, toque «Imprimir otra vez».</div></div>
       <div class="actions"><button type="button" class="btn" data-x>Listo</button><button type="button" class="btn primary big" data-rc-imp="${esc(k)}">🖨 Imprimir otra vez</button></div></div>`;
     sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")||ev.target.closest("[data-rc-imp]")){sh.hidden=true;sh.onclick=null}}}
 }
@@ -7581,17 +7598,17 @@ async function marcarInicio(k,paso){
 const LSO={abiertos:{},dep:"",sig:""};
 const fmtDur=ms=>{if(!(ms>0))return"—";const s=Math.round(ms/1000);if(s<60)return s+" s";const m=Math.round(s/60);if(m<60)return m+" min";const h=Math.floor(m/60);return h+" h "+String(m%60).padStart(2,"0")+" min"};
 function listos(){
-  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.rechequeo&&a.rechequeo.estado==="hecho")
-    .sort((a,b)=>(b.rechequeo.fin||0)-(a.rechequeo.fin||0));
+  return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>alTerm(a))
+    .sort((a,b)=>(alTerm(b).fin||0)-(alTerm(a).fin||0));
 }
 function tiemposDe(a){
   const d=x=>x&&x.fin&&x.ini?x.fin-x.ini:0;
-  return {al:d(a.alisto),ch:d(a.chequeo),rc:d(a.rechequeo),tot:a.rechequeo&&a.rechequeo.fin&&a.asig&&a.asig.ts?a.rechequeo.fin-a.asig.ts:0};
+  const tf=alTerm(a);return {al:d(a.alisto),ch:d(a.chequeo),rc:d(a.rechequeo),tot:tf&&tf.fin&&a.asig&&a.asig.ts?tf.fin-a.asig.ts:0};
 }
 function lineasHoja(k){
   const a=alDe(k)||{},d=DET[k];
   if(d&&d.l&&d.l.length)return d.l;
-  const h=a.rechequeo&&a.rechequeo.hoja;
+  const h=(a.chequeo&&a.chequeo.hoja)||(a.rechequeo&&a.rechequeo.hoja);
   return h?h.l.map(x=>[x[0],x[1],x[2],"",[],x[3],x[4],x[5],x[6],x[7]]):[];
 }
 /* Listo (Luis, 9 dic 2026): todo pedido registrado en Recibir está listo y acomodado. Tres recuadros por el día en que se
@@ -7610,9 +7627,9 @@ function lsPedidos(){
     if(!o||o.ejemplo||o.estado==="cancelada"||!(Number(o.recibido)>=lim))continue;
     const k=apKeyOrden(o)||("?_"+String(o.proforma||"").replace(/^0+/,""));
     if(!por[k]||(o.recibido||0)>(por[k].o.recibido||0))por[k]={k,id,o}}
-  // Hoja impresa al terminar el re-chequeo: ya está listo aunque falte registrarlo en Recibir (Luis, 15 dic 2026)
-  for(const [k,a] of Object.entries(S.alistos||{})){const rc=a&&a.rechequeo;
-    if(!rc||rc.estado!=="hecho"||!(Number(rc.fin)>=lim)||por[k])continue;
+  // Chequeo cerrado (antes: re-chequeo con hoja impresa): ya está listo aunque falte registrarlo en Recibir (Luis, 15 dic 2026)
+  for(const [k,a] of Object.entries(S.alistos||{})){const rc=alTerm(a);   // desde el 16 dic 2026: al cerrar el chequeo
+    if(!rc||!(Number(rc.fin)>=lim)||por[k])continue;
     por[k]={k,id:null,o:{proforma:a.proforma||k.slice(2),cliente:a.cliente||"",recibido:rc.fin,alistador:"",estado:"_sinreg"},sinReg:true,a}}
   // Listo en Interakzion sin registrar en Recibir: también está listo (Luis, 15 dic 2026)
   for(const x of Object.values(IA.p||{}).flat()){if(!x||!/^listo/i.test(String(x.e||"").trim()))continue;
@@ -7621,7 +7638,7 @@ function lsPedidos(){
   const ix=rtIndice();
   return Object.values(por).map(z=>{const x=ix.ia.get(z.k)||null,ax=x&&Array.isArray(x.ax)?x.ax:null,o=z.o;
     const ta=(x&&(Number(x.ta)||0))||(ax&&ax[0])||0,c=o.cierreId?(S.cierres||{})[o.cierreId]:null;
-    const est=o.estado==="_sinreg"?"Hoja impresa · falta registrar en Recibir":o.estado==="_listoia"?"Listo en Interakzion · falta registrar en Recibir":o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
+    const est=o.estado==="_sinreg"?"Chequeado · falta registrar en Recibir":o.estado==="_listoia"?"Listo en Interakzion · falta registrar en Recibir":o.estado==="bodega"?(o.devuelto?"Devuelto · en rack "+(o.ubic||""):"En rack "+(o.ubic||"")):o.estado==="cerrada"?"En ruta por salir"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):
       o.estado==="despachada"?"Ya salió"+(c&&c.rutaNombre?" · "+c.rutaNombre:""):(o.estado||"");
     return {...z,x,dep:(z.k[0]==="P"||z.k[0]==="B")?z.k[0]:(o.depto||"B"),n:String(o.proforma||""),cli:colNom(x?iaCod(x):"",o.cliente||(x&&x.nm)||""),
       rec:Number(o.recibido)||0,por:o.alistador||"",ubic:o.ubic||"",bul:Number(o.bultos)||0,ta,
@@ -7649,7 +7666,7 @@ function renderListo(){
   const deHoy=cajas[0][2],tots=deHoy.map(a=>a.ta&&a.rec>a.ta?a.rec-a.ta:0).filter(v=>v>0),ams=deHoy.map(a=>a.am).filter(v=>v>0);
   const prom=v=>v.length?v.reduce((s,n)=>s+n,0)/v.length:0;
   const filtro=[["","Todos"],["P","Perfumería"],["B","Bodega"]].map(([v,t])=>`<button type="button" class="btn small${LSO.dep===v?" primary":""}" data-ls-dep="${v}">${t}</button>`).join("");
-  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Llega aquí apenas se imprime la hoja al terminar el re-chequeo, y queda acomodado al registrarlo en Recibir. Después de 30 días deja de salir aquí.</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
+  root.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Listo</h2><div class="note">Llega aquí apenas se cierra el chequeo (con su video), y queda acomodado al registrarlo en Recibir. Después de 30 días deja de salir aquí.</div></div><div style="display:flex;gap:6px">${filtro}</div></div>
     <div class="ls-res"><div><b>${deHoy.length}</b><span>listos hoy</span></div><div><b>${lsMin(prom(ams))}</b><span>alisto promedio hoy (Interakzion)</span></div><div><b>${fmtDur(prom(tots))}</b><span>proceso completo promedio hoy</span></div></div>
     ${cajas.map(([id,t,arr])=>`<details class="panel" style="margin-top:12px" data-ls-caja="${id}" ${LSO.cajas[id]?"open":""}><summary style="cursor:pointer;font:800 22px/1.2 var(--display)">${esc(t)} <b style="display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 12px;font:800 16px/1.2 var(--body,inherit);vertical-align:middle">${arr.length}</b>${id!=="hoy"&&!LSO.hist?` <span class="note">cargando…</span>`:""}</summary>
       <div class="ls-lista" style="margin-top:10px">${LSO.cajas[id]?(arr.length?arr.map(lsCardHtml).join(""):`<div class="note">No hay pedidos en este recuadro.</div>`):""}</div></details>`).join("")}`;
@@ -7667,7 +7684,7 @@ document.addEventListener("click",e=>{
 function alPorQueNoAsignar(k){
   const x=iaDe(k),a=alDe(k),verTodo=yo("ajustes");
   if(!x)return "No está en la lista de Interakzion (ya se facturó, se anuló o es muy vieja).";
-  if(a&&a.rechequeo&&a.rechequeo.estado==="hecho")return "✅ Re-chequeada y con la hoja impresa: ya pasó a «Listo».";
+  if(alTerm(a))return "✅ Chequeada: ya pasó a «Listo».";
   {const pe=alEstadoProc(x,a);if(pe)return pe[0];}
   const e=String(x.e||"").trim();
   if(e!=="Proformado")return "Está en «"+e+"» en Interakzion: ya no se asigna.";
@@ -7733,7 +7750,7 @@ function renderAlisto(){
   const verTodo=yo("ajustes");   // Gerencia ve todo (verde lo autorizado, reloj lo que falta); Dixon solo lo autorizado por Contabilidad
   Object.values(IA.p).flat().filter(x=>{
     if(!verTodo&&contaAl(alKey(x))!=="ok")return false;
-    {const a=alDe(alKey(x));if(a&&a.rechequeo&&a.rechequeo.estado==="hecho")return false}   // hoja impresa: pasa a «Listo»
+    {const a=alDe(alKey(x));if(alTerm(a))return false}   // chequeo cerrado: pasa a «Listo» (16 dic 2026)
     if(!verTodo&&alFaltaVentas(x))return false;   // Perfumería nueva: espera el registro de Ventas
     if(x.e==="Proformado")return true;
     if(/^listo/i.test(String(x.e||"").trim()))return false;   // Listo en Interakzion: pasa a la sección «Listo» (Luis, 15 dic 2026)
@@ -9815,7 +9832,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:["chequear"],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
@@ -15208,7 +15225,7 @@ function atascos(){
       else hab("salida","Facturado sin salir","Logística",o.facturaTs||o.recibido||0,18*AT_H,AT_LIM.ruta,"24 h sin ruta");
     }else{
       const e=String(x.e||""),alT=al&&al.alisto,chT=al&&al.chequeo;
-      if(/^(listo)/i.test(e)||fact)hab("lista","Listo sin registrar","Alistadores",x.tl||(al&&al.rechequeo&&al.rechequeo.fin)||0,30*AT_MIN,AT_LIM.lista);
+      if(/^(listo)/i.test(e)||fact)hab("lista","Listo sin registrar","Alistadores",x.tl||(alTerm(al)&&alTerm(al).fin)||0,30*AT_MIN,AT_LIM.lista);
       else if(/chequeo/i.test(e)||(chT&&chT.estado==="en"))hab("cheq","En chequeo",(chT&&chT.por)||"Chequeo",x.tc||(chT&&chT.ini)||0,20*AT_MIN,30*AT_MIN);
       else if(/^en alisto/i.test(e)||(alT&&alT.estado==="en")){const lim=atLimAlisto(x.mo);hab("alisto","Alistando",(alT&&alT.por)||(al&&al.asig&&al.asig.nombre)||"Alisto",x.ta||(alT&&alT.ini)||0,Math.round(lim*0.75),lim)}
       else if(conOk){const as=al&&al.asig;hab("asig","Aprobado sin empezar alisto",as?as.nombre+" (asignado)":"Dixon · sin asignar",Math.max(Number(con&&con.ts)||0,creada),45*AT_MIN,AT_H)}
@@ -15396,7 +15413,7 @@ const GUIAS={
   ["Cuando la ruta está lista, toque <b>Cerrar ruta</b> y escoja el chofer y el vehículo.",50.6],
   ["La herramienta muestra las cajas por cliente y la ruta pasa sola a Facturación con su hoja de ruta.",57.4]]},
  alisto:{titulo:"Panel de pedidos",para:"Jefe de Alisto",tab:"alisto",video:V(3,"03-alisto"),pasos:[
-  ["En el botón <b>✅ Listo</b>, arriba del panel, caen los pedidos que ya pasaron alisto, chequeo y re-chequeo con la hoja impresa: quién alistó, productos, montos y los tiempos de cada paso. El número en el botón es cuántos quedaron listos hoy."],
+  ["En el botón <b>✅ Listo</b>, arriba del panel, caen los pedidos que ya pasaron alisto y chequeo (con su video): quién alistó, productos, montos y los tiempos de cada paso. El número en el botón es cuántos quedaron listos hoy."],
   ["Para imprimir la <b>hoja de proforma completa</b> (con precios, subtotales y total) de cualquier proforma: escriba el número en <b>🖨 Imprimir hoja de proforma</b>, arriba del panel, y toque <b>Buscar e imprimir</b>. Si el número existe en Perfumería y en Bodega, le pregunta cuál."],
   ["Debajo de cada proforma está <b>＋ Asignar</b>: tóquelo y escoja el alistador. Le sale en su pestaña <b>Alisto</b>, en la tablet. El botón cambia a 👤 su nombre, luego a ✓ Alistado (⚠ si hubo faltante) y a ✅ Chequeado.",null],
   ["Aquí están las proformas de Interakzion que faltan por alistar, de Bodega y de Perfumería, agrupadas por ruta y por cliente. Toque el nombre del cliente para ver sus proformas.",7.9],
@@ -15419,26 +15436,19 @@ const GUIAS={
   ["Aquí le salen las proformas que <b>Dixon le asignó</b> desde el Panel de pedidos. Toque una para empezar."],
   ["Cada artículo sale con su <b>cantidad</b> y su <b>ubicación</b>: el cuadro azul grande es la <b>ubicación principal</b>; abajo, «También en», las demás (excedente, showroom). Van <b>ordenados por estante</b> para recorrer la bodega en orden."],
   ["Cuando tenga el artículo, toque <b>✓ Alistado</b>. Si no lo encuentra completo, toque <b>Faltante</b> y escriba cuántas unidades <b>no</b> encontró. Si se equivoca, toque <b>Deshacer</b>."],
-  ["Con todo marcado, toque <b>Terminar alisto</b>. Si hubo faltantes, a Dixon le llega el aviso (y al vendedor, cuando se enciendan sus avisos). El pedido pasa a la pestaña <b>Chequeo</b>."]]},
+  ["Con todo marcado, toque <b>Terminar alisto</b>. Si hubo faltantes, a Dixon le llega el aviso (y al vendedor, cuando se enciendan sus avisos). Se abre sola la ventana para <b>imprimir la hoja de proforma</b>: con ella se hace el <b>re-chequeo físico</b>, marcando ✓ en el paréntesis de cada artículo y firmando abajo. El pedido pasa a la pestaña <b>Chequeo</b>."]]},
  chequeo:{titulo:"Chequeo",para:"Alistadores (en la tablet)",tab:"chequeo",video:V(18,"18-alisto-tablet"),pasos:[
   ["Aquí salen los pedidos <b>ya alistados</b> que faltan por chequear. Cualquier alistador puede chequearlos. Toque uno."],
   ["La pantalla empieza en blanco. <b>Escanee cada artículo con la pistola</b>: la herramienta lo reconoce. Si el código <b>no es de esa proforma</b>, sale a pantalla completa el aviso <b>«Código equivocado»</b> con franjas amarillas y negras y suena una sirena: saque ese artículo del pedido y toque <b>✔ Ya revisé</b> para seguir."],
   ["Escriba <b>cuántas unidades hay en total</b> de ese artículo y toque <b>Guardar</b> (o Enter). Si escanea otra vez el mismo artículo, puede cambiar la cantidad."],
   ["Toque <b>Cerrar chequeo</b>. Si una cantidad no coincide con la proforma o falta escanear algo, <b>no deja cerrar</b> y le dice qué revisar. Si en el alisto se reportó <b>faltante</b> de un artículo, escriba <b>la cantidad de la proforma</b> aunque no estén todas físicamente: el ajuste de cantidades lo hace otra persona (le sale un aviso amarillo para recordarlo)."],
-  ["Al cerrar, el pedido pasa a la pestaña <b>Re-chequeo</b>, la última revisión."]]},
+  ["Al cerrar se abre el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet (Descargas) y el pedido pasa a <b>Listo</b>. Sin video no se cierra el chequeo."]]},
  listo:{titulo:"Listo (dentro del Panel de pedidos)",para:"Dixon (Jefe de Alisto)",tab:"alisto-listo",video:null,pasos:[
-  ["En el botón <b>✅ Listo</b> del Panel de pedidos caen solos los pedidos que ya pasaron <b>alisto, chequeo y re-chequeo</b>, con la hoja de proforma impresa. Salen los de los últimos 7 días, el más reciente arriba."],
-  ["En cada pedido se ve <b>quién alistó</b>, quién chequeó y quién re-chequeó, el <b>total en colones</b> y los tiempos de cada paso: <b>alisto</b>, <b>chequeo</b>, <b>re-chequeo</b> y el <b>proceso completo</b> (desde que usted lo asignó hasta que se imprimió la hoja)."],
+  ["En el botón <b>✅ Listo</b> del Panel de pedidos caen solos los pedidos que ya pasaron <b>alisto</b> y <b>chequeo</b> (con su video). La hoja de proforma se imprimió al terminar el alisto. Salen los de los últimos 7 días, el más reciente arriba."],
+  ["En cada pedido se ve <b>quién alistó</b>, quién chequeó, el <b>total en colones</b> y los tiempos de cada paso: <b>alisto</b>, <b>chequeo</b> y el <b>proceso completo</b> (desde que usted lo asignó hasta que se imprimió la hoja)."],
   ["Cada tiempo cuenta desde que el alistador <b>abre</b> el pedido en ese paso hasta que lo termina."],
   ["Toque <b>Ver productos y montos</b> para ver cada artículo con su cantidad, precio y subtotal. Con <b>🖨 Reimprimir hoja</b> sale otra vez la hoja de proforma, aunque ya se haya facturado."],
   ["Arriba ve cuántos pedidos quedaron listos hoy y los tiempos promedio. Con los botones Perfumería y Bodega filtra por departamento."]]},
- rechequeo:{titulo:"Re-chequeo",para:"Alistadores (en la tablet)",tab:"rechequeo",video:V(18,"18-alisto-tablet"),pasos:[
-  ["Aquí salen los pedidos <b>ya chequeados</b>. Es la <b>tercera y última</b> revisión. Cualquier alistador puede hacerla. Toque uno."],
-  ["Sale la lista de artículos con su cantidad. <b>Escanee cada artículo con la pistola</b> (si el código no se lee, toque <b>⌨️ Escribir el código</b>): en cuanto la herramienta lo reconoce, esa línea queda confirmada en verde con ✓. <b>No se puede marcar tocando la línea</b> y una línea confirmada no se desmarca."],
-  ["Si escanea un código que <b>no es de esa proforma</b>, toda la pantalla se pone <b>roja</b>, suena y vibra. Saque ese artículo del pedido y toque <b>✔ Ya revisé</b> para seguir."],
-  ["Al confirmar el último artículo se abre solo el <b>video obligatorio</b>: toque ⏺ Grabar, muestre todo el pedido y toque ⏹ Terminar video. Se guarda en la tablet, en <b>Descargas</b>, con el nombre <b>número de proforma - cliente</b>."],
-  ["Enseguida se abre la <b>hoja de proforma</b> para imprimir: datos del cliente, códigos de barras, artículos y cantidades, <b>sin precios</b>. Toque <b>Imprimir</b>. Si no salió, use <b>🖨 Imprimir otra vez</b> o, en la lista, <b>Reimprimir hoja</b>."],
-  ["Si Interakzion cambia la cantidad de un artículo, esa línea se desmarca sola y hay que confirmarla de nuevo."]]},
  recepcion:{titulo:"Recepción · cobros",para:"Recepción",tab:"recepcion",video:null,pasos:[
   ["La primera vez, toque abajo <b>Activar avisos de Windows</b> y dele <b>Permitir</b>: así le llegan los avisos aunque la herramienta esté minimizada."],
   ["Cuando Facturación le avisa que llegó un cliente, le sale un aviso en la esquina de la pantalla, le suena y le aparece aquí con el <b>monto a cobrar</b>, sus facturas, las cajas y dónde está el pedido. Mientras no lo mire, el sonido se repite cada 30 segundos y la pestaña parpadea «Cobro pendiente»."],
