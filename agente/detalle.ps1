@@ -58,7 +58,9 @@ $corte = (Get-Date).AddDays(-$dias).ToString('yyyyMMdd')
 $vivos = @('Proformado', 'En Alisto', 'Chequeo', 'En Chequeo', 'Listo')
 $quiero = @{}
 # 5.7: solo las que faltan alistar; el servidor guarda 30 dias los productos de las que ya se facturaron
-foreach ($x in $todo) { if (($vivos -contains [string]$x.e) -and ([string]$x.f -ge $corte)) { $quiero[[string]$x.d + '|' + [string]$x.n] = [string]$x.f } }
+# 5.14 (18 dic 2026): también las facturadas de los últimos 30 días, para la «Consulta de proformas» de Ventas
+$corteFac = (Get-Date).AddDays(-30).ToString('yyyyMMdd')
+foreach ($x in $todo) { $e0 = [string]$x.e; if ((($vivos -contains $e0) -and ([string]$x.f -ge $corte)) -or (($e0 -match '^Factur') -and ([string]$x.f -ge $corteFac))) { $quiero[[string]$x.d + '|' + [string]$x.n] = [string]$x.f } }
 
 $textos = @{}
 foreach ($s in $cfg.sistemas) {
@@ -101,7 +103,7 @@ foreach ($s in $cfg.sistemas) {
   try {
     foreach ($k in 'FACTURA', 'CODIGO', 'CANTIDAD') { if (-not $t.campos.ContainsKey($k)) { throw ('Falta el campo ' + $k + ' en ' + $rd) } }
     $cf = $t.campos['FACTURA']
-    $bloque = 4000; $tope = 60000; $fin = [int64]$t.n; $leidos = 0
+    $bloque = 4000; $tope = 150000; $fin = [int64]$t.n; $leidos = 0
     while ($fin -gt 0 -and $leidos -lt $tope) {
       $ini = [Math]::Max([int64]0, $fin - $bloque)
       [void]$t.fs.Seek([int64]$t.hl + $ini * $t.rl, [IO.SeekOrigin]::Begin)

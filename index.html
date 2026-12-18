@@ -816,6 +816,26 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
 #al-multi{margin:6px 0}
+.al-chip[data-al-info]{cursor:pointer}.al-chip[data-al-info]:hover{outline:2px solid var(--ink);outline-offset:1px}
+.al-info-b{display:grid;gap:8px}
+.hoja-ver{position:fixed;inset:0;z-index:60;background:#5c6370;overflow:auto;padding:0 0 30px}
+.hv-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;background:var(--panel);padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.25)}.hv-bar b{font-size:18px}.hv-bar .hv-esp,.hv-bar .note{margin-right:auto}
+.hv-hoja{background:#fff;width:min(8.5in,96vw);margin:16px auto;padding:9mm 10mm;box-shadow:0 6px 30px rgba(0,0,0,.35);border-radius:4px}
+.hv-hoja .hp{max-width:none;font-size:11pt}.hv-hoja .hp-t tbody td{font-size:11pt}.hv-hoja .hp-pf .n{font-size:24pt}.hv-hoja .hp-cli .cn{font-size:15pt}
+@media print{.hoja-ver{display:none!important}}
+.cs-cab{display:grid;gap:8px;margin-bottom:10px}.cs-busca{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}.cs-busca label{font-weight:800;font-size:18px}
+.cs-busca input{font-size:20px;padding:10px 12px}.cs-vacio{padding:24px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:12px}
+.cs-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:6px}
+.cs-card{display:grid;gap:4px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
+.cs-card:hover{border-color:var(--ink)}.cs-top{display:flex;align-items:center;gap:8px}.cs-num{font:900 22px/1 system-ui;letter-spacing:.01em}
+.cs-cli{font-weight:800;font-size:15px}.cs-sub{font-size:13px;color:var(--muted)}.cs-ver{font-size:13px;font-weight:700;color:#1c7ed6;justify-self:end}
+.cs-est{margin-left:auto;display:inline-block;border-radius:999px;padding:3px 10px;font:800 12.5px system-ui;white-space:nowrap}.cs-est.grande{margin-left:0;font-size:15px;padding:5px 12px}
+.cs-est.prof{background:#e9ecef;color:#343a40}.cs-est.alis{background:#fff4e6;color:#d9480f}.cs-est.cheq{background:#e7f5ff;color:#1864ab}.cs-est.listo{background:#ebfbee;color:#2b8a3e}.cs-est.fac{background:#f3f0ff;color:#5f3dc4}
+#sheet .box.cs-box,.cs-box{max-width:920px;width:min(920px,96vw)}.cs-tw{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cs-t{width:100%;border-collapse:collapse;font-size:14px}.cs-t th{position:sticky;top:0;background:var(--sunk);text-align:left;padding:6px 8px;font-size:12px}.cs-t td{padding:5px 8px;border-top:1px solid var(--line)}
+.cs-t .r{text-align:right;white-space:nowrap}.cs-t .b{font-weight:800}.cs-t .n{color:var(--muted);width:28px;text-align:right}
+.cs-tot{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:flex-end;align-items:center;font-size:14px}.cs-tot b{font-size:18px}
+@media (max-width:700px){.cs-busca{grid-template-columns:1fr}.cs-lista{grid-template-columns:1fr}}
 .al-suc{display:inline-block;background:#fff3bf;color:#5c3c00;border:1px solid #f0c36d;border-radius:6px;font:800 12px/1.2 system-ui;padding:2px 6px;white-space:nowrap;vertical-align:middle}
 .al-pfw .al-suc{display:block;text-align:center;margin:2px 0}
 .al-msj{display:inline-block;background:#e7f5ff;color:#0b3d6e;border:1px solid #74c0fc;border-radius:6px;font:700 12px/1.25 system-ui;padding:2px 6px;vertical-align:middle;max-width:100%;white-space:normal}
@@ -956,6 +976,7 @@ body.tablet .note{font-size:16px}
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
+      <button class="tab" role="tab" data-tab="consulta" id="t-consulta">Consulta de proformas</button>
       <button class="tab" role="tab" data-tab="rutas" id="t-rutas">Rutas</button>
       <button class="tab" role="tab" data-tab="carga" id="t-carga">Ruteros</button>
       <button class="tab" role="tab" data-tab="facturar" id="t-facturar">Facturación</button>
@@ -1007,6 +1028,18 @@ body.tablet .note{font-size:16px}
   <!-- RECIBIR -->
   <section data-view="inventario" hidden>
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
+  </section>
+  <section data-view="consulta" hidden>
+    <div class="cs-cab">
+      <form id="cs-form" class="cs-busca" autocomplete="off" role="search">
+        <label for="cs-q">🔎 Consulta de proformas</label>
+        <input id="cs-q" type="search" enterkeyhint="search" placeholder="Número de proforma o nombre del cliente">
+        <button type="submit" class="btn primary">Buscar</button>
+      </form>
+      <div id="cs-dep" class="al-filtro"></div>
+      <div class="note" id="cs-act"></div>
+    </div>
+    <div id="cs-res" aria-live="polite"></div>
   </section>
   <section data-view="recuperacion" hidden>
     <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
@@ -1614,11 +1647,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -2015,6 +2048,7 @@ function render(){
   if(tab==="aprobar"&&apVista==="conta"&&verConta())renderContab();
   if(tab==="ajustes"){renderAjustes();renderAjustesCalle();renderRespaldo()}
   if(tab==="reportes")actualizarReportes(false);
+  if(tab==="consulta")renderConsulta();
   if(tab==="hoy")renderTablero();
   if(tab==="gps")renderGps();
   revisarTareas();
@@ -2087,6 +2121,7 @@ async function iaRefrescar(force){
   try{const r=await gcall("apiInteraIndice",gasToken,gasActor);
     if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard();
       // listas de los alistadores: se quitan las facturadas y se ve la sucursal (Luis, 15 dic 2026)
+      if(tab==="consulta")renderConsulta();
       if(tab==="alistar"&&!AL2.sel){AL2.sig="";renderAlistar()}if(tab==="chequeo"&&!CQ.sel){CQ.sig="";renderChequeo()}if(tab==="rechequeo"&&!RC.sel){RC.sig="";renderRechequeo()}}
     else{IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}}
   catch(e){IA.t=Date.now();IA.off=true;if(tab==="recibir")iaAplicar()}finally{IA.cargando=false}}
@@ -2187,7 +2222,7 @@ function iaAplicar(elegido){
 }
 $("#rx-prof").addEventListener("input",()=>{clearTimeout(rxIaT);rxIaT=setTimeout(()=>iaAplicar(),180)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ia-dep]");if(b)iaAplicar(b.dataset.iaDep)});
-setInterval(()=>{if(tab==="recibir"||tab==="facturar"||tab==="aprobar"||tab==="rutas"||tab==="alistar"||tab==="chequeo"||tab==="rechequeo")iaRefrescar()},15000);
+setInterval(()=>{if(tab==="recibir"||tab==="facturar"||tab==="aprobar"||tab==="rutas"||tab==="alistar"||tab==="chequeo"||tab==="rechequeo"||tab==="consulta")iaRefrescar()},15000);
 /* ---------- Alisto: prioridades por hora de salida de cada ruta ---------- */
 const alHoy=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 const AL_DN=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -2356,6 +2391,74 @@ async function detCargar(keys,forzar){
     if(r&&r.ok)for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:x.l,ts:x.ts,t:Date.now()}:{l:null,t:Date.now()}}}
   catch(e){console.error(e)}
 }
+/* ---------- Consulta de proformas (Ventas) — Luis, 18 dic 2026 ----------
+   El vendedor busca por número de proforma o por nombre del cliente y ve el estado (de Interakzion por ahora: Proformado,
+   En alisto, Chequeo, Listo o Facturado) y, al tocarla, lo que lleva el pedido con precios. Cada vendedor ve solo su departamento
+   (el servidor ya le manda solo esas). */
+const CS={q:"",dep:"",sel:null};
+function csEstado(x){
+  const e=String(x.e||"").trim(),un=x.un?" por "+nomCorto(x.un):"";
+  if(/^factur/i.test(e))return ["🧾 Facturado"+(x.fa?" · factura "+x.fa:""),"fac"];
+  if(/^listo/i.test(e))return ["✅ Listo · falta facturar","listo"];
+  if(/cheque/i.test(e))return ["🔎 En chequeo"+un,"cheq"];
+  if(/alist/i.test(e))return ["🧺 En alisto"+un,"alis"];
+  if(/^proform/i.test(e))return ["📝 Proformado · por alistar","prof"];
+  return [e||"—","prof"];
+}
+function csFecha(x){const f=String(x.f||"");return f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4)+(x.h?" "+String(x.h).slice(0,5):""):""}
+function csBuscar(){
+  const q=CS.q.trim();if(!q)return [];
+  let l=Object.values(IA.p||{}).flat();
+  if(CS.dep)l=l.filter(x=>x.d===CS.dep);
+  const num=q.replace(/\D/g,"").replace(/^0+/,"");
+  if(/^\s*\d+\s*$/.test(q))return l.filter(x=>String(x.n).replace(/^0+/,"")===num);
+  const t=norm(q).split(" ").filter(Boolean);
+  return l.filter(x=>{const h=norm((x.nm||"")+" "+(x.sn||"")+" "+(x.c||""));return t.every(w=>h.includes(w))})
+    .sort((a,b)=>(String(b.f)+String(b.h)).localeCompare(String(a.f)+String(a.h))).slice(0,40);
+}
+function renderConsulta(){
+  const res=$("#cs-res");if(!res)return;
+  if(gas)iaRefrescar();
+  const l0=Object.values(IA.p||{}).flat(),hayP=l0.some(x=>x.d==="P"),hayB=l0.some(x=>x.d==="B");
+  $("#cs-dep").innerHTML=hayP&&hayB?taChips("Departamento","data-cs-dep",[["","Todos"],["P","Perfumería"],["B","Bodega"]],CS.dep):"";
+  $("#cs-act").textContent=IA.ts?"Datos de Interakzion de las "+new Date(IA.ts).toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"}):(IA.cargando?"Cargando datos de Interakzion…":"");
+  if(!CS.q.trim()){res.innerHTML=`<div class="cs-vacio">Escriba el <b>número de proforma</b> (por ejemplo 46549) o el <b>nombre del cliente</b> y toque «Buscar».</div>`;return}
+  const l=csBuscar();
+  if(!l.length){res.innerHTML=`<div class="cs-vacio">No encontré ${/^\s*\d+\s*$/.test(CS.q)?"la proforma <b>"+esc(CS.q.trim())+"</b>":"proformas de <b>"+esc(CS.q.trim())+"</b>"}${CS.dep?" en "+iaDep({d:CS.dep}):""}. ${IA.ts?"Solo salen las de las últimas semanas.":""}</div>`;return}
+  res.innerHTML=`<div class="cs-n note">${l.length} proforma${l.length==1?"":"s"}${l.length===40?" (las 40 más recientes)":""}</div><div class="cs-lista">${l.map(x=>{const [et,ec]=csEstado(x);
+    return `<button type="button" class="cs-card" data-cs-k="${esc(alKey(x))}">
+      <div class="cs-top"><span class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</span><span class="cs-num">${esc(x.n)}</span><span class="cs-est ${ec}">${esc(et)}</span></div>
+      <div class="cs-cli">${esc(x.nm||"")}${x.sn?` <span class="al-suc">📍 ${esc(x.sn)}</span>`:""}</div>
+      <div class="cs-sub">${esc(csFecha(x))}${x.c?" · cliente "+esc(x.c):""}${x.mo?" · ₡"+mon(x.mo):""}</div>
+      ${x.msj?`<div class="al-msj">💬 ${esc(x.msj)}</div>`:""}
+      <div class="cs-ver">📄 Ver información ›</div></button>`}).join("")}</div>`;
+}
+async function csAbrir(k){
+  const x=iaDe(k);if(!x)return;const sh=$("#sheet"),[et,ec]=csEstado(x);
+  const pinta=()=>{
+    const d=DET[k],ls=d&&d.l;let sub=0,desc=0,iva=0,piezas=0;
+    const filas=(ls||[]).map((r,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=r;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;piezas+=Number(q)||0;
+      return `<tr><td class="n">${i+1}</td><td class="mono">${esc(c)}</td><td>${esc(art||"")}</td><td class="r b">${fmtCant(q)}</td><td class="r">${pv!=null?"₡"+mon(pv):"—"}</td><td class="r b">${pt!=null?"₡"+mon(pt):"—"}</td></tr>`}).join("");
+    sh.innerHTML=`<div class="box cs-box" role="dialog" aria-modal="true" aria-label="Proforma ${esc(x.n)}">
+      <div><div class="eyebrow">${iaDep(x)} · proforma ${esc(x.n)}</div><h3 style="font-size:22px;margin:2px 0">${esc(x.nm||"")}${x.sn?` <span class="al-suc">📍 ${esc(x.sn)}</span>`:""}</h3>
+        <div class="cs-sub">${esc(csFecha(x))}${x.c?" · cliente "+esc(x.c):""}</div>
+        <div style="margin-top:6px"><span class="cs-est ${ec} grande">${esc(et)}</span></div>${x.msj?`<div class="al-msj" style="margin-top:6px">💬 ${esc(x.msj)}</div>`:""}</div>
+      ${ls===undefined?`<div class="note">Cargando lo que lleva…</div>`:!ls||!ls.length?`<div class="note">Lo que lleva esta proforma todavía no llega de Interakzion. Llega en unos minutos con la siguiente lectura.</div>`:
+      `<div class="cs-tw"><table class="cs-t"><thead><tr><th class="r">#</th><th>Código</th><th>Artículo</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Subtotal</th></tr></thead><tbody>${filas}</tbody></table></div>
+       <div class="cs-tot"><span>${ls.length} artículos · <b>${fmtCant(piezas)}</b> piezas</span><span>Subtotal ₡${mon(sub)}${desc?" · Desc. ₡"+mon(desc):""} · I.V. ₡${mon(iva)}</span><b>Total ₡${mon(sub-desc+iva)}</b></div>`}
+      <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  };
+  sh.hidden=false;pinta();
+  sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null}};
+  if(!DET[k]||!DET[k].l)await detCargar([k],true);
+  if(!sh.hidden)pinta();
+}
+document.addEventListener("submit",e=>{if(e.target.id!=="cs-form")return;e.preventDefault();CS.q=$("#cs-q").value;renderConsulta()});
+document.addEventListener("input",e=>{if(e.target.id!=="cs-q")return;clearTimeout(CS.t);CS.t=setTimeout(()=>{CS.q=e.target.value;if(CS.q.trim().length>=3||!CS.q.trim()||/^\d+$/.test(CS.q.trim()))renderConsulta()},350)});
+document.addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-cs-dep]"))){CS.dep=b.dataset.csDep;renderConsulta();return}
+  if((b=e.target.closest("[data-cs-k]"))){const x=iaDe(b.dataset.csK);alVerHoja(b.dataset.csK,x?csEstado(x):null);return}   // igual que en el Panel (18 dic 2026)
+});
 function alErr(r){return {code:(r&&(r.error||r.code))||"RED",detalle:r&&r.detalle}}
 let alBeepCtx=null;
 function alBeep(bien){try{alBeepCtx=alBeepCtx||new (window.AudioContext||window.webkitAudioContext)();const o=alBeepCtx.createOscillator(),g=alBeepCtx.createGain();o.frequency.value=bien?880:220;o.type=bien?"sine":"square";g.gain.value=.15;o.connect(g);g.connect(alBeepCtx.destination);o.start();o.stop(alBeepCtx.currentTime+(bien?.12:.45))}catch(e){}}
@@ -2989,6 +3092,37 @@ function hojaProformaHtml(k,precios){
       <td class="hp-sum">${!precios?`<div class="gt">${ls.length} artículos · <b>${fmtCant(piezas-faltT)}</b> piezas${faltT?` <span class="hp-fq">(faltan ${fmtCant(faltT)})</span>`:""}</div>`:conPrecio?`<div>Subtotal ₡${mon(sub)} · Desc. ₡${mon(desc)} · I.V. ₡${mon(iva)}</div><div class="gt">TOTAL <b>₡${mon(sub-desc+iva)}</b></div>`:`<div class="note">Los precios todavía no llegan de Interakzion.</div>`}</td></tr></table>
   </div>`;
 }
+// (Luis, 18 dic 2026) Panel de pedidos: al tocar una proforma sale «📄 Ver información» y se ve la hoja de proforma en grande
+function alInfoMenu(k){
+  const x=iaDe(k)||{},a=alDe(k)||{},sh=$("#sheet"),no=alPorQueNoAsignar(k);
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Proforma ${esc(k.slice(2))}">
+    <div><div class="eyebrow">${k[0]==="P"?"Perfumería":"Bodega"} · proforma ${esc(k.slice(2))}</div><h3 style="font-size:21px;margin:2px 0">${esc(x.nm||a.cliente||"")}${sucHtml(sucDe(k))}</h3>${msjDe(k)?`<div class="al-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
+    <div class="al-info-b"><button type="button" class="btn primary big" data-ai-ver="${esc(k)}">📄 Ver información</button>
+      ${no?"":`<button type="button" class="btn" data-ai-asig="${esc(k)}">👤 ${a.asig?"Cambiar alistador":"Asignar alistador"}</button>`}</div>
+    <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=ev=>{let b;
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    if((b=ev.target.closest("[data-ai-ver]"))){sh.hidden=true;sh.onclick=null;alVerHoja(b.dataset.aiVer);return}
+    if((b=ev.target.closest("[data-ai-asig]"))){abrirAsignar(b.dataset.aiAsig);return}};
+}
+async function alVerHoja(k,est){
+  let ov=$("#hoja-ver");if(!ov){ov=document.createElement("div");ov.id="hoja-ver";ov.className="hoja-ver";document.body.appendChild(ov)}
+  ov.innerHTML=`<div class="hv-bar"><b>Proforma ${esc(k.slice(2))}</b><span class="note">Cargando…</span><button type="button" class="btn" data-hv-x>✕ Cerrar</button></div>`;ov.hidden=false;
+  await detCargar([k],true);
+  if(ov.hidden)return;
+  if(!lineasHoja(k).length){ov.innerHTML=`<div class="hv-bar"><b>Proforma ${esc(k.slice(2))}</b><span class="note">Todavía no llegan de Interakzion los artículos de esta proforma.</span><button type="button" class="btn" data-hv-x>✕ Cerrar</button></div>`;return}
+  ov.innerHTML=`<div class="hv-bar"><b>Hoja de proforma ${esc(k.slice(2))}</b><span class="hv-esp">${est?`<span class="cs-est grande ${est[1]}">${esc(est[0])}</span>`:""}</span><button type="button" class="btn" data-hv-imp="${esc(k)}">🖨 Imprimir</button><button type="button" class="btn primary" data-hv-x>✕ Cerrar</button></div>
+    <div class="hv-hoja">${hojaProformaHtml(k,true)}</div>`;
+  pintarBarras(ov);ov.querySelectorAll(".hp svg[data-bc]").forEach(s=>s.removeAttribute("preserveAspectRatio"));
+}
+document.addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-al-info]"))&&!e.target.closest("[data-al-asig],[data-al-chk],button")){e.preventDefault();alInfoMenu(b.dataset.alInfo);return}
+  if(e.target.closest("[data-hv-x]")){const ov=$("#hoja-ver");if(ov){ov.hidden=true;ov.innerHTML=""}return}
+  if((b=e.target.closest("[data-hv-imp]"))){imprimirHoja(b.dataset.hvImp,false,true);return}
+});
+document.addEventListener("keydown",e=>{const b=e.target.closest&&e.target.closest("[data-al-info]");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();alInfoMenu(b.dataset.alInfo)}
+  if(e.key==="Escape"){const ov=$("#hoja-ver");if(ov&&!ov.hidden){ov.hidden=true;ov.innerHTML=""}}});
 async function imprimirHoja(k,auto,precios){
   await detCargar([k],true);
   if(!lineasHoja(k).length){toast("Todavía no llegan de Interakzion los artículos de esa proforma.");return}
@@ -3123,7 +3257,7 @@ function alBuscarMostrar(n,l){
       return `<div class="bp-r"><div><b class="al-dep ${k[0]==="P"?"p":"b"}">${k[0]}</b> <b>${k[0]==="P"?"Perfumería":"Bodega"}</b> · ${esc(ia.nm||a.cliente||"")}${sucHtml(sucDe(k))}${msjHtml(msjDe(k))}</div>
         <div class="note">${ia.e?"Interakzion: <b>"+esc(String(ia.e).trim())+"</b>":""}${as?" · 👤 Asignada a <b>"+esc(as.nombre)+"</b>":ia.e==="Proformado"?" · sin alistador":""}</div>
         ${no?`<div class="bp-no">${esc(no)}</div>`:""}
-        <div class="bp-b">${no?"":`<button type="button" class="btn primary" data-bp-asig="${esc(k)}">👤 ${as?"Cambiar alistador":"Asignar alistador"}</button>`}<button type="button" class="btn" data-bp-imp="${esc(k)}">🖨 Imprimir hoja</button></div></div>`}).join("")}</div>
+        <div class="bp-b">${no?"":`<button type="button" class="btn primary" data-bp-asig="${esc(k)}">👤 ${as?"Cambiar alistador":"Asignar alistador"}</button>`}<button type="button" class="btn" data-bp-info="${esc(k)}">📄 Ver información</button><button type="button" class="btn" data-bp-imp="${esc(k)}">🖨 Imprimir hoja</button></div></div>`}).join("")}</div>
     <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
   sh.hidden=false;
   sh.onclick=ev=>{
@@ -3131,6 +3265,7 @@ function alBuscarMostrar(n,l){
     let b;
     if((b=ev.target.closest("[data-bp-asig]"))){abrirAsignar(b.dataset.bpAsig);return}
     if((b=ev.target.closest("[data-bp-imp]"))){sh.hidden=true;sh.onclick=null;imprimirHoja(b.dataset.bpImp,false,true);return}
+    if((b=ev.target.closest("[data-bp-info]"))){sh.hidden=true;sh.onclick=null;alVerHoja(b.dataset.bpInfo);return}
   };
 }
 document.addEventListener("submit",e=>{
@@ -3214,7 +3349,7 @@ function renderAlisto(){
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" role="button" tabindex="0" data-al-info="${esc(alKey(x))}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
   alMultiPintar();alTotalPintar();
   const sab=$("#al-sab"),hoy=new Date(ahora);
@@ -5254,7 +5389,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
