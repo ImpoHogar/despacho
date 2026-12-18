@@ -58,9 +58,24 @@ $corte = (Get-Date).AddDays(-$dias).ToString('yyyyMMdd')
 $vivos = @('Proformado', 'En Alisto', 'Chequeo', 'En Chequeo', 'Listo')
 $quiero = @{}
 # 5.7: solo las que faltan alistar; el servidor guarda 30 dias los productos de las que ya se facturaron
-# 5.14 (18 dic 2026): también las facturadas de los últimos 30 días, para la «Consulta de proformas» de Ventas
+# 5.14 (18 dic 2026): también las facturadas de los últimos 30 días, para la «Consulta de proformas» de Ventas.
+# 5.15: cada facturada se lee UNA sola vez (queda anotada en detalle_fac.estado); así la vuelta no relee 30 días cada vez.
 $corteFac = (Get-Date).AddDays(-30).ToString('yyyyMMdd')
-foreach ($x in $todo) { $e0 = [string]$x.e; if ((($vivos -contains $e0) -and ([string]$x.f -ge $corte)) -or (($e0 -match '^Factur') -and ([string]$x.f -ge $corteFac))) { $quiero[[string]$x.d + '|' + [string]$x.n] = [string]$x.f } }
+$facArch = Join-Path $aqui 'detalle_fac.estado'
+$facEnv = @{}
+if (Test-Path -LiteralPath $facArch) {
+  try { $o = Get-Content -LiteralPath $facArch -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($pp in $o.PSObject.Properties) { $facEnv[$pp.Name] = [string]$pp.Value } } catch { $facEnv = @{} }
+} else {
+  # primera vez: las que ya mandó la 5.14 cuentan como enviadas
+  $ea0 = Join-Path $aqui 'detalle.estado'
+  if (Test-Path -LiteralPath $ea0) { try { $o = Get-Content -LiteralPath $ea0 -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($pp in $o.PSObject.Properties) { $facEnv[$pp.Name] = (Get-Date).ToString('yyyyMMdd') } } catch {} }
+}
+$facNuevas = @{}
+foreach ($x in $todo) {
+  $e0 = [string]$x.e; $k0 = [string]$x.d + '|' + [string]$x.n
+  if (($vivos -contains $e0) -and ([string]$x.f -ge $corte)) { $quiero[$k0] = [string]$x.f }
+  elseif (($e0 -match '^Factur') -and ([string]$x.f -ge $corteFac) -and -not $facEnv.ContainsKey($k0)) { $quiero[$k0] = [string]$x.f; $facNuevas[$k0] = [string]$x.f }
+}
 
 $textos = @{}
 foreach ($s in $cfg.sistemas) {
@@ -166,7 +181,10 @@ foreach ($key in @($textos.Keys)) {
 }
 $quitadas = 0
 foreach ($key in @($prev.Keys)) { if (-not $huellas.ContainsKey($key)) { $quitadas++ } }
-if (-not $completo -and $cambian.Count -eq 0 -and $quitadas -eq 0) { return (' | detalle: ' + $textos.Count + ' proformas, sin cambios') }
+if (-not $completo -and $cambian.Count -eq 0 -and $quitadas -eq 0) {
+  if ($facNuevas.Count) { foreach ($k0 in @($facNuevas.Keys)) { $facEnv[$k0] = $facNuevas[$k0] }; Set-Content -LiteralPath $facArch -Encoding UTF8 -Value ('{' + ((@($facEnv.Keys) | ForEach-Object { (Json-Texto $_) + ':' + (Json-Texto $facEnv[$_]) }) -join ',') + '}') }
+  return (' | detalle: ' + $textos.Count + ' proformas, sin cambios')
+}
 
 $sb = New-Object Text.StringBuilder
 [void]$sb.Append('{"fn":"apiInteraDetalle","args":[' + (Json-Texto $cfg.clave) + ',{"pc":' + (Json-Texto $env:COMPUTERNAME) + ',"todo":' + $(if ($completo) { 'true' } else { 'false' }) + ',"k":[')
@@ -183,4 +201,8 @@ if (-not ($r.ok -and $r.r.ok)) {
 $js = '{' + ((@($huellas.Keys) | ForEach-Object { (Json-Texto $_) + ':' + (Json-Texto $huellas[$_]) }) -join ',') + '}'
 Set-Content -LiteralPath $estArch -Encoding UTF8 -Value $js
 if ($completo) { Set-Content -LiteralPath $marca -Encoding ASCII -Value (Get-Date).ToString('s') }
+# 5.15: anotar las facturadas ya leídas (aunque no tuvieran líneas) y olvidar las de más de 30 días
+foreach ($k0 in @($facNuevas.Keys)) { $facEnv[$k0] = $facNuevas[$k0] }
+foreach ($k0 in @($facEnv.Keys)) { if ([string]$facEnv[$k0] -lt $corteFac) { $facEnv.Remove($k0) } }
+Set-Content -LiteralPath $facArch -Encoding UTF8 -Value ('{' + ((@($facEnv.Keys) | ForEach-Object { (Json-Texto $_) + ':' + (Json-Texto $facEnv[$_]) }) -join ',') + '}')
 return (' | detalle: ' + $textos.Count + ' proformas, enviadas ' + $cambian.Count + $(if ($quitadas) { ', quitadas ' + $quitadas } else { '' }))
