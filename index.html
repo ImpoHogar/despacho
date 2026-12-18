@@ -806,6 +806,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 
 /* Alisto y Chequeo (alistadores) */
 .al-pfw{display:inline-flex;flex-direction:column;align-items:stretch;gap:3px;max-width:100%}
+.al-pfr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.al-pfr>.al-chip{flex:0 0 auto}
 .al-asig{font:700 12px/1.2 system-ui;border-radius:7px;padding:4px 7px;border:1px dashed var(--line);background:var(--panel);color:var(--muted);cursor:pointer;text-align:left}
 .al-ce{font:700 12px/1 system-ui;border-radius:999px;padding:4px 8px;margin-left:4px;white-space:nowrap}.al-ce.ok{background:#dcfce7;color:#166534;border:1px solid #22c55e}.al-ce.pe{background:#fef9c3;color:#854d0e;border:1px dashed #d4a017}.al-ce.rt{background:#fee2e2;color:#991b1b;border:1px solid var(--bad)}
 .al-chip.c-ok{outline:2px solid #22c55e;outline-offset:1px}.al-chip.c-pend{outline:2px dashed #d4a017;outline-offset:1px;opacity:.85}.al-chip.c-pend::before{content:"⏳";margin-right:3px}.al-chip.c-ret{outline:2px solid var(--bad);outline-offset:1px;opacity:.75}.al-chip.c-ret::before{content:"✕";margin-right:3px;color:var(--bad)}
@@ -816,6 +817,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
 #al-multi{margin:6px 0}
+.al-nl{display:inline-flex;align-items:center;font:600 13px/1.2 system-ui;color:#333;background:#fff;border:1.5px solid #d6d6d6;border-radius:7px;padding:5px 9px;white-space:nowrap}
 .al-chip[data-al-info]{cursor:pointer}.al-chip[data-al-info]:hover{outline:2px solid var(--ink);outline-offset:1px}
 .al-info-b{display:grid;gap:8px}
 .hoja-ver{position:fixed;inset:0;z-index:60;background:#5c6370;overflow:auto;padding:0 0 30px}
@@ -2277,6 +2279,9 @@ function alOrdenCli(l){const hoy=alHoyS(),key=x=>{const k=alNecesidad(x,hoy);ret
 /* Panel de Alisto agrupado por cliente: se ve el nombre del cliente y, al tocarlo, se despliegan sus proformas.
    Lo que está abierto se recuerda (no se cierra cuando la lista se actualiza sola cada minuto). */
 let AL_ABIERTOS=new Set();try{AL_ABIERTOS=new Set(JSON.parse(localStorage.getItem("despacho.alisto.abiertos")||"[]"))}catch(e){}
+/* Líneas y unidades de cada proforma, a la vista en el Panel sin tocar nada (Luis, 18 dic 2026). Salen del detalle del agente. */
+function alNlHtml(x){if(!x||!x.nl)return "";const u=Number(x.nu)||0;
+  return `<span class="al-nl" title="${x.nl} artículo${x.nl==1?"":"s"} distinto${x.nl==1?"":"s"} · ${fmtCant(u)} unidades en total">${x.nl} línea${x.nl==1?"":"s"} · ${fmtCant(u)} ud${u==1?"":"s"}</span>`}
 function alGruposHtml(i,ahora,chip){
   const gs=[];for(const x of i.pf){const k=alCliKey(x),u=gs[gs.length-1];if(u&&u.k===k)u.l.push(x);else gs.push({k,l:[x]})}
   return gs.map(g=>{const x0=g.l[0],esp=x0.esp,id=i.k+"|"+g.k,ab=AL_ABIERTOS.has(id);
@@ -2287,7 +2292,7 @@ function alGruposHtml(i,ahora,chip){
       <span class="al-cli-f" aria-hidden="true">▸</span>${esp&&esp.img?`<img class="al-logo${esp.ancho?" ancho":""}" src="${esp.img}" alt="">`:esp?`<span class="al-ic">${esp.ic}</span>`:""}
       <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nti?`<b class="al-timb" title="Ventas indicó que es timbrado">TIMBRADO${nti<n?" "+nti+"/"+n:""}</b>`:""}${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
         return (ok?`<span class="al-ce ok" title="Autorizadas por Contabilidad">✓ ${ok}</span>`:"")+(pe?`<span class="al-ce pe" title="Por aprobar en Contabilidad: Dixon no las ve">⏳ ${pe}</span>`:"")+(rt?`<span class="al-ce rt" title="Retenidas por Contabilidad: Dixon no las ve">✕ ${rt}</span>`:"")})():""}</button>
-      <div class="al-chips">${g.l.map(x=>`<span class="al-pfw">${chip(x)}${x.sn?`<span class="al-suc">📍 ${esc(x.sn)}</span>`:""}${x.msj?`<span class="al-msj" title="Mensaje de la proforma en Interakzion">💬 ${esc(x.msj)}</span>`:""}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
+      <div class="al-chips">${g.l.map(x=>`<span class="al-pfw"><span class="al-pfr">${chip(x)}${alNlHtml(x)}</span>${x.sn?`<span class="al-suc">📍 ${esc(x.sn)}</span>`:""}${x.msj?`<span class="al-msj" title="Mensaje de la proforma en Interakzion">💬 ${esc(x.msj)}</span>`:""}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
   try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
