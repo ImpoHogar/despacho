@@ -2261,7 +2261,10 @@ const alEspecial=x=>AL_ESPECIALES.find(e=>e.cods.includes(iaCod(x)))||null;
 /* (Luis, 21 dic 2026) Clientes grandes de cadena (El Rey, Walmart, Auto Mercado, Aliss, MOI, Ekono…): son de crédito y pagan al día;
    al entregar, el chofer no pide nombre ni firma. Casilla «Entrega sin firma» en la ficha (solo el administrador); los 6 de la
    lista de clientes especiales vienen marcados de entrada. */
-const esGrandeCli=c=>!!c&&(c.sinFirma===true||(c.sinFirma!==false&&AL_ESPECIALES.some(e=>e.cods.includes(String(c.codigo||"")))));
+// (Luis, 21 dic 2026) Los clientes de la lista de encomiendas tampoco: su pedido se entrega en la agencia, no al cliente
+const esEncomCli=c=>{if(!c)return false;const cod=String(c.codigo||""),n=norm(c.nombre||"");
+  return (Array.isArray(S.encom)?S.encom:[]).some(e=>(e.cods||[]).map(String).includes(cod)||(!(e.cods||[]).length&&n&&norm(e.nombre||"")&&n.includes(norm(e.nombre))))};
+const esGrandeCli=c=>!!c&&(c.sinFirma===true||(c.sinFirma!==false&&(AL_ESPECIALES.some(e=>e.cods.includes(String(c.codigo||"")))||esEncomCli(c))));
 // Días hábiles (lunes a sábado) desde la fecha de la proforma (aaaammdd) hasta hoy, sin contar ese día. Igual que en el servidor.
 function alHabiles(f,hoy){if(!/^\d{8}$/.test(f||"")||f>=hoy)return 0;let d=new Date(Date.UTC(+f.slice(0,4),+f.slice(4,6)-1,+f.slice(6,8))),n=0;
   const fin=new Date(Date.UTC(+hoy.slice(0,4),+hoy.slice(4,6)-1,+hoy.slice(6,8)));while(d<fin&&n<400){d=new Date(d.getTime()+864e5);if(d.getUTCDay()!==0)n++}return n}
@@ -5053,7 +5056,7 @@ function choferFilaHtml(c,i,x,ro){
   if(!d||!d.estado||d.estado==="pendiente")return calleUsada(c)&&!(c.devueltos||{})[i.id]?`<div class="note kch" style="color:var(--warn)">📱 El chofer no registró esta parada</div>`:"";
   const [et,cls]=PEST[d.estado]||PEST.pendiente,nf=d.estado==="entregado"&&(d.noFact||{})[i.id];
   const fotos=(d.fotos||[]).filter(imgRef).length+(d.problemas||[]).filter(p=>imgRef(p.foto)).length;
-  return `<div class="note kch">📱 <span class="kc ${nf?"bad":cls}">${nf?"No se entregó esta factura":esc(et)}</span> ${d.ts?fmtHora(d.ts):""}${d.recibe&&!nf?" · recibió "+esc(d.recibe):""}${d.grande&&!nf?" · cliente grande: sin firma":""}${d.sinPago&&!nf?` · <b style="color:var(--warn)">no pagó</b>`:""}${(d.problemas||[]).length?` · <b style="color:var(--bad)">${esc(d.problemas.map(p=>p.tipo).join(", "))}</b>`:""}
+  return `<div class="note kch">📱 <span class="kc ${nf?"bad":cls}">${nf?"No se entregó esta factura":esc(et)}</span> ${d.ts?fmtHora(d.ts):""}${d.recibe&&!nf?" · recibió "+esc(d.recibe):""}${d.grande&&!nf?" · sin firma (cliente grande o encomienda)":""}${d.sinPago&&!nf?` · <b style="color:var(--warn)">no pagó</b>`:""}${(d.problemas||[]).length?` · <b style="color:var(--bad)">${esc(d.problemas.map(p=>p.tipo).join(", "))}</b>`:""}
     <button type="button" class="linkbtn" data-ka-par="${esc(c.id)}|${esc(pkDe(i))}">ver${imgRef(d.firma)?" firma":""}${fotos?` y ${fotos} foto${fotos==1?"":"s"}`:""}</button>${!ro&&x.editado?` · <span>cambiado por Contabilidad</span>${(d.ts||0)!==(x.calleTs||0)?` · <button type="button" class="linkbtn" data-ka-usarch="${esc(i.id)}">usar lo del chofer</button>`:""}`:""}</div>`}
 function extrasHtml(L,ro){
   return `<div class="kph"><h3>Otros cobros</h3>${ro?"":`<span class="note">Facturas anteriores o abonos que el chofer cobró en esta ruta.${L.calleX&&!L.extrasEd?" Vienen de lo que anotó el chofer.":""}</span>`}</div>
@@ -6018,7 +6021,7 @@ function abrirParada(cid,pk){
     const nota=`<div class="field"><label for="cl-nota">Nota (opcional)</label><input id="cl-nota" value="${esc(st.nota)}" autocomplete="off"></div>`;
     if(!st.estado){el.innerHTML=`<div class="note">Toque lo que pasó en esta parada.</div>`;return}
     if(st.estado==="entregado"&&grande){
-      el.innerHTML=`<div id="cl-cobro"></div><div class="note" style="font-weight:600">🏬 Cliente grande: no hace falta el nombre de quien recibe ni la firma.</div>${fotos}${nota}`;
+      el.innerHTML=`<div id="cl-cobro"></div><div class="note" style="font-weight:600">${esEncomCli(p.cli)&&!AL_ESPECIALES.some(e=>e.cods.includes(String((p.cli||{}).codigo||"")))?"📦 Encomienda: se entrega en la agencia, no hace falta el nombre de quien recibe ni la firma.":"🏬 Cliente grande: no hace falta el nombre de quien recibe ni la firma."}</div>${fotos}${nota}`;
       pintaCobro();
     }else if(st.estado==="entregado"){
       el.innerHTML=`<div id="cl-cobro"></div>
@@ -9348,7 +9351,7 @@ function abrirFicha(cid){
       <div><button type="button" class="btn small" id="fc-adddir">+ Otra dirección</button></div></div>
     <div class="field"><label for="fc-geo">Ubicación en el mapa <span class="note">(para ordenar las paradas del chofer)</span></label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="fc-geo" value="${esc(c.geo&&isFinite(c.geo.lat)?c.geo.lat+", "+c.geo.lng:"")}" placeholder="Se llena sola al entregar, o pegue el link de Google Maps" style="flex:1;min-width:200px"><button type="button" class="btn small" id="fc-geo-aqui">📍 Estoy en el local</button></div>
       ${c.geo&&c.geo.fuente==="entrega"?`<span class="note">Guardada en una entrega del ${esc(fmtFecha(c.geo.ts||Date.now()))}.</span>`:""}</div>
-    ${yo("ajustes")?`<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fc-sinf" ${esGrandeCli(c)?"checked":""} style="width:20px;height:20px"> Entrega sin firma (cliente grande): el chofer no pide nombre ni firma</label>`:esGrandeCli(c)?`<div class="note">🏬 Cliente grande: el chofer entrega sin pedir nombre ni firma.</div>`:""}
+    ${yo("ajustes")?`<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fc-sinf" ${esGrandeCli(c)?"checked":""} style="width:20px;height:20px"> Entrega sin firma (cliente grande o encomienda): el chofer no pide nombre ni firma</label>`:esGrandeCli(c)?`<div class="note">🏬 Cliente grande: el chofer entrega sin pedir nombre ni firma.</div>`:""}
     <div id="fc-err" class="err" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-fcok>Guardar</button></div></div>`;
   sh.hidden=false;
