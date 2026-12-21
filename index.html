@@ -1914,7 +1914,7 @@ async function btCargar(){
   btPintar();
 }
 function btFiltradas(){
-  const p=$("#bt-per").value,m=$("#bt-mod").value,q=norm($("#bt-q").value||"").trim();
+  const p=$("#bt-per").value,m=$("#bt-mod").value,q=norm(cotProf($("#bt-q").value||"")).trim();
   return BT.filas.filter(f=>(!p||f.quien===p)&&(!m||f.modulo===m)&&(!q||norm(`${f.quien} ${f.sesion||""} ${f.modulo} ${f.accion} ${f.detalle}`).includes(q)));
 }
 function btPintar(){
@@ -2412,6 +2412,13 @@ function csEstado(x){
   return [e||"—","prof"];
 }
 function csFecha(x){const f=String(x.f||"");return f.length===8?f.slice(6,8)+"/"+f.slice(4,6)+"/"+f.slice(0,4)+(x.h?" "+String(x.h).slice(0,5):""):""}
+/* (Luis, 21 dic 2026) En los buscadores (menos Recibir) también sirve el número de cotización, sin avisar nada:
+   si lo escrito es exactamente una cotización que ya es proforma, se busca esa proforma. Si el número también es
+   de una proforma, gana la proforma. Solo la Consulta de proformas (Ventas) muestra el aviso «Cotización → proforma». */
+function cotProf(v){const s=String(v??""),t=s.trim();if(!/^\d+$/.test(t))return s;const num=t.replace(/^0+/,"");if(!num)return s;
+  const l=Object.values((typeof IA!=="undefined"&&IA.p)||{}).flat();
+  if(l.some(x=>String(x.n).replace(/^0+/,"")===num)||Object.values(S.ordenes||{}).some(o=>String(o.proforma||"").replace(/^0+/,"")===num))return s;
+  const x=l.find(x=>String(x.ct||"")===num);return x?String(x.n):s}
 function csBuscar(){
   const q=CS.q.trim();if(!q)return [];
   let l=Object.values(IA.p||{}).flat();
@@ -3281,7 +3288,7 @@ function alBuscarMostrar(n,l){
 }
 document.addEventListener("submit",e=>{
   if(e.target.id!=="al-imp")return;e.preventDefault();
-  const n=String($("#al-imp-n").value||"").replace(/\D/g,"").replace(/^0+/,"");if(!n){toast("Escriba el número de proforma.");return}
+  const n=String(cotProf(String($("#al-imp-n").value||"").replace(/\D/g,""))).replace(/\D/g,"").replace(/^0+/,"");if(!n){toast("Escriba el número de proforma.");return}
   const ks=new Set();
   Object.values(IA.p||{}).flat().forEach(x=>{if(String(x.n).replace(/^0+/,"")===n)ks.add(alKey(x))});
   Object.keys(S.alistos||{}).forEach(k=>{if(k.slice(2)===n)ks.add(k)});
@@ -3861,7 +3868,7 @@ function openDevolucion(cid,oid){
   };
 }
 function buscarDevolucion(){
-  const q=norm($("#dv-prof").value);const msg=$("#dv-msg");msg.textContent="";
+  const q=norm(cotProf($("#dv-prof").value));const msg=$("#dv-msg");msg.textContent="";
   if(!q){msg.textContent="Escriba o escanee la proforma.";return}
   const found=[];
   for(const c of Object.values(S.cierres)){if(c.estado!=="despachado")continue;for(const i of c.items){if(norm(i.proforma)===q&&!(c.devueltos||{})[i.id])found.push({c,i})}}
@@ -8551,7 +8558,7 @@ function renderBodFact(){
   if(!yo("facturar")&&!yo("ajustes")){box.hidden=true;box.innerHTML="";return}
   if(box.contains(document.activeElement)&&document.activeElement.id==="fb-q")return;
   box.hidden=false;
-  const q=norm(fbQ),pasa=t=>!q||norm(t).includes(q);
+  const q=norm(cotProf(fbQ)),pasa=t=>!q||norm(t).includes(q);
   const gs=new Map();
   bodListos().forEach(o=>{if(!pasa(o.cliente+" "+o.proforma))return;const k=fbClave(o);if(!gs.has(k))gs.set(k,{k,cliente:o.cliente,os:[]});gs.get(k).os.push(o)});
   const rets=bodRetirados().filter(c=>pasa(c.cliente+" "+(c.items||[]).map(i=>i.proforma).join(" ")));
@@ -9319,7 +9326,7 @@ const cliPorCodigo=(m,cod)=>cod?m[codBase(cod)]||null:null;
 function apFiltroDef(){return esVentasSolo()?"sindet":"pend"}
 function apVisibles(){
   const f=apFiltro||apFiltroDef();
-  const q=norm($("#ap-q").value),r=$("#ap-ruta").value,dp=esVentasSolo()?"":$("#ap-dep").value,deps=misDeps();
+  const q=norm(cotProf($("#ap-q").value)),r=$("#ap-ruta").value,dp=esVentasSolo()?"":$("#ap-dep").value,deps=misDeps();
   return apItems().filter(it=>{
     if(!deps.includes(it.dep))return false;
     if(dp&&it.dep!==dp)return false;
@@ -9642,7 +9649,7 @@ function rtEntradas(){
 const rtActiva=(dep,cod)=>rtEntradas().find(e=>e.x.dep===dep&&String(e.x.codigo)===String(cod))||null;
 function rtFiltroDef(){return "todos"}
 function rtVisibles(){
-  const f=rtFiltro||rtFiltroDef(),q=norm(($("#rt-q")||{}).value||""),dp=($("#rt-dep")||{}).value||"";
+  const f=rtFiltro||rtFiltroDef(),q=norm(cotProf(($("#rt-q")||{}).value||"")),dp=($("#rt-dep")||{}).value||"";
   return rtEntradas().filter(e=>{
     if(dp&&e.x.dep!==dp)return false;
     if(q&&!norm(e.nombre).includes(q)&&!norm(e.x.codigo).includes(q)&&!e.live.some(it=>norm(it.n).includes(q))&&!norm((e.x.ventas||{}).nota).includes(q))return false;
@@ -9674,7 +9681,7 @@ function rtDisponibles(){
 }
 function rtPintarSug(){
   const box=$("#rt-sug");if(!box)return;
-  const q=($("#rt-cq")||{}).value||"";
+  const q=cotProf(($("#rt-cq")||{}).value||"");
   if(!q.trim()){box.innerHTML="";return}
   const c=rtCandidatos(q);
   box.innerHTML=c.length?c.map(x=>`<button type="button" class="rt-sugb" data-rtc="${esc(x.dep)}|${esc(x.cod)}"><b>${esc(x.nombre)}</b> <span class="note mono">N.º ${esc(x.cod)}</span> <span class="kc ${x.dep==="P"?"pend":"mut"}">${DEP_TXT[x.dep]}</span>
@@ -10551,7 +10558,7 @@ $("#setup-list").addEventListener("click",e=>{const b=e.target.closest("[data-go
 
  
 function renderSearch(){
-  const q=norm($("#q").value);const box=$("#qres");
+  const q=norm(cotProf($("#q").value));const box=$("#qres");
   if(!q){box.hidden=true;return}
   const hits=Object.values(S.ordenes).filter(o=>norm(o.proforma).includes(q)||norm(o.factura).includes(q)||norm(o.cliente).includes(q)||norm(o.clienteCodigo).includes(q)).sort((a,b)=>b.recibido-a.recibido).slice(0,12);
   const est=o=>o.estado==="bodega"?(rutaById(o.ruta)?"En bodega · "+rutaById(o.ruta).nombre:"En bodega · sin ruta"):o.estado==="cerrada"?"Ruta cerrada · en facturación":"Despachada";
