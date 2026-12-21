@@ -2501,7 +2501,17 @@ function guValidar(it,suc,prof){
   return {ok:true,num,suc,x};
 }
 function guSugHtml(){
-  const q=norm(($("#gu-q")||{}).value||"").split(" ").filter(Boolean);
+  const raw=String(($("#gu-q")||{}).value||"").trim();
+  // (Luis, 21 dic 2026) También por número de proforma: busca de quién es y ofrece ese cliente con la proforma ya puesta
+  if(/^\d{3,}$/.test(raw)){
+    const num=raw.replace(/^0+/,""),xs=Object.values(IA.p||{}).flat().filter(x=>String(x.n).replace(/^0+/,"")===num);
+    if(!xs.length)return `<div class="note">${IA.ts?"No encontré la proforma "+esc(num)+" en Interakzion.":"Cargando los datos de Interakzion…"}</div>`;
+    const ops=[];xs.forEach(x=>guLista().filter(it=>(it.cods||[]).map(String).includes(guCod(x))).forEach(it=>ops.push({it,x})));
+    if(!ops.length)return `<div class="note">La proforma ${esc(num)} es de <b>${esc(xs[0].nm||"")}</b>, que no está en la lista de clientes de encomienda.</div>`;
+    return ops.map(({it,x})=>{const suc=it.suc&&it.suc.length&&x.sn?(it.suc.find(z=>norm(x.sn).includes(norm(z.n))||norm(z.n).includes(norm(x.sn)))||{}).n||"":"";
+      return `<button type="button" class="gu-sg" data-gu-sel="${esc(it.id)}" data-gu-pf="${esc(num)}" data-gu-sc="${esc(suc)}"><b>Proforma ${esc(num)} → ${esc(it.nombre)}${suc?" · "+esc(suc):""}</b><span class="note">${esc(it.suc&&it.suc.length&&!suc?it.suc.map(z=>z.n).join(" · "):(guDatos(it,suc).dir+" · "+guDatos(it,suc).trans))}</span></button>`}).join("");
+  }
+  const q=norm(raw).split(" ").filter(Boolean);
   if(!q.length)return "";
   const l=guLista().filter(x=>{const h=norm(x.nombre+" "+(x.dir||"")+" "+(x.suc||[]).map(s=>s.n).join(" "));return q.every(w=>h.includes(w))}).slice(0,8);
   if(!l.length)return `<div class="note">No hay ningún cliente de encomienda con ese nombre.</div>`;
@@ -2544,7 +2554,7 @@ function renderGuias(){
   if(gas)iaRefrescar();
   if(!box.dataset.ok){box.dataset.ok="1";
     box.innerHTML=`<div class="gu-wrap"><div class="panel gu-form"><h2 style="font-size:26px">Guías de Encomienda</h2>
-      <label class="field"><span style="font-weight:700">Cliente</span><input id="gu-q" type="search" autocomplete="off" placeholder="Escriba el nombre del cliente" style="font-size:18px;padding:11px 12px"></label>
+      <label class="field"><span style="font-weight:700">Cliente o proforma</span><input id="gu-q" type="search" autocomplete="off" placeholder="Nombre del cliente o número de proforma" style="font-size:18px;padding:11px 12px"></label>
       <div id="gu-sug" class="gu-sug"></div><div id="gu-cli"></div>
       <div class="gu-row"><label class="field"><span style="font-weight:700">Número de proforma</span><input id="gu-prof" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 46960"></label>
         <label class="field"><span style="font-weight:700">Cajas totales</span><input id="gu-cajas" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 3"></label></div>
@@ -2637,7 +2647,9 @@ document.addEventListener("keydown",e=>{
   if((e.target.id==="gu-cajas")&&e.key==="Enter"){e.preventDefault();guNueva()}
 });
 document.addEventListener("click",e=>{let b;
-  if((b=e.target.closest("[data-gu-sel]"))){GU.sel=b.dataset.guSel;GU.suc="";renderGuias();const it=guItem(GU.sel);if(!(it&&it.suc&&it.suc.length)){const p=$("#gu-prof");if(p)p.focus()}return}
+  if((b=e.target.closest("[data-gu-sel]"))){GU.sel=b.dataset.guSel;GU.suc=b.dataset.guSc||"";renderGuias();const it=guItem(GU.sel),p=$("#gu-prof");
+    if(b.dataset.guPf&&p){p.value=b.dataset.guPf;if(!(it&&it.suc&&it.suc.length&&!GU.suc)){const c=$("#gu-cajas");if(c)c.focus()}return}
+    if(!(it&&it.suc&&it.suc.length)){if(p)p.focus()}return}
   if((b=e.target.closest("[data-gu-suc]"))){GU.suc=b.dataset.guSuc;renderGuias();const p=$("#gu-prof");if(p)p.focus();return}
   if(e.target.closest("[data-gu-otro]")){GU.sel=null;GU.suc="";renderGuias();const q=$("#gu-q");if(q){q.value="";q.focus()}return}
   if(e.target.closest("#gu-imp")){guNueva();return}
