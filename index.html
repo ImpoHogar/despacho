@@ -829,6 +829,7 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .cs-busca input{font-size:20px;padding:10px 12px}.cs-vacio{padding:24px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:12px}
 .cs-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:6px}
 .cs-card{display:grid;gap:4px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
+.cs-cot{font:600 14px/1.3 system-ui;background:#eef4ff;color:#1e3a8a;border:1.5px solid #bcd0f5;border-radius:8px;padding:6px 10px;margin-bottom:6px;text-align:left}.cs-cot.pend{background:#fff7e6;color:#7a4b00;border-color:#f0d49b;margin:8px 0;font-size:15px;padding:10px 12px}
 .cs-card:hover{border-color:var(--ink)}.cs-top{display:flex;align-items:center;gap:8px}.cs-num{font:900 22px/1 system-ui;letter-spacing:.01em}
 .cs-cli{font-weight:800;font-size:15px}.cs-sub{font-size:13px;color:var(--muted)}.cs-ver{font-size:13px;font-weight:700;color:#1c7ed6;justify-self:end}
 .cs-est{margin-left:auto;display:inline-block;border-radius:999px;padding:3px 10px;font:800 12.5px system-ui;white-space:nowrap}.cs-est.grande{margin-left:0;font-size:15px;padding:5px 12px}
@@ -1035,7 +1036,7 @@ body.tablet .note{font-size:16px}
     <div class="cs-cab">
       <form id="cs-form" class="cs-busca" autocomplete="off" role="search">
         <label for="cs-q">🔎 Consulta de proformas</label>
-        <input id="cs-q" type="search" enterkeyhint="search" placeholder="Número de proforma o nombre del cliente">
+        <input id="cs-q" type="search" enterkeyhint="search" placeholder="Número de proforma o de cotización, o nombre del cliente">
         <button type="submit" class="btn primary">Buscar</button>
       </form>
       <div id="cs-dep" class="al-filtro"></div>
@@ -2121,7 +2122,7 @@ async function iaRefrescar(force){
   if(!force&&Date.now()-IA.t<50000)return;
   IA.cargando=true;
   try{const r=await gcall("apiInteraIndice",gasToken,gasActor);
-    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard();
+    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.cot=r.cot||[];IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard();
       // listas de los alistadores: se quitan las facturadas y se ve la sucursal (Luis, 15 dic 2026)
       if(tab==="consulta")renderConsulta();
       if(tab==="alistar"&&!AL2.sel){AL2.sig="";renderAlistar()}if(tab==="chequeo"&&!CQ.sel){CQ.sig="";renderChequeo()}if(tab==="rechequeo"&&!RC.sel){RC.sig="";renderRechequeo()}}
@@ -2416,7 +2417,9 @@ function csBuscar(){
   let l=Object.values(IA.p||{}).flat();
   if(CS.dep)l=l.filter(x=>x.d===CS.dep);
   const num=q.replace(/\D/g,"").replace(/^0+/,"");
-  if(/^\s*\d+\s*$/.test(q))return l.filter(x=>String(x.n).replace(/^0+/,"")===num);
+  // (Luis, 21 dic 2026) El número puede ser de proforma o de cotización: la cotización dice en qué proforma se convirtió
+  if(/^\s*\d+\s*$/.test(q))return l.filter(x=>String(x.n).replace(/^0+/,"")===num||String(x.ct||"")===num)
+    .map(x=>String(x.n).replace(/^0+/,"")===num?x:{...x,_porCot:num});
   const t=norm(q).split(" ").filter(Boolean);
   return l.filter(x=>{const h=norm((x.nm||"")+" "+(x.sn||"")+" "+(x.c||""));return t.every(w=>h.includes(w))})
     .sort((a,b)=>(String(b.f)+String(b.h)).localeCompare(String(a.f)+String(a.h))).slice(0,40);
@@ -2427,11 +2430,14 @@ function renderConsulta(){
   const l0=Object.values(IA.p||{}).flat(),hayP=l0.some(x=>x.d==="P"),hayB=l0.some(x=>x.d==="B");
   $("#cs-dep").innerHTML=hayP&&hayB?taChips("Departamento","data-cs-dep",[["","Todos"],["P","Perfumería"],["B","Bodega"]],CS.dep):"";
   $("#cs-act").textContent=IA.ts?"Datos de Interakzion de las "+new Date(IA.ts).toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"}):(IA.cargando?"Cargando datos de Interakzion…":"");
-  if(!CS.q.trim()){res.innerHTML=`<div class="cs-vacio">Escriba el <b>número de proforma</b> (por ejemplo 46549) o el <b>nombre del cliente</b> y toque «Buscar».</div>`;return}
-  const l=csBuscar();
-  if(!l.length){res.innerHTML=`<div class="cs-vacio">No encontré ${/^\s*\d+\s*$/.test(CS.q)?"la proforma <b>"+esc(CS.q.trim())+"</b>":"proformas de <b>"+esc(CS.q.trim())+"</b>"}${CS.dep?" en "+iaDep({d:CS.dep}):""}. ${IA.ts?"Solo salen las de las últimas semanas.":""}</div>`;return}
-  res.innerHTML=`<div class="cs-n note">${l.length} proforma${l.length==1?"":"s"}${l.length===40?" (las 40 más recientes)":""}</div><div class="cs-lista">${l.map(x=>{const [et,ec]=csEstado(x);
-    return `<button type="button" class="cs-card" data-cs-k="${esc(alKey(x))}">
+  if(!CS.q.trim()){res.innerHTML=`<div class="cs-vacio">Escriba el <b>número de proforma</b> (por ejemplo 46549), el <b>número de cotización</b> o el <b>nombre del cliente</b> y toque «Buscar».</div>`;return}
+  const l=csBuscar(),qn=CS.q.trim().replace(/^0+/,"");
+  const cotP=/^\s*\d+\s*$/.test(CS.q)?(IA.cot||[]).filter(c=>String(c.ct)===qn&&(!CS.dep||c.d===CS.dep)):[];
+  const cotH=cotP.map(c=>`<div class="cs-cot pend">📋 La <b>cotización ${esc(c.ct)}</b> (${iaDep(c)}${c.nm?" · "+esc(c.nm):""}${c.f?" · "+esc(csFecha(c)):""}) <b>todavía no se ha hecho proforma</b>.</div>`).join("");
+  if(!l.length&&cotH){res.innerHTML=cotH;return}
+  if(!l.length){res.innerHTML=`<div class="cs-vacio">No encontré ${/^\s*\d+\s*$/.test(CS.q)?"la proforma ni la cotización <b>"+esc(CS.q.trim())+"</b>":"proformas de <b>"+esc(CS.q.trim())+"</b>"}${CS.dep?" en "+iaDep({d:CS.dep}):""}. ${IA.ts?"Solo salen las de las últimas semanas.":""}</div>`;return}
+  res.innerHTML=cotH+`<div class="cs-n note">${l.length} proforma${l.length==1?"":"s"}${l.length===40?" (las 40 más recientes)":""}</div><div class="cs-lista">${l.map(x=>{const [et,ec]=csEstado(x);
+    return `<button type="button" class="cs-card" data-cs-k="${esc(alKey(x))}">${x._porCot?`<div class="cs-cot">📋 Cotización <b>${esc(x._porCot)}</b> → ahora es la proforma <b>${esc(x.n)}</b></div>`:""}
       <div class="cs-top"><span class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</span><span class="cs-num">${esc(x.n)}</span><span class="cs-est ${ec}">${esc(et)}</span></div>
       <div class="cs-cli">${esc(x.nm||"")}${x.sn?` <span class="al-suc">📍 ${esc(x.sn)}</span>`:""}</div>
       <div class="cs-sub">${esc(csFecha(x))}${x.c?" · cliente "+esc(x.c):""}${x.mo?" · ₡"+mon(x.mo):""}</div>

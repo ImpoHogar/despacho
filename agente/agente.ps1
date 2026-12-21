@@ -142,8 +142,16 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
         }
         return (Limpiar $s.Replace([char]0, ' '))
       }
-      $num = (& $get 'FACTURA'); if (-not $num) { continue }
-      $num = ($num -replace '\.0+$', '').TrimStart('0'); if (-not $num) { continue }
+      # 5.16 (21 dic 2026): numero de cotizacion (COTIZA), para buscar por cotizacion en la Consulta de proformas
+      $ct = ''; if ($campos.ContainsKey('COTIZA')) { $ct = ((& $get 'COTIZA') -replace '\.0+$', '').Trim().TrimStart('0'); if ($ct -notmatch '^[0-9]+$') { $ct = '' } }
+      $num = (& $get 'FACTURA'); if ($num) { $num = ($num -replace '\.0+$', '').TrimStart('0') }
+      if (-not $num) {
+        # cotizacion que todavia no es proforma: solo numero, cliente y fecha
+        if ($ct -and $null -ne $script:cotPend -and -not ($campos.ContainsKey('SERIE2') -and (& $get 'SERIE2') -eq 'NUL') -and (& $get 'EST_BODEGA') -match '^Cotiz' -and (& $get 'FECHACREA') -ge $desde) {
+          [void]$script:cotPend.Add(@{ ct = $ct; d = $dep; c = ((& $get 'CODIGO') -replace '\.0+$', ''); nm = (& $get 'NOMBRE'); f = (& $get 'FECHACREA') })
+        }
+        continue
+      }
       # Proformas anuladas en Interakzion (SERIE2 = NUL): Interakzion les deja el último estado de bodega, pero ya no existen
       if ($campos.ContainsKey('SERIE2') -and (& $get 'SERIE2') -eq 'NUL') { continue }
       $est = (& $get 'EST_BODEGA')
@@ -167,7 +175,7 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
           if ($sucs -and $sucs.ContainsKey($kk)) { $sn = $sucs[$kk] } else { $sn = 'Sucursal ' + ([int]$su).ToString() }
         }
       }
-      [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua; sn = $sn })
+      [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua; sn = $sn; ct = $ct })
     }
     return $out
   } finally { $fs.Close() }
@@ -304,6 +312,7 @@ function Json-Texto([string]$s) {
 try {
   $desde = (Get-Date).AddDays(-[int]$cfg.dias).ToString('yyyyMMdd')
   $todo = New-Object Collections.ArrayList
+  $script:cotPend = New-Object Collections.ArrayList
   $resumen = @()
   $tablasCli = @()
   foreach ($s in $cfg.sistemas) {
@@ -325,7 +334,13 @@ try {
   $primero = $true
   foreach ($x in $todo) {
     if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms) { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + '}')
+    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms) { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + $(if ($x.ct) { ',"ct":' + (Json-Texto $x.ct) } else { '' }) + '}')
+  }
+  [void]$sb.Append('],"cot":[')
+  $primero = $true
+  foreach ($x in $script:cotPend) {
+    if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
+    [void]$sb.Append('{"ct":' + (Json-Texto $x.ct) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"f":' + (Json-Texto $x.f) + '}')
   }
   [void]$sb.Append(']}]}')
   $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())

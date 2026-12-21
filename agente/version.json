@@ -1,9 +1,9 @@
 {
- "version": "5.15",
+ "version": "5.16",
  "archivos": [
   {
    "nombre": "agente.ps1",
-   "sha256": "509A31B3604993CFA7279262B5D9A58D99BECDEEA16F419AE315026E8160F450"
+   "sha256": "46ECA435580F2DD1A4357CFCDED77D625FE0461A6C463647734FABA97B80AF36"
   },
   {
    "nombre": "tiempos.ps1",
