@@ -935,6 +935,19 @@ body.tablet .note{font-size:16px}
 .rc-art{display:grid;gap:2px}.rc-art b{font-size:18px}
 .rc-q{font-size:18px;white-space:nowrap}.rc-q b{font-size:34px;font-family:var(--display)}
 .rc-hechas{display:grid;gap:6px}.rc-h{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+/* Guías de Encomienda (21 dic 2026) */
+.gu-wrap{display:grid;gap:14px;grid-template-columns:minmax(300px,520px) 1fr;align-items:start}@media (max-width:900px){.gu-wrap{grid-template-columns:1fr}}
+.gu-form{display:grid;gap:10px}.gu-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gu-row input{font-size:22px}
+.gu-sug{display:grid;gap:6px}.gu-sg{display:grid;gap:2px;text-align:left;background:var(--sunk);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}.gu-sg:hover{border-color:var(--ink)}
+.gu-cli{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;background:var(--panel)}.gu-dat{display:grid;gap:3px;margin-top:6px;font-size:15px}
+.gu-hist{display:grid;gap:8px}.gu-h{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.gu-eds{display:grid;gap:8px}.gu-ed{display:grid;grid-template-columns:1.2fr 2fr 1fr .8fr 1fr auto;gap:6px;align-items:center}.gu-ed input{padding:7px 8px;font-size:14px;border:1px solid var(--line);border-radius:6px;min-width:0}.gu-es{display:grid;grid-template-columns:.8fr 2fr 1fr .8fr;gap:6px;margin:4px 0}
+@media (max-width:900px){.gu-ed{grid-template-columns:1fr 1fr}}
+.gu-pag{width:100%;height:265mm;display:grid;grid-template-rows:repeat(3,1fr);font-family:Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always;background:#fff}
+.gu-pag:last-child{break-after:auto;page-break-after:auto}
+.gu-g{position:relative;overflow:hidden;margin:1.5mm 0;border:1.5px solid #111;background:linear-gradient(160deg,#fff 0 58%,#16357a 58% 100%);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.gu-a{position:absolute;left:6mm;top:4mm;right:64mm}.gu-a img{height:11mm;display:block}.gu-n{font-size:22pt;font-weight:900;line-height:1.05;margin-top:2.5mm}.gu-s{font-size:12.5pt;margin-top:1mm}
+.gu-z{position:absolute;right:6mm;bottom:4mm;color:#fff;text-align:right;max-width:110mm}.gu-t{font-size:26pt;font-weight:900;line-height:1.05}.gu-c{font-size:15pt}.gu-c b{font-size:34pt}
 /* Hoja de proforma (carta), compacta (Luis, 15 dic 2026) */
 @page hoja{size:letter;margin:9mm 10mm}
 @media print{body.hoja-carta #print-area .hp{page:hoja}}
@@ -980,6 +993,7 @@ body.tablet .note{font-size:16px}
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
       <button class="tab" role="tab" data-tab="consulta" id="t-consulta">Consulta de proformas</button>
+      <button class="tab" role="tab" data-tab="guias" id="t-guias">Guías de Encomienda</button>
       <button class="tab" role="tab" data-tab="rutas" id="t-rutas">Rutas</button>
       <button class="tab" role="tab" data-tab="carga" id="t-carga">Ruteros</button>
       <button class="tab" role="tab" data-tab="facturar" id="t-facturar">Facturación</button>
@@ -1032,6 +1046,7 @@ body.tablet .note{font-size:16px}
   <section data-view="inventario" hidden>
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
+  <section data-view="guias" hidden><div id="gu"></div></section>
   <section data-view="consulta" hidden>
     <div class="cs-cab">
       <form id="cs-form" class="cs-busca" autocomplete="off" role="search">
@@ -1482,7 +1497,7 @@ const esBodega=id=>{const r=S.rutas.find(x=>x.id===id);return !!(r&&r.tipo==="bo
 const esCobroB=c=>!!c&&c.tipo==="cobrobodega";
 const DEFAULT_RUTAS=conBodega([1,2,3,4,5].map(i=>({id:"R"+i,nombre:"Ruta "+i,estante:"ABCDE"[i-1],capacidad:100,posiciones:30})));
 let rutasRevisado=false, opcionesGuardadas=false;
-const S={rutas:DEFAULT_RUTAS,clientes:{},ordenes:{},cierres:{},alistadores:{},usuarios:{},etiquetas:{},cxc:{},tareas:{},talonarios:{},devgar:{},aprob:{},panel:{},alistos:{},opciones:{etiquetaModo:"orden"}};
+const S={rutas:DEFAULT_RUTAS,clientes:{},ordenes:{},cierres:{},alistadores:{},usuarios:{},etiquetas:{},cxc:{},tareas:{},talonarios:{},devgar:{},aprob:{},panel:{},alistos:{},guias:{},encom:[],opciones:{etiquetaModo:"orden"}};
 let rev=null, modoEstacion=false, estacionHace=null, standalone=location.protocol==="file:";
  
 const gas=!!(window.google&&google.script&&google.script.run);
@@ -1513,7 +1528,7 @@ function cargarLocal(){try{const d=JSON.parse(localStorage.getItem(LS_KEY)||"nul
   rutasRevisado=!!d.rutasRevisado;opcionesGuardadas=!!d.opcionesGuardadas}catch(e){}}
 
  
-const MAP={clientes:"clientes",ordenes:"ordenes",cierres:"cierres",alistadores:"alistadores",usuarios:"usuarios",etiquetas:"etiquetas",cxc:"cxc",tareas:"tareas",talonarios:"talonarios",devgar:"devgar",aprob:"aprob",panel:"panel"};
+const MAP={clientes:"clientes",ordenes:"ordenes",cierres:"cierres",alistadores:"alistadores",usuarios:"usuarios",etiquetas:"etiquetas",cxc:"cxc",tareas:"tareas",talonarios:"talonarios",devgar:"devgar",aprob:"aprob",panel:"panel",guias:"guias"};
 async function api(ops){
   if(gas){
     if(ops.some(o=>o.col==="usuarios"||o.col==="alistadores"||o.col==="config")){
@@ -1633,10 +1648,10 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
-  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
+  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
@@ -1650,11 +1665,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -2052,6 +2067,7 @@ function render(){
   if(tab==="ajustes"){renderAjustes();renderAjustesCalle();renderRespaldo()}
   if(tab==="reportes")actualizarReportes(false);
   if(tab==="consulta")renderConsulta();
+  if(tab==="guias")renderGuias();
   if(tab==="hoy")renderTablero();
   if(tab==="gps")renderGps();
   revisarTareas();
@@ -2225,7 +2241,7 @@ function iaAplicar(elegido){
 }
 $("#rx-prof").addEventListener("input",()=>{clearTimeout(rxIaT);rxIaT=setTimeout(()=>iaAplicar(),180)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ia-dep]");if(b)iaAplicar(b.dataset.iaDep)});
-setInterval(()=>{if(tab==="recibir"||tab==="facturar"||tab==="aprobar"||tab==="rutas"||tab==="alistar"||tab==="chequeo"||tab==="rechequeo"||tab==="consulta")iaRefrescar()},15000);
+setInterval(()=>{if(tab==="recibir"||tab==="facturar"||tab==="aprobar"||tab==="rutas"||tab==="alistar"||tab==="chequeo"||tab==="rechequeo"||tab==="consulta"||tab==="guias")iaRefrescar()},15000);
 /* ---------- Alisto: prioridades por hora de salida de cada ruta ---------- */
 const alHoy=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 const AL_DN=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -2451,6 +2467,184 @@ function renderConsulta(){
       ${x.msj?`<div class="al-msj">💬 ${esc(x.msj)}</div>`:""}
       <div class="cs-ver">📄 Ver información ›</div></button>`}).join("")}</div>`;
 }
+/* ---------- Guías de Encomienda (Luis, 21 dic 2026) ----------
+   El alistador busca el cliente de encomienda, escribe la proforma y el total de cajas, y se imprime una guía por caja
+   (3 por hoja carta) ya llena: logo, cliente, proforma, dirección, cajas, transporte y teléfono. La herramienta revisa en
+   Interakzion que la proforma sea de ese cliente. La lista de clientes vive en el servidor (config «encomiendas»): los datos
+   de los clientes no van en el código. Historial de 45 días para reimprimir todas o solo algunas cajas. */
+const GU={sel:null,suc:"",hq:""};
+const guLista=()=>Array.isArray(S.encom)?S.encom:[];
+const guItem=id=>guLista().find(x=>x.id===id)||null;
+const guCod=x=>(x.d==="P"?"P":"")+String(x.c||"").replace(/\.0+$/,"").replace(/^0+/,"");
+const guDatos=(it,suc)=>{const s=it&&it.suc&&it.suc.length?it.suc.find(z=>z.n===suc):null;return s?{dir:s.dir||"",trans:s.trans||"",tel:s.tel||""}:{dir:it.dir||"",trans:it.trans||"",tel:it.tel||""}};
+function guValidar(it,suc,prof){
+  const num=String(prof||"").replace(/\D/g,"").replace(/^0+/,"");
+  if(!it)return {err:"Escoja el cliente de la lista."};
+  if(!num)return {err:"Escriba el número de proforma."};
+  const xs=Object.values(IA.p||{}).flat().filter(x=>String(x.n).replace(/^0+/,"")===num);
+  const cods=(it.cods||[]).map(String);
+  if(!cods.length){if(it.suc&&it.suc.length&&!suc)return {err:"Escoja de cuál "+it.nombre+" es."};return {ok:true,num,suc}}
+  const m=xs.filter(x=>cods.includes(guCod(x)));
+  if(!m.length){
+    if(!IA.ts)return {err:"Todavía no cargan los datos de Interakzion. Espere unos segundos e intente otra vez."};
+    if(xs.length)return {err:`La proforma ${num} es de ${xs[0].nm||"otro cliente"}, no de ${it.nombre}. Revise el número o el cliente.`};
+    return {err:`No encontré la proforma ${num} en Interakzion. Revise el número.`};
+  }
+  const x=m[0];
+  if(it.suc&&it.suc.length){
+    if(x.sn){const s=it.suc.find(z=>norm(x.sn).includes(norm(z.n))||norm(z.n).includes(norm(x.sn)));
+      if(!s)return {err:`La proforma ${num} es de ${it.nombre} ${x.sn}, que no está en la lista de encomiendas.`};
+      if(suc&&suc!==s.n)return {err:`La proforma ${num} es de ${it.nombre} ${x.sn}, no de ${suc}.`};
+      return {ok:true,num,suc:s.n,x}}
+    if(!suc)return {err:"Escoja de cuál "+it.nombre+" es."};
+  }
+  return {ok:true,num,suc,x};
+}
+function guSugHtml(){
+  const q=norm(($("#gu-q")||{}).value||"").split(" ").filter(Boolean);
+  if(!q.length)return "";
+  const l=guLista().filter(x=>{const h=norm(x.nombre+" "+(x.dir||"")+" "+(x.suc||[]).map(s=>s.n).join(" "));return q.every(w=>h.includes(w))}).slice(0,8);
+  if(!l.length)return `<div class="note">No hay ningún cliente de encomienda con ese nombre.</div>`;
+  return l.map(x=>`<button type="button" class="gu-sg" data-gu-sel="${esc(x.id)}"><b>${esc(x.nombre)}</b><span class="note">${x.suc&&x.suc.length?esc(x.suc.map(s=>s.n).join(" · ")):esc((x.dir||"")+(x.trans?" · "+x.trans:""))}</span></button>`).join("");
+}
+function guCliHtml(){
+  const it=guItem(GU.sel);if(!it)return "";const d=guDatos(it,GU.suc);
+  return `<div class="gu-cli"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:18px">${esc(it.nombre)}${GU.suc?" · "+esc(GU.suc):""}</b><button type="button" class="linkbtn" data-gu-otro>Cambiar cliente</button></div>
+    ${it.suc&&it.suc.length?`<div class="chips" style="margin:6px 0">${it.suc.map(s=>`<button type="button" class="chip${GU.suc===s.n?" on":""}" data-gu-suc="${esc(s.n)}" aria-pressed="${GU.suc===s.n}">${esc(s.n)}</button>`).join("")}</div>${GU.suc?"":`<div class="note">Escoja de cuál ${esc(it.nombre)} es.</div>`}`:""}
+    ${(!it.suc||!it.suc.length||GU.suc)?`<div class="gu-dat"><span>📍 ${esc(d.dir||"—")}</span><span>🚚 ${esc(d.trans||"—")}</span><span>📞 ${esc(d.tel||"—")}</span></div>`:""}</div>`;
+}
+function guGuiasHtml(g,cajas){
+  // Diseño «Diagonal partida» (Luis, 21 dic 2026): mitad blanca con el cliente, mitad azul con el transporte y la caja
+  const logo=(document.querySelector(".brand-logo")||{}).src||"",tot=Number(g.cajas)||cajas.length;
+  const nomTxt=g.nombre+(g.suc?" · "+g.suc:""),tr=String(g.trans||"");
+  const una=c=>`<div class="gu-g"><div class="gu-a">${logo?`<img src="${logo}" alt="ImpoHogar">`:"<b>ImpoHogar</b>"}
+      <div class="gu-n" style="font-size:${nomTxt.length>30?16:nomTxt.length>22?19:22}pt">${esc(nomTxt)}</div><div class="gu-s">${esc(g.dir||"")}</div>
+      <div class="gu-s">${g.tel?`Tel. <b>${esc(String(g.tel).replace(/^(\d{4})(\d{4})$/,"$1-$2"))}</b> · `:""}Proforma <b>${esc(g.proforma)}</b></div></div>
+    <div class="gu-z"><div class="gu-t" style="font-size:${tr.length>22?15:tr.length>14?19:26}pt">${esc(tr)}</div><div class="gu-c">caja <b>${c}</b>/${tot}</div></div></div>`;
+  const pags=[];for(let i=0;i<cajas.length;i+=3)pags.push(cajas.slice(i,i+3));
+  return pags.map(p=>`<div class="gu-pag">${p.map(una).join("")}</div>`).join("");
+}
+async function guImprimir(g,cajas){
+  const pa=$("#print-area");if(!pa)return;
+  pa.innerHTML=guGuiasHtml(g,cajas);
+  document.body.classList.add("hoja-carta");
+  {let st=document.getElementById("pg-hoja");if(!st){st=document.createElement("style");st.id="pg-hoja";document.head.appendChild(st)}st.textContent="@media print{@page{size:letter;margin:7mm 9mm}}"}
+  await dormir(200);try{window.print()}catch(e){}
+}
+function guHistHtml(){
+  const q=norm(GU.hq||"");
+  const l=Object.values(S.guias||{}).filter(g=>g&&g.proforma).filter(g=>!q||norm(g.nombre+" "+(g.suc||"")+" "+g.proforma).includes(q)).sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,60);
+  if(!l.length)return `<div class="note">${q?"Nada coincide.":"Todavía no se han impreso guías."}</div>`;
+  return l.map(g=>{const ri=(g.impresiones||[]).length-1;
+    return `<div class="gu-h"><div style="min-width:0"><b>${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</b><div class="note">Proforma <b>${esc(g.proforma)}</b> · ${g.cajas} caja${g.cajas==1?"":"s"} · ${esc(g.trans||"")} · ${esc(fmtFecha(g.ts))} · ${esc(g.por||"")}${ri>0?` · reimpresa ${ri} vez${ri==1?"":"es"}`:""}</div></div>
+      <button type="button" class="btn small" data-gu-re="${esc(g.id)}">🖨 Reimprimir</button></div>`}).join("");
+}
+function renderGuias(){
+  const box=$("#gu");if(!box)return;
+  if(gas)iaRefrescar();
+  if(!box.dataset.ok){box.dataset.ok="1";
+    box.innerHTML=`<div class="gu-wrap"><div class="panel gu-form"><h2 style="font-size:26px">Guías de Encomienda</h2>
+      <label class="field"><span style="font-weight:700">Cliente</span><input id="gu-q" type="search" autocomplete="off" placeholder="Escriba el nombre del cliente" style="font-size:18px;padding:11px 12px"></label>
+      <div id="gu-sug" class="gu-sug"></div><div id="gu-cli"></div>
+      <div class="gu-row"><label class="field"><span style="font-weight:700">Número de proforma</span><input id="gu-prof" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 46960"></label>
+        <label class="field"><span style="font-weight:700">Cajas totales</span><input id="gu-cajas" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 3"></label></div>
+      <div id="gu-err" class="err" role="alert"></div>
+      <button type="button" class="btn primary" id="gu-imp" style="min-height:54px;font-size:19px">🖨 Imprimir guías</button>
+      <div class="note">Sale una guía por caja, 3 por hoja carta.</div></div>
+      <div class="panel gu-hist"><h3>Historial <span class="note">(últimos 45 días)</span></h3><input id="gu-hq" type="search" autocomplete="off" placeholder="Buscar cliente o proforma" style="padding:9px 12px;font-size:16px"><div id="gu-hl"></div></div>
+      <div id="gu-adm"></div></div>`;
+  }
+  const s=$("#gu-sug");if(s&&!GU.sel)s.innerHTML=guSugHtml();
+  const c=$("#gu-cli");if(c)c.innerHTML=guCliHtml();
+  const q=$("#gu-q");if(q)q.hidden=!!GU.sel;if(s)s.hidden=!!GU.sel;
+  const h=$("#gu-hl");if(h)h.innerHTML=guHistHtml();
+  const a=$("#gu-adm");if(a)a.innerHTML=yo("ajustes")?`<div class="panel"><h3>Clientes de encomienda</h3><div class="note">${guLista().length} clientes en la lista. Aquí se corrigen direcciones, transportes y teléfonos, o se agregan clientes nuevos.</div><button type="button" class="btn" data-gu-edit>✏️ Editar lista</button></div>`:"";
+}
+function guLimpiar(){GU.sel=null;GU.suc="";["#gu-q","#gu-prof","#gu-cajas"].forEach(k=>{const i=$(k);if(i)i.value=""});const e=$("#gu-err");if(e)e.textContent="";renderGuias();const q=$("#gu-q");if(q)q.focus()}
+async function guNueva(){
+  const e=$("#gu-err");e.textContent="";
+  const it=guItem(GU.sel),cj=parseInt(($("#gu-cajas").value||"").replace(/\D/g,""),10);
+  const v=guValidar(it,GU.suc,$("#gu-prof").value);
+  if(v.err){e.textContent=v.err;return}
+  if(!(cj>=1)){e.textContent="Escriba el total de cajas (1 o más).";return}
+  if(cj>60){e.textContent="Son demasiadas cajas. Revise el número.";return}
+  if(v.suc&&v.suc!==GU.suc){GU.suc=v.suc;renderGuias()}
+  const d=guDatos(it,v.suc||GU.suc),now=Date.now(),quien=sesion?{id:sesion.id,nombre:sesion.nombre}:{id:"",nombre:""};
+  const id="g_"+now.toString(36)+"_"+v.num;
+  const cajas=Array.from({length:cj},(_,i)=>i+1);
+  const g={cli:it.id,nombre:it.nombre,suc:v.suc||GU.suc||"",dir:d.dir,trans:d.trans,tel:d.tel,proforma:v.num,d:v.x?v.x.d:"",cajas:cj,ts:now,por:quien.nombre,porId:quien.id,impresiones:[{ts:now,por:quien.nombre,cajas}]};
+  const b=$("#gu-imp");if(b)b.disabled=true;
+  try{await put("guias",id,g)}catch(x){if(b)b.disabled=false;fail(x);return}
+  if(b)b.disabled=false;
+  await guImprimir(g,cajas);
+  toast(`${cj} guía${cj==1?"":"s"} de ${it.nombre} lista${cj==1?"":"s"} para imprimir`);
+  guLimpiar();
+}
+function guReimprimir(id){
+  const g=(S.guias||{})[id];if(!g)return;const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Reimprimir guías" style="max-width:460px">
+    <div><div class="eyebrow">Reimprimir guías</div><h3 style="font-size:22px">${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</h3><div class="note">Proforma ${esc(g.proforma)} · ${g.cajas} caja${g.cajas==1?"":"s"}</div></div>
+    <div style="display:grid;gap:8px"><b>¿Cuáles guías quiere reimprimir?</b>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="gu-cu" value="todas" checked style="width:20px;height:20px"> Todas (${g.cajas})</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="gu-cu" value="algunas" style="width:20px;height:20px"> Solo algunas</label>
+      <div id="gu-cjs" class="chips" hidden>${Array.from({length:g.cajas},(_,i)=>`<label class="chip" style="gap:6px"><input type="checkbox" value="${i+1}"> Caja ${i+1}</label>`).join("")}</div>
+      <div class="err" id="gu-rerr" role="alert"></div></div>
+    <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-gu-reok>🖨 Reimprimir</button></div></div>`;
+  sh.hidden=false;
+  sh.onchange=ev=>{if(ev.target.name==="gu-cu")$("#gu-cjs").hidden=ev.target.value!=="algunas"};
+  sh.onclick=async ev=>{
+    if(ev.target.closest("[data-x]")||ev.target===sh){sh.hidden=true;sh.onclick=null;sh.onchange=null;return}
+    if(!ev.target.closest("[data-gu-reok]"))return;
+    const tod=sh.querySelector('input[name="gu-cu"]:checked').value==="todas";
+    const cajas=tod?Array.from({length:g.cajas},(_,i)=>i+1):[...sh.querySelectorAll("#gu-cjs input:checked")].map(i=>+i.value);
+    if(!cajas.length){$("#gu-rerr").textContent="Marque al menos una caja.";return}
+    sh.hidden=true;sh.onclick=null;sh.onchange=null;
+    const imp=[...(g.impresiones||[]),{ts:Date.now(),por:sesion?sesion.nombre:"",cajas}];
+    try{await patch("guias",id,{impresiones:imp})}catch(x){}
+    await guImprimir(g,cajas);
+  };
+}
+function guEditar(){
+  if(!yo("ajustes"))return;const sh=$("#sheet");let L=JSON.parse(JSON.stringify(guLista()));
+  const fila=(x,i)=>`<div class="gu-ed" data-i="${i}"><input data-k="nombre" value="${esc(x.nombre||"")}" placeholder="Nombre" aria-label="Nombre">
+    ${x.suc&&x.suc.length?`<div class="note" style="grid-column:2/-1">Sucursales: ${x.suc.map((s,j)=>`<span class="gu-es"><input data-s="${j}" data-k="n" value="${esc(s.n)}" aria-label="Sucursal"><input data-s="${j}" data-k="dir" value="${esc(s.dir||"")}" placeholder="Dirección" aria-label="Dirección"><input data-s="${j}" data-k="trans" value="${esc(s.trans||"")}" placeholder="Transporte" aria-label="Transporte"><input data-s="${j}" data-k="tel" value="${esc(s.tel||"")}" placeholder="Teléfono" aria-label="Teléfono"></span>`).join("")}</div>`
+    :`<input data-k="dir" value="${esc(x.dir||"")}" placeholder="Dirección" aria-label="Dirección"><input data-k="trans" value="${esc(x.trans||"")}" placeholder="Transporte" aria-label="Transporte"><input data-k="tel" value="${esc(x.tel||"")}" placeholder="Teléfono" aria-label="Teléfono">`}
+    <input data-k="cods" value="${esc((x.cods||[]).join(", "))}" placeholder="N.º de cliente en Interakzion (P181, 716…)" aria-label="Números de cliente" title="Números de cliente en Interakzion: P para Perfumería (P181), solo el número para Bodega (716)">
+    <button type="button" class="linkbtn" data-gu-del="${i}" style="color:var(--bad)">Quitar</button></div>`;
+  const pinta=()=>{sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Clientes de encomienda" style="max-width:1100px;width:96vw;max-height:94vh;overflow:auto">
+    <div><div class="eyebrow">Guías de Encomienda</div><h3 style="font-size:22px">Clientes de encomienda</h3><div class="note">Nombre · dirección · transporte · teléfono · número(s) de cliente en Interakzion para revisar la proforma (P para Perfumería, solo el número para Bodega; si se deja vacío, no se revisa).</div></div>
+    <div class="gu-eds">${L.map(fila).join("")}</div>
+    <div class="actions"><button type="button" class="btn" data-gu-add>+ Agregar cliente</button><span style="flex:1"></span><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-gu-save>Guardar lista</button></div></div>`};
+  const leer=()=>{sh.querySelectorAll(".gu-ed").forEach(r=>{const x=L[+r.dataset.i];r.querySelectorAll("input[data-k]").forEach(inp=>{const k=inp.dataset.k,v=inp.value.trim();
+    if(inp.dataset.s!==undefined){x.suc[+inp.dataset.s][k]=k==="n"?v.toUpperCase():v}else if(k==="cods")x.cods=v.split(/[\s,;]+/).map(z=>z.toUpperCase().replace(/^P0+/,"P").replace(/^0+/,"")).filter(Boolean);else x[k]=k==="nombre"?v.toUpperCase():v})})};
+  pinta();sh.hidden=false;
+  sh.onclick=async ev=>{let b;
+    if(ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    if(ev.target.closest("[data-gu-add]")){leer();L.push({id:"c"+Date.now().toString(36),nombre:"",dir:"",trans:"",tel:"",cods:[]});pinta();const ins=sh.querySelectorAll('.gu-ed input[data-k="nombre"]');ins[ins.length-1].focus();return}
+    if((b=ev.target.closest("[data-gu-del]"))){leer();const x=L[+b.dataset.guDel];if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Quitar "+(x.nombre||"este")+"? Toque otra vez";return}L.splice(+b.dataset.guDel,1);pinta();return}
+    if(ev.target.closest("[data-gu-save]")){leer();L=L.filter(x=>x.nombre);
+      try{await api([{op:"set",col:"config",id:"encomiendas",data:{lista:L,ts:Date.now(),por:sesion?sesion.nombre:""}}]);S.encom=L;sh.hidden=true;sh.onclick=null;toast("Lista de clientes de encomienda guardada");renderGuias();refrescar()}catch(x){fail(x)}}
+  };
+}
+document.addEventListener("input",e=>{
+  if(e.target.id==="gu-q"){const s=$("#gu-sug");if(s)s.innerHTML=guSugHtml()}
+  else if(e.target.id==="gu-hq"){GU.hq=e.target.value;const h=$("#gu-hl");if(h)h.innerHTML=guHistHtml()}
+  else if(e.target.id==="gu-prof"||e.target.id==="gu-cajas"){const er=$("#gu-err");if(er)er.textContent=""}
+});
+document.addEventListener("keydown",e=>{
+  if(e.target.id==="gu-q"&&e.key==="Enter"){e.preventDefault();const b=$("#gu-sug [data-gu-sel]");if(b)b.click()}
+  if((e.target.id==="gu-prof")&&e.key==="Enter"){e.preventDefault();$("#gu-cajas").focus()}
+  if((e.target.id==="gu-cajas")&&e.key==="Enter"){e.preventDefault();guNueva()}
+});
+document.addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-gu-sel]"))){GU.sel=b.dataset.guSel;GU.suc="";renderGuias();const it=guItem(GU.sel);if(!(it&&it.suc&&it.suc.length)){const p=$("#gu-prof");if(p)p.focus()}return}
+  if((b=e.target.closest("[data-gu-suc]"))){GU.suc=b.dataset.guSuc;renderGuias();const p=$("#gu-prof");if(p)p.focus();return}
+  if(e.target.closest("[data-gu-otro]")){GU.sel=null;GU.suc="";renderGuias();const q=$("#gu-q");if(q){q.value="";q.focus()}return}
+  if(e.target.closest("#gu-imp")){guNueva();return}
+  if((b=e.target.closest("[data-gu-re]"))){guReimprimir(b.dataset.guRe);return}
+  if(e.target.closest("[data-gu-edit]")){guEditar();return}
+});
+
 async function csAbrir(k){
   const x=iaDe(k);if(!x)return;const sh=$("#sheet"),[et,ec]=csEstado(x);
   const pinta=()=>{
@@ -5407,7 +5601,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
@@ -10638,7 +10832,7 @@ async function refrescar0(){
     if(!j.igual){
       rev=j.rev;
       const wrap=o=>{const m={};for(const k in (o||{}))m[k]={id:k,...o[k]};return m};
-      S.aprob=wrap(j.aprob);S.panel=wrap(j.panel);S.clientes=wrap(j.clientes);S.ordenes=wrap(j.ordenes);S.cierres=wrap(j.cierres);S.alistadores=wrap(j.alistadores);S.usuarios=wrap(j.usuarios);S.etiquetas=wrap(j.etiquetas);S.cxc=wrap(j.cxc);S.tareas=wrap(j.tareas);S.talonarios=wrap(j.talonarios);S.devgar=wrap(j.devgar);S.alistos=wrap(j.alistos);
+      S.aprob=wrap(j.aprob);S.panel=wrap(j.panel);S.clientes=wrap(j.clientes);S.ordenes=wrap(j.ordenes);S.cierres=wrap(j.cierres);S.alistadores=wrap(j.alistadores);S.usuarios=wrap(j.usuarios);S.etiquetas=wrap(j.etiquetas);S.cxc=wrap(j.cxc);S.tareas=wrap(j.tareas);S.talonarios=wrap(j.talonarios);S.devgar=wrap(j.devgar);S.alistos=wrap(j.alistos);S.guias=wrap(j.guias);S.encom=(j.config&&j.config.encomiendas&&Array.isArray(j.config.encomiendas.lista))?j.config.encomiendas.lista:[];
       const cr=j.config&&j.config.rutas;if(cr&&Array.isArray(cr.rutas)&&cr.rutas.length)S.rutas=conBodega(cr.rutas);
       rutasRevisado=!!(cr&&cr.revisado);opcionesGuardadas=!!(j.config&&j.config.opciones);
       S.opciones={etiquetaModo:"orden",...((j.config&&j.config.opciones)||{})};
