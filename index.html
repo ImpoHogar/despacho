@@ -990,6 +990,7 @@ body.tablet .note{font-size:16px}
       <button class="tab" role="tab" data-tab="chequeo" id="t-chequeo">Chequeo</button>
       <button class="tab" role="tab" data-tab="alisto" id="t-alisto">Panel de pedidos</button>
       <button class="tab" role="tab" data-tab="inventario" id="t-inventario">Inventario</button>
+      <button class="tab" role="tab" data-tab="mispedidos" id="t-mispedidos">Mis pedidos</button>
       <button class="tab" role="tab" data-tab="recuperacion" id="t-recuperacion">Ventas</button>
       <button class="tab" role="tab" data-tab="aprobar" id="t-aprobar">Ventas</button>
       <button class="tab" role="tab" data-tab="consulta" id="t-consulta">Consulta de proformas</button>
@@ -1047,6 +1048,7 @@ body.tablet .note{font-size:16px}
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="guias" hidden><div id="gu"></div></section>
+  <section data-view="mispedidos" hidden><div id="mp"></div></section>
   <section data-view="consulta" hidden>
     <div class="cs-cab">
       <form id="cs-form" class="cs-busca" autocomplete="off" role="search">
@@ -1648,15 +1650,15 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
-  {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},
+  {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},{g:"Aprobaciones",k:"mispedidos",t:"Mis pedidos (estado de sus clientes)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
   {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
-const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV"],ventasBodega:["ventasB"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"),ninguno:[]};
+const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV","mispedidos"],ventasBodega:["ventasB","mispedidos"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"),ninguno:[]};
 const ROL_A_PERM={jefe:PLANTILLAS.admin,facturacion:["registrar","devoluciones","facturar"],ventas:["rutas","aprobarV"],contabilidad:["rutas","aprobarC","liquidar"]};
 const permDeLista=l=>Object.fromEntries(PERMISOS.map(x=>[x.k,l.includes(x.k)]));
 function permisosDe(p){if(!p)return {};if(p.permisos)return p.permisos;return permDeLista(p._src==="alistadores"?PLANTILLAS.alistador:(ROL_A_PERM[p.rol]||[]))}
@@ -1665,11 +1667,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={mispedidos:["mispedidos","totalProf"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>gas?gasPermitido(t):localPermitido(t);
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","mispedidos","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -2068,6 +2070,7 @@ function render(){
   if(tab==="reportes")actualizarReportes(false);
   if(tab==="consulta")renderConsulta();
   if(tab==="guias")renderGuias();
+  if(tab==="mispedidos")renderMisPedidos();
   if(tab==="hoy")renderTablero();
   if(tab==="gps")renderGps();
   revisarTareas();
@@ -2455,6 +2458,102 @@ function csBuscar(){
   return l.filter(x=>{const h=norm((x.nm||"")+" "+(x.sn||"")+" "+(x.c||""));return t.every(w=>h.includes(w))})
     .sort((a,b)=>(String(b.f)+String(b.h)).localeCompare(String(a.f)+String(a.h))).slice(0,40);
 }
+/* ---- Mis pedidos (Ventas): el estado de las proformas de SUS clientes, por ruta, tipo semáforo (Luis, 23 dic 2026) ---- */
+const MP={d:null,t:0,carg:false,err:"",sec:"proc",est:"",q:"",ver:""};
+const MP_EST={pro:["Proformado","#e03131"],ali:["En alisto","#f76707"],che:["Chequeo","#f76707"],lis:["Listo","#f59f00"],bod:["En bodega","#f59f00"],fac:["Facturado","#74b816"],rut:["En ruta","#1c7ed6"],no:["⚠ No entregado","#a61e4d"],ent:["Entregado","#2f9e44"],ret:["Retirado en bodega","#2f9e44"],fsc:["Facturado · sin confirmar entrega","#2f9e44"]};
+const MP_ORD=["pro","ali","che","lis","bod","fac","rut","no"];
+const mpCap=s=>String(s||"").toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
+const mpF=(f,h)=>f?f.slice(6,8)+"/"+f.slice(4,6)+(h?" "+String(h).slice(0,5):""):"";
+function mpDetalle(x){const a=x.al||[];switch(x.k){
+  case"ent":return "Entregado "+fmtHora(x.ent.ts)+(x.ent.rec?" · recibió "+x.ent.rec:"")+" · "+x.ent.rut;
+  case"ret":return "Retiraron en bodega "+fmtHora(x.fin);
+  case"fsc":return "Factura "+x.fa+" · el chofer no ha confirmado la entrega";
+  case"no":return "No entregado"+(x.ent.mot?" · "+x.ent.mot:"")+" · "+x.ent.rut;
+  case"rut":return "Va con "+x.ent.rut+(x.fa?" · factura "+x.fa:"");
+  case"bod":return "Registrado · ubicación "+(x.o&&x.o.ub||"?")+(a[0]?" · alistó "+mpCap(a[0]):"");
+  case"lis":return "Listo, falta registrar"+(a[0]?" · alistó "+mpCap(a[0]):"");
+  case"fac":return "Factura "+x.fa+(x.o&&x.o.ub?" · "+x.o.ub:"");
+  case"ali":return x.un||a[0]?"Alistando: "+mpCap(x.un||a[0]):"Alistando";
+  case"che":return "Chequeando"+(a[1]?": "+mpCap(a[1]):a[0]?" · alistó "+mpCap(a[0]):"");
+  default:return "Proformada "+mpF(x.f,x.h)}}
+async function mpCargar(forzar){
+  if(!gas||MP.carg)return;if(!forzar&&MP.d&&Date.now()-MP.t<60000)return;
+  MP.carg=true;try{const r=await gcall("apiMisPedidos",gasToken,gasActor,MP.ver||null);if(!r||r.ok===false)throw r;MP.d=r;MP.t=Date.now();MP.err=""}
+  catch(x){MP.err=(x&&x.error)==="SIN_PERMISO"?"No tiene permiso para Mis pedidos.":"No se pudo leer. Intente de nuevo en un momento."}
+  MP.carg=false;if(tab==="mispedidos")renderMisPedidos()}
+function mpBusca(x,q){if(!q)return true;q=norm(q);const n=q.replace(/\D/g,"");
+  return norm(x.nm).includes(q)||(n&&(String(x.n)===n||String(x.ct||"")===n||String(x.fa||"")===n))}
+function mpCard(x){const [t,c]=MP_EST[x.k];
+  return `<div class="card" style="--c:${c};cursor:pointer" role="button" tabindex="0" data-mp="${esc(x.d+"|"+x.n)}">
+    <div style="display:flex;justify-content:space-between;gap:6px;align-items:start"><span class="name">${esc(x.nm)}${x.sn?` <span class="note">· ${esc(x.sn)}</span>`:""}</span><span class="iaest" style="color:${c};border-color:${c};white-space:nowrap">${esc(t)}</span></div>
+    <div class="sub"><span class="mono">${x.d} ${esc(x.n)}</span><span>${colon(x.mo)}</span>${x.cj?`<span>${x.cj} caja${x.cj==1?"":"s"}</span>`:""}</div>
+    <div class="sub" style="color:${c};font-weight:700">${esc(mpDetalle(x))}</div></div>`}
+function renderMisPedidos(){
+  const box=$("#mp");if(!box)return;
+  if(!gas){box.innerHTML=`<div class="panel note">Mis pedidos funciona en la versión en línea.</div>`;return}
+  mpCargar(false);
+  const D=MP.d;
+  if(!D){box.innerHTML=`<div class="panel note">${MP.err?esc(MP.err):"Leyendo sus pedidos…"}</div>`;return}
+  const L=D.p||[],q=MP.q.trim();
+  const proc=L.filter(x=>!x.hecho),ent=L.filter(x=>x.hecho);
+  const titulo=D.quien?D.quien.nombre:"Todos los vendedores";
+  const dep=D.quien?(D.quien.P&&D.quien.B?"Perfumería y Bodega":D.quien.P?"Perfumería":"Bodega"):"Perfumería y Bodega";
+  const sel=D.vendedores?`<label class="note" style="font-weight:700" for="mp-ver">Ver como:</label><select id="mp-ver" style="font-size:15px;padding:8px"><option value="">Todos los vendedores</option>${D.vendedores.map(v=>`<option value="${esc(v.id)}" ${v.id===MP.ver?"selected":""}>${esc(v.nombre)} (${v.dep==="PB"?"P y B":v.dep==="P"?"Perfumería":"Bodega"})</option>`).join("")}</select>`:"";
+  const cab=`<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:end">
+    <div><div class="eyebrow">Ventas · ${esc(dep)}</div><h2 style="font-size:30px">Mis pedidos — ${esc(titulo)}</h2>
+    <div class="note">Solo los clientes que ${D.quien?"tiene":"tienen"} asignados en Interakzion · se actualiza cada minuto${D.ts?" · Interakzion "+fmtHora(D.ts):""}</div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${sel}<input id="mp-q" value="${esc(MP.q)}" placeholder="Proforma, cotización, factura o cliente" style="min-width:250px;font-size:15px;padding:8px" autocomplete="off"></div></div>
+    <div class="al-filtro" style="margin:12px 0 0"><button type="button" class="chip" style="--c:var(--ink)" data-mp-sec="proc" aria-pressed="${MP.sec==="proc"}">🚚 En proceso <b>${proc.length}</b></button><button type="button" class="chip" style="--c:#2f9e44" data-mp-sec="ent" aria-pressed="${MP.sec==="ent"}">✅ Entregados · 7 días <b>${ent.length}</b></button></div>`;
+  let cuerpo="";
+  if(MP.sec==="proc"){
+    const cnt=k=>proc.filter(x=>x.k===k).length;
+    const chips=`<div class="al-filtro"><span class="note" style="font-weight:700">Estado:</span><button type="button" class="chip" style="--c:var(--ink)" data-mp-est="" aria-pressed="${!MP.est}">Todos <b>${proc.length}</b></button>${MP_ORD.map(k=>`<button type="button" class="chip" style="--c:${MP_EST[k][1]}" data-mp-est="${k}" aria-pressed="${MP.est===k}">${MP_EST[k][0]} <b>${cnt(k)}</b></button>`).join("")}</div>`;
+    const vis=proc.filter(x=>(!MP.est||x.k===MP.est)&&mpBusca(x,q));
+    const ruts=D.rutas||[],ids=new Set(ruts.map(r=>r.id)),g={};vis.forEach(x=>{const r=ids.has(x.ruta)?x.ruta:"_";(g[r]=g[r]||[]).push(x)});
+    const cols=[...ruts.map(r=>r.id),"_"].filter(r=>g[r]).map(r=>{const R=ruts.find(y=>y.id===r),Lr=g[r].sort((a,b)=>MP_ORD.indexOf(a.k)-MP_ORD.indexOf(b.k)||String(a.nm).localeCompare(b.nm));
+      const sale=R&&R.s&&R.s.dias?(R.s.dias.length===5?"L a V":R.s.dias.map(d=>["D","L","K","M","J","V","S"][d]).join(" "))+" · "+R.s.h:R&&R.t==="bodega"?"Retiran en bodega":"Sin día fijo";
+      return `<div class="col" style="--c:${r==="_"?"var(--r0)":rutaColor(r)}"><div class="colhead"><h3>${esc(R?R.n:"Sin ruta")} <span class="badge">${Lr.length}</span></h3><div class="meta"><span>Sale ${esc(sale)}</span></div></div><div class="cards">${Lr.map(mpCard).join("")}</div></div>`}).join("");
+    cuerpo=chips+(cols?`<div class="board">${cols}</div>`:`<div class="panel empty">${q||MP.est?"Nada coincide con el filtro.":"No hay pedidos en proceso."}</div>`);
+  }else{
+    const vis=ent.filter(x=>mpBusca(x,q)).sort((a,b)=>(b.fin||0)-(a.fin||0));const dias={};
+    vis.forEach(x=>{let k=new Date(x.fin||0).toLocaleDateString("es-CR",{weekday:"long",day:"numeric",month:"long"});k=k.charAt(0).toUpperCase()+k.slice(1);(dias[k]=dias[k]||[]).push(x)});
+    cuerpo=Object.keys(dias).length?Object.entries(dias).map(([dia,xs])=>`<div class="panel" style="display:grid;gap:0;padding:12px 16px"><h3 style="font-size:18px;margin-bottom:6px">${esc(dia)} <span class="badge">${xs.length}</span></h3>
+      ${xs.map(x=>{const [t,c]=MP_EST[x.k];return `<div role="button" tabindex="0" data-mp="${esc(x.d+"|"+x.n)}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0 9px 10px;border-top:1px solid var(--line);border-left:4px solid ${c};cursor:pointer">
+        <div><b>${esc(x.nm)}</b>${x.sn?` <span class="note">· ${esc(x.sn)}</span>`:""}<div class="note"><span class="mono">${x.d} ${esc(x.n)}</span>${x.fa?" · factura "+esc(x.fa):""} · ${colon(x.mo)}</div></div>
+        <div style="text-align:right"><span class="iaest" style="color:${c};border-color:${c}">${esc(t)}</span><div class="note" style="color:${c};font-weight:700">${esc(mpDetalle(x))}</div></div></div>`}).join("")}</div>`).join(""):`<div class="panel empty">${q?"Nada coincide con la búsqueda.":"No hay pedidos entregados en los últimos 7 días."}</div>`;
+  }
+  const ae=document.activeElement,foco=ae&&ae.id==="mp-q",pos=foco?ae.selectionStart:0;
+  box.innerHTML=`<div style="display:grid;gap:12px">${cab}${cuerpo}</div>`;
+  if(foco){const i=$("#mp-q");if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function mpAbrir(k){const x=((MP.d&&MP.d.p)||[]).find(y=>y.d+"|"+y.n===k);if(!x)return;const [t,c]=MP_EST[x.k],a=x.al||[],o=x.o||{},e=x.ent;
+  const paso=(ok,tx,ts,extra)=>`<div style="display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line);${ok?"":"opacity:.45"}"><span>${ok?"✔":"○"}</span><div><b>${esc(tx)}</b>${extra?`<div class="note">${esc(extra)}</div>`:""}</div><span class="note">${ts?esc(fmtFecha(ts)):""}</span></div>`;
+  const fac=!!x.fa,ini=a[2]||0,finA=a[3]||0,cIni=a[4]||0,cFin=a[5]||0;
+  const pasos=[paso(true,"Proformada",0,mpF(x.f,x.h)+(x.ct?" · cotización "+x.ct:"")),
+    paso(!!(ini||finA||["ali","che","lis","bod"].includes(x.k)||fac),"Alisto",finA||ini,a[0]?mpCap(a[0]):x.un?mpCap(x.un):""),
+    paso(!!(cFin||["lis","bod"].includes(x.k)||fac),"Chequeo",cFin||cIni,a[1]?mpCap(a[1]):""),
+    paso(!!(o.rec||x.k==="bod"),"Registrado en despacho",o.rec,o.ub?"Ubicación "+o.ub+(o.b?" · "+o.b+" caja"+(o.b==1?"":"s"):""):""),
+    paso(fac,"Facturado",o.ft,x.fa?"Factura "+x.fa:""),
+    paso(!!e,"Salió en ruta",e&&e.sal,e?(e.ruta||"")+" · chofer "+e.rut:""),
+    paso(["ent","ret"].includes(x.k),x.k==="ret"?"Retirado en bodega":x.k==="no"?"No entregado":"Entregado",x.fin,e&&e.est==="no_entregado"?(e.mot||""):e&&e.rec?"Recibió "+e.rec:x.k==="fsc"?"Sin confirmación del chofer":"")];
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Proforma ${esc(x.n)}" style="max-width:560px">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><div class="eyebrow">${x.d==="P"?"Perfumería":"Bodega"} · proforma ${esc(x.n)}</div><h3 style="font-size:24px">${esc(x.nm)}${x.sn?" · "+esc(x.sn):""}</h3></div><span class="iaest" style="color:${c};border-color:${c};font-size:12px">${esc(t)}</span></div>
+    <div class="note" style="font-size:15px"><b>${colon(x.mo)}</b>${x.nl?` · ${x.nl} línea${x.nl==1?"":"s"} · ${x.nu} unidad${x.nu==1?"":"es"}`:""}${x.cj?` · ${x.cj} caja${x.cj==1?"":"s"}`:""}${x.dueno?" · vendedor "+esc(x.dueno):""}</div>
+    ${x.msj?`<div class="card-v"><b>💬 Interakzion:</b> ${esc(x.msj)}</div>`:""}
+    <div style="color:${c};font-weight:700">${esc(mpDetalle(x))}</div>
+    <div>${pasos.join("")}</div>
+    <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
+  sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]"))sh.hidden=true}}
+document.addEventListener("click",e=>{const v=$("#mp");if(!v||!v.contains(e.target))return;let b;
+  if((b=e.target.closest("[data-mp-sec]"))){MP.sec=b.dataset.mpSec;renderMisPedidos();return}
+  if((b=e.target.closest("[data-mp-est]"))){MP.est=b.dataset.mpEst;renderMisPedidos();return}
+  if((b=e.target.closest("[data-mp]"))){mpAbrir(b.dataset.mp);return}});
+document.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const b=e.target.closest&&e.target.closest("#mp [data-mp]");if(b){e.preventDefault();mpAbrir(b.dataset.mp)}});
+document.addEventListener("input",e=>{if(e.target.id==="mp-q"){MP.q=e.target.value;renderMisPedidos()}});
+document.addEventListener("change",e=>{if(e.target.id==="mp-ver"){MP.ver=e.target.value;MP.d=null;MP.est="";renderMisPedidos();mpCargar(true)}});
+setInterval(()=>{if(tab==="mispedidos")mpCargar(true)},60000);
+
 function renderConsulta(){
   const res=$("#cs-res");if(!res)return;
   if(gas)iaRefrescar();
@@ -5627,7 +5726,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={mispedidos:["mispedidos"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
