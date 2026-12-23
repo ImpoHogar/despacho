@@ -7244,7 +7244,18 @@ async function gpsGuardarBodega(i){const p=(gpsRec&&gpsRec.paradas||[])[i];if(!p
 async function gpsCargarDia(){
   const side=$("#gps-side");if(!side)return;gpsFecha=gpsFecha||gpsHoyTxt();
   side.innerHTML=`<div class="gps-tools"><input type="date" id="gps-fd" value="${esc(gpsFecha)}" max="${gpsHoyTxt()}" aria-label="Día"><button type="button" class="btn small" id="gps-dia-ir">Ver</button></div><div id="gps-dia-out"><div class="note">Calculando el día de cada carro… tarda unos segundos.</div></div>`;
-  try{gpsDiaR=await gpsLlamar("apiGpsDia",gpsFecha);gpsDibujarDia()}catch(e){const o=$("#gps-dia-out");if(o)o.innerHTML=`<div class="err">${esc(e.txt||e.message)}</div>`}}
+  try{
+    if(gpsDemo())gpsDiaR=await gpsLlamar("apiGpsDia",gpsFecha);
+    else{   // carro por carro (3 a la vez): todos juntos pasan de las consultas a ProTrack que caben en una sola llamada
+      if(!gpsUnidades().length)gpsVivo=await gpsLlamar("apiGpsVivo");
+      const us=gpsUnidades(),f=gpsFecha,res=new Array(us.length);let i=0,err=null,hechos=0;
+      const trab=async()=>{while(i<us.length){const k=i++;try{res[k]=(await gpsLlamar("apiGpsDiaCarro",f,us[k].imei)).unidad}catch(x){err=err||x;res[k]=null}
+        hechos++;const o=$("#gps-dia-out");if(o&&f===gpsFecha&&hechos<us.length)o.innerHTML=`<div class="note">Calculando el día de cada carro… ${hechos} de ${us.length}</div>`}};
+      await Promise.all([trab(),trab(),trab()]);
+      if(f!==gpsFecha)return;
+      const ok=res.filter(Boolean);if(!ok.length&&err)throw err;
+      gpsDiaR={ok:true,fecha:f,unidades:ok}}
+    gpsDibujarDia()}catch(e){const o=$("#gps-dia-out");if(o)o.innerHTML=`<div class="err">${esc(e.txt||e.message)}</div>`}}
 function gpsDibujarDia(){
   const o=$("#gps-dia-out");if(!o||!gpsDiaR)return;const us=gpsDiaR.unidades||[],f=gpsDiaR.fecha||gpsFecha;
   const tot=us.reduce((a,u)=>({km:a.km+(u.km||0),p:a.p+(u.nParadas||0),x:a.x+(u.excesos||0),s:a.s+(u.salida?1:0)}),{km:0,p:0,x:0,s:0});
