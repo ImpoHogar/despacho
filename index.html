@@ -771,7 +771,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-v{font-size:12.5px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(37,99,235,.08);border-left:3px solid #2563eb}
 .card-c{font-size:12px;margin-top:3px;color:var(--muted)}.card-c.ok{color:var(--ok)}.card-c.ret{color:var(--bad);font-weight:700}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
-.al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}
+.al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}.al-filtro .al-fsep{width:1px;align-self:stretch;min-height:26px;background:var(--line,#ccc);margin:0 6px}
 .al-chip{position:relative;max-width:100%;box-sizing:border-box;flex-wrap:wrap}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
 .al-cli{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px;min-width:0}
 .al-cli-h{position:relative;width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;font:700 15px/1.2 system-ui;color:var(--ink);background:transparent;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;box-sizing:border-box}
@@ -2391,6 +2391,7 @@ function alPrioHtml(i,ahora){
   return `<article class="al-card prio" style="grid-column:1/-1"><div class="al-hd"><div><h3>Prioridad de Ventas</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge prio">${esc(i.badge)}</span></div><div class="al-pris">${i.pf.map(fila).join("")}</div></article>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alf]");if(!b)return;try{localStorage.setItem("despacho.alisto.filtro",b.dataset.alf)}catch(x){}renderAlisto()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ald]");if(!b)return;try{localStorage.setItem("despacho.alisto.depto",b.dataset.ald)}catch(x){}renderAlisto()});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-al-visto]");if(!b)return;b.disabled=true;
   try{const r=await gcall("apiAlistoVisto",gasToken,b.dataset.alVisto,gasActor);if(!r||r.ok===false)throw r;const k=b.dataset.alVisto;if(S.aprob&&S.aprob[k])S.aprob[k].visto=r.visto;toast("Listo: el vendedor ve que usted ya lo vio");renderAlisto();refrescar()}
   catch(x){b.disabled=false;fail(x)}});
@@ -3568,6 +3569,12 @@ function renderAlisto(){
       i.cls=p.falta===min?"rojo":p.k===0?"amar":"gris";i.badge=p.falta===min?"Alistar ya":p.k===0?"Hoy más tarde":p.k===1?"Mañana":AL_DN[p.d];
       i.txt="Sale "+(p.k===0?"hoy "+alHM(h)+" · en "+(hr?hr+" h ":"")+mn+" min":(p.k===1?"mañana ":AL_DN[p.d]+" ")+alHM(h))+(p.sab?" · sábado: solo si sale":"");i.ord=p.falta}});
   items.sort((a,b)=>a.ord-b.ord);
+  // Filtro por departamento: Todo / Perfumería / Bodega (Luis, 23 dic 2026); se combina con el de cuadros y se recuerda en esta pantalla
+  const nDepP=items.reduce((t,i)=>t+i.pf.filter(x=>x.d==="P").length,0),nDepB=items.reduce((t,i)=>t+i.pf.filter(x=>x.d!=="P").length,0);
+  let alD="";try{alD=localStorage.getItem("despacho.alisto.depto")||""}catch(e){}
+  if(alD!=="P"&&alD!=="B")alD="";
+  if(alD)items=items.map(i=>({...i,pf:i.pf.filter(x=>alD==="P"?x.d==="P":x.d!=="P")})).filter(i=>i.pf.length);
+  const alDepHtml=`<span class="al-fsep" aria-hidden="true"></span><button type="button" class="chip" style="--c:var(--ink)" data-ald="" aria-pressed="${!alD}">Todo</button><button type="button" class="chip" style="--c:#c2255c" data-ald="P" aria-pressed="${alD==="P"}">🧴 Perfumería <b>${nDepP}</b></button><button type="button" class="chip" style="--c:#1c7ed6" data-ald="B" aria-pressed="${alD==="B"}">📦 Bodega <b>${nDepB}</b></button>`;
   // Filtro: ver todos los cuadros o uno solo (se recuerda en esta pantalla)
   const alNom=i=>i.prioridad?"Prioridad de Ventas":i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta";
   let alF="";try{alF=localStorage.getItem("despacho.alisto.filtro")||""}catch(e){}
@@ -3575,13 +3582,13 @@ function renderAlisto(){
   // «Solo atrasados»: los pedidos con más de 3 días hábiles sin alistar (los del cuadrito rojo), en su cuadro de ruta
   const esAtr=x=>(x.hab||0)>3,nAtr=items.reduce((t,i)=>t+i.pf.filter(esAtr).length,0);
   const fb=$("#al-filtro");
-  if(fb)fb.innerHTML=items.length>1||nAtr?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button><button type="button" class="chip" style="--c:var(--bad)" data-alf="_atr" aria-pressed="${alF==="_atr"}">⏰ Solo atrasados <b>${nAtr}</b></button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join(""):"";
+  if(fb)fb.innerHTML=items.length>1||nAtr||nDepP||nDepB?`<span class="note" style="font-weight:700">Ver:</span><button type="button" class="chip" style="--c:var(--ink)" data-alf="" aria-pressed="${!alF}">Todos los cuadros</button><button type="button" class="chip" style="--c:var(--bad)" data-alf="_atr" aria-pressed="${alF==="_atr"}">⏰ Solo atrasados <b>${nAtr}</b></button>`+items.map(i=>`<button type="button" class="chip" style="--c:${i.prioridad?"#7048e8":i.cls==="rojo"?"var(--bad)":i.cls==="amarillo"?"#f59f00":"var(--ink)"}" data-alf="${esc(i.k)}" aria-pressed="${alF===i.k}">${esc(alNom(i))} <b>${i.pf.length}</b></button>`).join("")+alDepHtml:"";
   if(alF==="_atr")items=items.map(i=>({...i,pf:i.pf.filter(esAtr)})).filter(i=>i.pf.length);
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
     ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" role="button" tabindex="0" data-al-info="${esc(alKey(x))}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
-    :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados: todo está al día.":"No hay proformas en «Proformado» en este momento."}</div>`;
+    :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados"+(alD?(alD==="P"?" de Perfumería":" de Bodega"):"")+": todo está al día.":alD?"No hay pedidos de "+(alD==="P"?"Perfumería":"Bodega")+" en este momento.":"No hay proformas en «Proformado» en este momento."}</div>`;
   alMultiPintar();alTotalPintar();
   const sab=$("#al-sab"),hoy=new Date(ahora);
   if(hoy.getDay()===6){const rs=S.rutas.filter(r=>r.sale&&r.sale.sab),ns=alNoSale();
