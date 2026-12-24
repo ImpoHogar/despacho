@@ -826,6 +826,21 @@ body.msj-on{overflow:hidden}
 .msj-n{color:#555;font-size:15px;margin:6px 0}
 .msj-ok{width:100%;margin-top:12px;font-size:24px;padding:18px;border-radius:14px}
 .msj-ok:disabled{opacity:.55}
+.alt-foto{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:8px;border-radius:9px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:18px;line-height:1;padding:5px 8px;cursor:pointer;min-height:34px}
+.alt-foto.si{background:#2563eb;border-color:#1d4ed8;box-shadow:0 2px 6px rgba(37,99,235,.35)}
+.alt-foto.no{border-color:#cbd5e1;background:#f8fafc;color:#64748b;filter:grayscale(1)}
+.alt-foto.no small{font-size:11px;font-weight:700;filter:none}
+.alt-foto.esp{border-color:transparent;background:transparent;opacity:.25;cursor:default}
+#foto-ov{position:fixed;inset:0;z-index:2147482000;background:rgba(0,0,0,.92);display:flex;flex-direction:column;color:#fff}
+#foto-ov[hidden]{display:none}
+.foto-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px}
+.foto-top b{display:block;font-size:20px}.foto-top .mono{font-size:14px;opacity:.75;margin-right:10px}.foto-pr{font-size:13px;background:#334155;border-radius:999px;padding:3px 10px}
+.foto-x{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#fff;color:#111;font-size:24px;font-weight:800;cursor:pointer}
+.foto-zona{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px;touch-action:pan-x pan-y pinch-zoom}
+.foto-zona img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:12px;cursor:zoom-in}
+.foto-zona.z{display:block}.foto-zona.z img{max-width:none;max-height:none;width:220%;cursor:zoom-out}
+.foto-pie{text-align:center;font-size:14px;opacity:.7;padding:10px}
+.foto-err{background:#fff;color:#111;border-radius:12px;padding:20px;font-size:18px}
 .al-asig-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 input[data-pin]{-webkit-text-security:disc;text-security:disc}
 #al-multi{margin:6px 0}
@@ -1528,7 +1543,7 @@ const ERR_TXT={YA_ASIGNADO:"Mientras tanto otra persona asignó esa proforma: re
   FALTA_NOTA:"Explique la diferencia antes de cerrar",FALTA_MOTIVO:"Falta el motivo de una factura que no se entregó",CARGA_PENDIENTE:"Falta que el rutero cuente y cierre la carga",LOTE_GRANDE:"Son demasiados cambios juntos",
   FALTA_CLAVE:"falta la clave",DATOS:"Datos incompletos",FOTO_MAL:"La foto no se pudo leer",FOTO_GRANDE:"La foto es muy grande",YA_RECIBIDA:"Facturación ya la recibió: ya no se puede cambiar",
   NO_CONTADO:"Ese pedido es de crédito o ya está pagado: no hay que cobrarle",FALTA_FORMA:"Escoja cómo pagó: efectivo, tarjeta o SINPE",FALTA_RETIRA:"Anote el nombre de quien retira"};
-const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|MensajeVisto|Chequeo|Rechequeo)$/;
+const GAS_ESCRIBE=/^api(Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|MensajeVisto|FotoArticulo|Chequeo|Rechequeo)$/;
 function gcall(fn,...args){if(GAS_ESCRIBE.test(fn)){gasGen++;return gcall0(fn,...args).finally(()=>{gasGen++})}return gcall0(fn,...args)}
 function gcall0(fn,...args){return new Promise((ok,no)=>{google.script.run
   .withSuccessHandler(r=>{if(r&&r.ok===false&&r.error==="SESION"){gasSalir("Su sesión venció. Entre de nuevo.");no({code:"SESION"});return}ok(r)})
@@ -2940,6 +2955,75 @@ function msjMostrar(){
   };
 }
 document.addEventListener("keydown",e=>{if(MSJ.abierto&&e.key==="Escape"){e.preventDefault();e.stopPropagation()}},true);
+/* (Luis, 24 dic 2026) Foto de cada artículo en el alisto: 📷 azul abre la foto en grande; «Sin foto» deja tomarla con la tablet.
+   Las fotos salen de los catálogos (Perfumería y Nevada, por código de barras); las tomadas en la tablet quedan en la herramienta. */
+const FOTO_SB="https://wzntsmbnsiafebfojaww.supabase.co/rest/v1/",FOTO_KEY="sb_publishable_5eCDbAxlk-Q6nreXo0dhgQ_Gjq7pY0s",
+  FOTO_PERF="https://impohogar.github.io/Catalogo-Perfumer-a-Web/img/p",FOTO_PERF_V="20261026",FOTO_NEV="https://impohogar.github.io/catalogo-nevada-skalta-etc/img/productos/";
+const FOTO={m:{},cargando:new Set(),t:null};
+function fotoDe(cod){if(FOTO.m[cod])return FOTO.m[cod];const t=(S.fotosArt||{})[cod];if(t&&t.u)return t.u;return FOTO.m[cod]===null?null:undefined}
+async function fotosCargar(cods){
+  const f=[...new Set(cods.map(String))].filter(c=>c&&!(c in FOTO.m)&&!FOTO.cargando.has(c));if(!f.length)return;
+  f.forEach(c=>FOTO.cargando.add(c));
+  const h={apikey:FOTO_KEY,Authorization:"Bearer "+FOTO_KEY},q=encodeURIComponent("("+f.map(c=>'"'+c.replace(/"/g,"")+'"').join(",")+")");
+  try{
+    const [p,n]=await Promise.all([
+      fetch(FOTO_SB+"productos?select=code,id,img&img=is.true&eliminado_en=is.null&code=in."+q,{headers:h}).then(r=>r.ok?r.json():Promise.reject(r.status)),
+      FOTO_NEV?fetch(FOTO_SB+"nevada_productos?select=code,img&code=in."+q,{headers:h}).then(r=>r.ok?r.json():Promise.reject(r.status)):Promise.resolve([])]);
+    f.forEach(c=>{FOTO.m[c]=null});
+    (n||[]).forEach(x=>{if(x.img)FOTO.m[x.code]=/^https?:/.test(x.img)?x.img:FOTO_NEV+String(x.img).replace(/^\/+/,"")});
+    (p||[]).forEach(x=>{if(x.img)FOTO.m[x.code]=FOTO_PERF+x.id+".webp?v="+FOTO_PERF_V});
+  }catch(e){console.warn("fotos",e)}
+  finally{f.forEach(c=>FOTO.cargando.delete(c));if(tab==="alistar"){AL2.sig="";renderAlistar()}}
+}
+function fotoBtn(cod){
+  const u=fotoDe(cod);
+  if(u===undefined)return `<span class="alt-foto esp" aria-hidden="true">📷</span>`;
+  return u?`<button type="button" class="alt-foto si" data-alr-foto="${esc(cod)}" aria-label="Ver la foto del artículo">📷</button>`
+    :`<button type="button" class="alt-foto no" data-alr-foto="${esc(cod)}" aria-label="Este artículo no tiene foto: tomarle una">📷<small>Sin foto</small></button>`;
+}
+function fotoLinea(cod){const d=DET[AL2.sel];return ((d&&d.l)||[]).find(x=>String(x[0])===String(cod))||[cod,cod]}
+function fotoCerrar(){const o=document.getElementById("foto-ov");if(o){o.hidden=true;o.innerHTML=""}document.body.classList.remove("msj-on")}
+function fotoVer(cod){
+  const u=fotoDe(cod),l=fotoLinea(cod),t=(S.fotosArt||{})[cod],propia=!FOTO.m[cod]&&t;
+  let ov=document.getElementById("foto-ov");if(!ov){ov=document.createElement("div");ov.id="foto-ov";document.body.appendChild(ov)}
+  ov.innerHTML=`<div class="foto-top"><div><b>${esc(l[1]||cod)}</b><span class="mono">${esc(cod)}</span>${propia?`<span class="foto-pr">📷 foto tomada por ${esc(nomCorto(t.por||""))}</span>`:""}</div><button type="button" class="foto-x" data-foto-x aria-label="Cerrar">✕</button></div>
+    <div class="foto-zona" data-foto-zona><img src="${esc(u)}" alt="${esc(l[1]||cod)}" data-foto-img></div>
+    <div class="foto-pie">Toque la foto para acercar · toque afuera o ✕ para cerrar</div>`;
+  ov.hidden=false;document.body.classList.add("msj-on");
+  const img=ov.querySelector("[data-foto-img]"),zona=ov.querySelector("[data-foto-zona]");
+  img.onerror=()=>{zona.innerHTML=`<div class="foto-err">No se pudo cargar la foto. Revise el internet e intente de nuevo.</div>`};
+  ov.onclick=ev=>{
+    if(ev.target.closest("[data-foto-x]")||ev.target===ov||ev.target===zona&&!zona.classList.contains("z")){fotoCerrar();return}
+    if(ev.target===img){const r=img.getBoundingClientRect(),fx=(ev.clientX-r.left)/r.width,fy=(ev.clientY-r.top)/r.height;
+      zona.classList.toggle("z");if(zona.classList.contains("z"))requestAnimationFrame(()=>{zona.scrollLeft=fx*zona.scrollWidth-zona.clientWidth/2;zona.scrollTop=fy*zona.scrollHeight-zona.clientHeight/2})}
+  };
+}
+function fotoReducir(file){return new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=no;fr.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{
+  const M=1200,e=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*e);c.height=Math.round(im.height*e);
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.82))};im.src=fr.result};fr.readAsDataURL(file)})}
+function fotoTomar(cod){
+  const l=fotoLinea(cod),sh=$("#sheet");let dato=null;
+  const pintar=()=>{sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Tomar foto del artículo"><div><div class="eyebrow">Artículo sin foto</div><h3 style="font-size:22px">${esc(l[1]||cod)}</h3><div class="note mono">${esc(cod)}</div></div>
+    ${dato?`<img src="${dato}" alt="Foto tomada" style="width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:#f3f4f6">
+      <div class="note">¿Se ve bien el producto? De frente, con luz y sin otras cosas alrededor.</div>
+      <div class="actions"><button type="button" class="btn" data-foto-otra>Tomar otra</button><button type="button" class="btn primary" data-foto-usar>✓ Usar esta foto</button></div>`
+     :`<div class="note">Tómele una foto con la tablet: de frente, con buena luz y sin otras cosas alrededor. Desde ese momento le sale a todos los alistadores.</div>
+      <div class="actions"><button type="button" class="btn" data-x>Ahora no</button><button type="button" class="btn primary" data-foto-otra>📷 Tomar foto</button></div>`}
+    <div class="note" id="foto-res" aria-live="polite"></div><input type="file" accept="image/*" capture="environment" hidden data-foto-in></div>`};
+  pintar();sh.hidden=false;
+  sh.onchange=async ev=>{const inp=ev.target.closest("[data-foto-in]");if(!inp||!inp.files||!inp.files[0])return;
+    try{dato=await fotoReducir(inp.files[0]);pintar()}catch(e){toast("No se pudo leer la foto. Intente otra vez.")}};
+  sh.onclick=async ev=>{
+    if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=sh.onchange=null;return}
+    if(ev.target.closest("[data-foto-otra]")){sh.querySelector("[data-foto-in]").click();return}
+    const b=ev.target.closest("[data-foto-usar]");if(!b||!dato)return;
+    b.disabled=true;$("#foto-res").textContent="Guardando la foto…";
+    try{const r=await gcall("apiSubirFoto",gasToken,dato,"articulo_"+cod,gasActor);if(!r||r.ok===false||!r.url)throw alErr(r);
+      const r2=await gcall("apiFotoArticulo",gasToken,cod,r.url,l[1]||"",gasActor);if(!r2||r2.ok===false)throw alErr(r2);
+      S.fotosArt=S.fotosArt||{};S.fotosArt[cod]=r2.foto;sh.hidden=true;sh.onclick=sh.onchange=null;toast("Listo: la foto quedó guardada para todos");AL2.sig="";renderAlistar()}
+    catch(e){b.disabled=false;$("#foto-res").textContent="";fail(e)}
+  };
+}
 setInterval(()=>{if(!MSJ.abierto&&MSJ.cola.length)msjMostrar()},2000);
 function cliSuc(o){return String((o&&o.cliente)||"")+(o&&o.sucursal?" · "+o.sucursal:"")}
 function alNombreIA(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x.nm||"";return ""}
@@ -2989,7 +3073,7 @@ function alLineaHtml(l,m){
   const [cod,art,cant,up,otras]=l,est=m?(m.falta?"falta":"ok"):"";
   return `<div class="alt-r ${est}" data-alr-cod="${esc(cod)}" role="row">
     <div class="alt-c"><span class="alt-up${up?"":" sin"}">${up?esc(up):"Sin ubic."}</span></div>
-    <div class="alt-c alt-art"><b>${esc(art||cod)}</b><div class="alt-sub"><span class="mono">${esc(cod)}</span>${(otras||[]).length?` · <span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:""}</div></div>
+    <div class="alt-c alt-art">${fotoBtn(cod)}<b>${esc(art||cod)}</b><div class="alt-sub"><span class="mono">${esc(cod)}</span>${(otras||[]).length?` · <span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:""}</div></div>
     <div class="alt-c mono alt-cod">${esc(cod)}</div>
     <div class="alt-c alt-ot">${(otras||[]).length?`<span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:`<span class="alt-tm">—</span>`}</div>
     <div class="alt-c alt-q"><small>×</small>${fmtCant(cant)}</div>
@@ -3017,7 +3101,8 @@ function renderAlistar(){
     setTimeout(()=>{if(tab==="alistar"&&AL2.sel===k)detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})},30000)}return}
   const marcas=alMarcas(k),lineas=d.l.slice().sort((x,y)=>ubicOrd(x[3],y[3])||String(x[1]).localeCompare(String(y[1])));
   const hechas=lineas.filter(x=>marcas[x[0]]).length,falt=lineas.filter(x=>marcas[x[0]]&&marcas[x[0]].falta).length;
-  const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts;if(sig===AL2.sig)return;AL2.sig=sig;
+  fotosCargar(lineas.map(x=>x[0]));
+  const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts+"|"+lineas.map(x=>{const u=fotoDe(x[0]);return u===undefined?"?":u?"1":"0"}).join("");if(sig===AL2.sig)return;AL2.sig=sig;
   const y=window.scrollY,pct=lineas.length?Math.round(hechas*100/lineas.length):0;
   root.innerHTML=`<div class="alt-top"><button type="button" class="btn small" data-alr-volver>← Mis proformas</button>
       <div class="alt-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><div class="alt-cli">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</div>${msjDe(k)?`<div class="alt-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
@@ -3071,6 +3156,7 @@ function alTerminar(){
 }
 document.addEventListener("click",async e=>{
   let b;
+  if((b=e.target.closest("[data-alr-foto]"))){e.preventDefault();const c=b.dataset.alrFoto;fotoDe(c)?fotoVer(c):fotoTomar(c);return}
   if((b=e.target.closest("[data-alr]"))){AL2.sel=b.dataset.alr;AL2.sig="";renderAlistar();window.scrollTo(0,0);marcarInicio(AL2.sel,"alisto");msjEncolar([AL2.sel],"alisto");return}
   if(e.target.closest("[data-alr-volver]")){await alEnviar();AL2.sel=null;AL2.sig="";renderAlistar();return}
   if((b=e.target.closest("[data-alr-m]"))){const cod=b.closest("[data-alr-cod]").dataset.alrCod,v=b.dataset.alrM;
@@ -11047,6 +11133,7 @@ async function refrescar0(){
       const cr=j.config&&j.config.rutas;if(cr&&Array.isArray(cr.rutas)&&cr.rutas.length)S.rutas=conBodega(cr.rutas);
       rutasRevisado=!!(cr&&cr.revisado);opcionesGuardadas=!!(j.config&&j.config.opciones);
       S.opciones={etiquetaModo:"orden",...((j.config&&j.config.opciones)||{})};
+      S.fotosArt=(j.config&&j.config.fotosArt)||{};
       render();guardarCacheGas();
     }else renderPrn();
     if(modoEstacion)procesarCola();
