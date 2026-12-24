@@ -826,6 +826,14 @@ body.msj-on{overflow:hidden}
 .msj-n{color:#555;font-size:15px;margin:6px 0}
 .msj-ok{width:100%;margin-top:12px;font-size:24px;padding:18px;border-radius:14px}
 .msj-ok:disabled{opacity:.55}
+.rx-junt-add{margin-top:8px}
+.rxj{margin-top:10px;border:2px dashed #2563eb;background:#f5f9ff;border-radius:14px;padding:10px 12px;display:grid;gap:8px}
+.rxj-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rxj-err{color:var(--bad);font-weight:700}.rxj-warn{color:#b45309;font-weight:800}
+.rx-timb.falta{outline:3px solid var(--bad);outline-offset:3px;border-radius:12px}
+.ex.junt{background:#e7f0ff;color:#1d4ed8;font-weight:700}
+.cg-junt{font-size:13px;font-weight:700;color:#1d4ed8;text-align:center;line-height:1.2}
+.cl-junt{color:#1d4ed8;font-weight:700}
 .alt-foto{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:8px;border-radius:9px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:18px;line-height:1;padding:5px 8px;cursor:pointer;min-height:34px}
 .alt-foto.si{background:#2563eb;border-color:#1d4ed8;box-shadow:0 2px 6px rgba(37,99,235,.35)}
 .alt-foto.no{border-color:#cbd5e1;background:#f8fafc;color:#64748b;filter:grayscale(1)}
@@ -1124,6 +1132,8 @@ body.tablet .note{font-size:16px}
             <div class="scan-in"><input id="rx-prof" class="code" inputmode="numeric" autocomplete="off" placeholder="Escanee o digite"><button type="button" class="btn camb" id="rx-cam" title="Escanear con la cámara" aria-label="Escanear la proforma con la cámara">📷</button></div>
             <div id="rx-dup" aria-live="assertive"></div>
             <div id="rx-ia" class="rx-ia" aria-live="polite"></div>
+            <div id="rx-junt"></div>
+            <button type="button" class="btn small rx-junt-add" id="rx-junt-add">＋ Otra proforma en esta misma caja</button>
           </div>
           <div class="field">
             <label for="rx-cli">Cliente <span class="note">(nombre o número)</span></label>
@@ -2561,7 +2571,7 @@ function mpAbrir(k){const x=((MP.d&&MP.d.p)||[]).find(y=>y.d+"|"+y.n===k);if(!x)
   const pasos=[paso(true,"Proformada",0,mpF(x.f,x.h)+(x.ct?" · cotización "+x.ct:"")),
     paso(!!(ini||finA||["ali","che","lis","bod"].includes(x.k)||fac),"Alisto",finA||ini,a[0]?mpCap(a[0]):x.un?mpCap(x.un):""),
     paso(!!(cFin||["lis","bod"].includes(x.k)||fac),"Chequeo",cFin||cIni,a[1]?mpCap(a[1]):""),
-    paso(!!(o.rec||x.k==="bod"),"Registrado en despacho",o.rec,o.ub?"Ubicación "+o.ub+(o.b?" · "+o.b+" caja"+(o.b==1?"":"s"):""):""),
+    paso(!!(o.rec||x.k==="bod"),"Registrado en despacho",o.rec,(o.ub?"Ubicación "+o.ub+(o.b?" · "+o.b+" caja"+(o.b==1?"":"s"):""):"")+(o.jn?" · 📦 "+o.jn:"")),
     paso(fac,"Facturado",o.ft,x.fa?"Factura "+x.fa:""),
     paso(!!e,"Salió en ruta",e&&e.sal,e?(e.ruta||"")+" · chofer "+e.rut:""),
     paso(["ent","ret"].includes(x.k),x.k==="ret"?"Retirado en bodega":x.k==="no"?"No entregado":"Entregado",x.fin,e&&e.est==="no_entregado"?(e.mot||""):e&&e.rec?"Recibió "+e.rec:x.k==="fsc"?"Sin confirmación del chofer":"")];
@@ -3881,6 +3891,12 @@ $("#rxform").addEventListener("submit",async e=>{
   if(!nombre){err.textContent="Falta el cliente.";$("#rx-cli").focus();return}
   if(bultos<1){err.textContent="Escriba cuántas cajas lleva el pedido (no puede ser 0).";$("#rx-bul").focus();$("#rx-bul").select&&$("#rx-bul").select();return}
   if(rxTimb===null){err.textContent="Indique si el pedido es timbrado o no timbrado.";const g=$("#rx-timb");g.classList.add("falta");g.querySelector("button").focus();return}
+  // (Luis, 24 dic 2026) Otras proformas en la misma caja: cada una con su timbrado; las cajas se cuentan una sola vez
+  const jun=RXJ.map(rxjInfo);
+  {const mal=jun.findIndex(j=>j.err);if(mal>=0){err.textContent=`Otra proforma en la misma caja (${mal+1}): ${jun[mal].err}`;rxjFoco(mal);return}
+   const sinT=jun.findIndex(j=>j.timb===null);if(sinT>=0){err.textContent=`Indique si la proforma ${jun[sinT].num} es timbrada o no timbrada.`;const g=$(`[data-rxj="${sinT}"] .rx-timb`);if(g){g.classList.add("falta")}return}
+   const otro=jun.filter(j=>norm(j.nombre)!==norm(nombre));
+   if(otro.length&&rxjOkCli!==jun.map(j=>j.num+":"+norm(j.nombre)).join(",")+"|"+norm(nombre)){rxjConfirmarCli(nombre,otro);return}}
   if(!al){err.textContent=hayRegistradores()?(personaPorClave($("#rx-pin").value)?"Esa persona no tiene permiso para registrar órdenes.":"Clave incorrecta. Revísela o pida que la registren en Ajustes."):"Primero registre a los alistadores y sus claves en Ajustes.";$("#rx-pin").focus();return}
   const alistador=al.nombre;
   const id="o_"+proforma.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,80);
@@ -3901,9 +3917,17 @@ $("#rxform").addEventListener("submit",async e=>{
     const junto=ubicManual?null:ubicDelCliente("n:"+norm(cli?cli.nombre:nombre),ruta,id);
     const ubic=ubicManual||(junto?junto.ubic:ubicCliente(cli));
     rxJunto=junto?{ubic:junto.ubic,proforma:junto.proforma}:null;
-    const o={proforma,cliente:cli?cli.nombre:nombre,clienteId:cli?cli.id:null,clienteCodigo:cliCod(cli)||($("#rx-newcod").value.trim()),bultos,alistador,timbrado:rxTimb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,...(rxIA&&String(rxIA.n)===proforma.replace(/^0+/,"")?{depto:rxIA.d,iaTa:rxIA.ta||0,iaTc:rxIA.tc||0,iaTl:rxIA.tl||0,...(rxIA.sn?{sucursal:rxIA.sn}:{}),...(rxIA.msj?{mensaje:rxIA.msj}:{})}:{})};
+    const grupo=jun.length?"g"+Date.now().toString(36):null;
+    const o={proforma,cliente:cli?cli.nombre:nombre,clienteId:cli?cli.id:null,clienteCodigo:cliCod(cli)||($("#rx-newcod").value.trim()),bultos,alistador,timbrado:rxTimb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,...(grupo?{junto:{grupo,madre:true,con:jun.map(j=>j.num)}}:{}),...(rxIA&&String(rxIA.n)===proforma.replace(/^0+/,"")?{depto:rxIA.d,iaTa:rxIA.ta||0,iaTc:rxIA.tc||0,iaTl:rxIA.tl||0,...(rxIA.sn?{sucursal:rxIA.sn}:{}),...(rxIA.msj?{mensaje:rxIA.msj}:{})}:{})};
     await put("ordenes",id,o);
     ultimaOrden={id,...o};
+    const extras=[];
+    for(const j of jun){const x=j.x,cl2=j.cli,oid2="o_"+j.num.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,80);
+      const o2={proforma:j.num,cliente:cl2?cl2.nombre:j.nombre,clienteId:cl2?cl2.id:null,clienteCodigo:cl2?cliCod(cl2):codBase(iaCod(x)),bultos:0,alistador,timbrado:j.timb,recibido:Date.now(),ubic,ruta,estado:"bodega",cierreId:null,ejemplo:false,
+        junto:{grupo,con:proforma},depto:x.d,iaTa:x.ta||0,iaTc:x.tc||0,iaTl:x.tl||0,...(x.sn?{sucursal:x.sn}:{}),...(x.msj?{mensaje:x.msj}:{})};
+      await put("ordenes",oid2,o2);extras.push({id:oid2,...o2})}
+    if(extras.length)ultimaOrden.extras=extras;
+    RXJ=[];rxjOkCli="";rxjPintar();
 
     showResult(ultimaOrden);
     $("#rx-prof").value="";{const d=$("#rx-dup"),b=$("#rx-enviar");if(d)d.innerHTML="";if(b)b.disabled=false;rxDup=null}$("#rx-cli").value="";$("#rx-newcod").value="";$("#rx-ubic").value="";$("#rx-bul").value=0;$("#rx-pin").value="";rxRuta=null;rxRutaMan=false;rxTimb=null;pintarTimb();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";renderWho();
@@ -3913,13 +3937,80 @@ $("#rxform").addEventListener("submit",async e=>{
   }catch(x){fail(x)}
 });
 let ultimaOrden=null;
+/* (Luis, 24 dic 2026) Varias proformas en la misma caja: dos pedidos pequeños (o uno grande y otro de una línea) se empacan
+   juntos y la caja lleva los dos números. Solo si el alistador toca «＋ Otra proforma en esta misma caja»: cada proforma
+   extra lleva su propio timbrado, las cajas se ponen una sola vez (las extras quedan con 0 cajas «va en la caja de…»),
+   la ruta y el lugar son los de la principal. Si son de clientes distintos, se pide confirmar. */
+let RXJ=[],rxjOkCli="";
+function rxjBuscar(num,dep){const hits=IA.p[num]||[];return dep?hits.filter(h=>h.d===dep):hits}
+function rxjInfo(j,i){
+  const num=String(j.num||"").trim().replace(/^0+/,""),r={num,timb:j.timb,err:"",x:null,cli:null,nombre:"",hits:[]};
+  if(!num){r.err="escriba o escanee el número";return r}
+  const prin=$("#rx-prof").value.trim().replace(/^0+/,"");
+  if(num===prin){r.err="es la misma proforma principal";return r}
+  if(RXJ.some((k,ix)=>k!==j&&String(k.num||"").trim().replace(/^0+/,"")===num)){r.err="está repetida en la lista";return r}
+  if(!IA.t){r.err="todavía no cargan los datos de Interakzion";return r}
+  const hits=rxjBuscar(num,j.dep);r.hits=hits;
+  if(!hits.length){r.err=`no encuentro la proforma ${num} en Interakzion`;return r}
+  if(hits.length>1){r.err="esa proforma existe en los dos sistemas: escoja de cuál es";return r}
+  const x=hits[0];r.x=x;r.cli=iaCliente(x);r.nombre=r.cli?r.cli.nombre:x.nm;
+  const dep=x.d,l=Object.values(S.ordenes||{}).filter(o=>o&&!o.ejemplo&&(o.estado==="bodega"||o.estado==="cerrada")&&String(o.proforma||"").trim().replace(/^0+/,"")===num&&(!depDe(o)||depDe(o)===dep));
+  if(l.length){r.err=`la proforma ${num} ya está registrada${l[0].ubic?" en "+l[0].ubic:""}`;return r}
+  return r}
+function rxjFila(j,i){
+  const r=rxjInfo(j,i);
+  return `<div class="rxj" data-rxj="${i}">
+    <div class="rxj-top"><b>📦 También va en esta caja</b><button type="button" class="btn small" data-rxj-del="${i}" aria-label="Quitar esta proforma">✕ Quitar</button></div>
+    <input class="code" data-rxj-num="${i}" inputmode="numeric" autocomplete="off" placeholder="Escanee o digite la otra proforma" value="${esc(j.num||"")}" aria-label="Número de la otra proforma">
+    <div class="rxj-ia" data-rxj-ia="${i}">${rxjIaHtml(r,i)}</div>
+    <div class="rx-timb" data-rxj-timb="${i}" role="group" aria-label="¿Esta proforma es timbrada?"><button type="button" data-rxj-t="1" aria-pressed="${j.timb===true}">Timbrado</button><button type="button" data-rxj-t="0" aria-pressed="${j.timb===false}">No timbrado</button></div>
+  </div>`}
+function rxjIaHtml(r,i){
+  if(r.hits&&r.hits.length>1)return `<span class="note">Existe en los dos sistemas. ¿De cuál es?</span> `+r.hits.map(h=>`<button type="button" class="btn small" data-rxj-dep="${i}:${h.d}">${iaDep(h)} · ${esc(h.nm)}</button>`).join(" ");
+  if(!r.num)return `<span class="note">Escanee el número que también lleva la caja.</span>`;
+  if(r.err)return `<span class="rxj-err">✕ ${esc(r.err)}</span>`;
+  const nP=norm($("#rx-cli").value.trim()),otro=nP&&norm(r.nombre)!==nP;
+  return `<span class="ia-ok">✓ ${iaDep(r.x)} · ${esc(r.nombre)} · ${esc(r.x.e||"")}</span>${otro?` <span class="rxj-warn">⚠ Es de otro cliente</span>`:""}`}
+function rxjPintar(){
+  const box=$("#rx-junt"),add=$("#rx-junt-add");if(!box)return;
+  box.innerHTML=RXJ.map(rxjFila).join("");
+  if(add)add.textContent=RXJ.length?"＋ Otra proforma más en esta misma caja":"＋ Otra proforma en esta misma caja";
+  const l=$("#rx-timb-l");if(l)l.innerHTML=RXJ.length?`¿La proforma principal es timbrada? <span class="note">(obligatorio)</span>`:`¿El pedido es timbrado? <span class="note">(obligatorio)</span>`;
+  const lb=document.querySelector('label[for="rx-bul"]');if(lb)lb.textContent=RXJ.length?`Cajas en total (de las ${RXJ.length+1} proformas)`:"Cajas";
+}
+function rxjFoco(i){const el=$(`[data-rxj-num="${i}"]`);if(el)el.focus()}
+function rxjConfirmarCli(nombre,otro){
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Confirmar clientes distintos"><div><div class="eyebrow">Misma caja</div><h3 style="font-size:22px">Estas proformas son de clientes diferentes</h3>
+    <div class="note">La principal es de <b>${esc(nombre)}</b>.</div>${otro.map(j=>`<div class="note">La <b class="mono">${esc(j.num)}</b> es de <b>${esc(j.nombre)}</b>.</div>`).join("")}
+    <div class="note" style="font-weight:700">¿Seguro que van en la misma caja?</div></div>
+    <div class="actions"><button type="button" class="btn" data-x>No, revisar</button><button type="button" class="btn primary" data-rxj-sicli>Sí, van juntas</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    if(ev.target.closest("[data-rxj-sicli]")){rxjOkCli=RXJ.map(rxjInfo).map(j=>j.num+":"+norm(j.nombre)).join(",")+"|"+norm(nombre);sh.hidden=true;sh.onclick=null;$("#rxform").requestSubmit()}};
+}
+$("#rx-junt-add").addEventListener("click",()=>{RXJ.push({num:"",timb:null,dep:""});rxjPintar();rxjFoco(RXJ.length-1)});
+$("#rx-junt").addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-rxj-del]"))){RXJ.splice(+b.dataset.rxjDel,1);rxjPintar();return}
+  if((b=e.target.closest("[data-rxj-dep]"))){const [i,d]=b.dataset.rxjDep.split(":");RXJ[+i].dep=d;rxjPintar();return}
+  if((b=e.target.closest("[data-rxj-t]"))){const g=b.closest("[data-rxj-timb]"),i=+g.dataset.rxjTimb;RXJ[i].timb=b.dataset.rxjT==="1";
+    g.querySelectorAll("[data-rxj-t]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));g.classList.remove("falta");const er=$("#rx-err");if(er)er.textContent="";return}});
+$("#rx-junt").addEventListener("input",e=>{const inp=e.target.closest("[data-rxj-num]");if(!inp)return;const i=+inp.dataset.rxjNum;RXJ[i].num=inp.value;RXJ[i].dep="";rxjOkCli="";
+  clearTimeout(rxjT);rxjT=setTimeout(()=>{const box=$(`[data-rxj-ia="${i}"]`);if(box)box.innerHTML=rxjIaHtml(rxjInfo(RXJ[i],i),i);
+    const r=rxjInfo(RXJ[i],i);if(r.err&&/ya está registrada/.test(r.err))try{alBeep(false)}catch(er){}},200)});
+$("#rx-junt").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest("[data-rxj-num]")){e.preventDefault()}});
+let rxjT=null;
+/* Etiqueta «va junto»: en el tablero, la carga, la parada del chofer y Mis pedidos */
+function juntoDe(x){const o=x&&x.id&&S.ordenes&&S.ordenes[x.id];return (x&&x.junto)||(o&&o.junto)||null}
+function juntoTxt(j){if(!j)return "";return j.madre?"📦 en la caja también va "+(j.con||[]).join(", "):"📦 va en la caja de "+j.con}
+const juntoChip=x=>{const j=juntoDe(x);return j?`<span class="ex junt" title="Van en la misma caja">${esc(juntoTxt(j))}</span>`:""};
 /* Después de registrar: el alistador ve en grande dónde acomodar el pedido y confirma con un toque que lo dejó ahí.
    Hasta que confirme no puede registrar otro. Si el cliente no tiene ubicación, escribe dónde lo dejó. */
 let rxPorConfirmar=null;
 /* Recibir en blanco para el siguiente pedido: formulario, ruta, cajas en 0, timbrado, clave y el recuadro de ubicación. */
 function rxLimpiar(){
   ["rx-prof","rx-cli","rx-newcod","rx-ubic","rx-pin"].forEach(i=>{const el=$("#"+i);if(el)el.value=""});$("#rx-bul").value=0;
-  rxRuta=null;rxRutaMan=false;rxTimb=null;rxTimbVen=null;rxJunto=null;pintarTimb();rxTimbAviso();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";
+  rxRuta=null;rxRutaMan=false;rxTimb=null;rxTimbVen=null;rxJunto=null;pintarTimb();rxTimbAviso();rxIA=null;rxIAauto="";$("#rx-ia").innerHTML="";RXJ=[];rxjOkCli="";rxjPintar();
   const er=$("#rx-err");if(er)er.textContent="";const g=$("#rx-timb");if(g)g.classList.remove("falta");
   clearTimeout(rxCjT);ultimaOrden=null;
   const el=$("#rx-result");el.classList.remove("on");el.style.removeProperty("--rc");
@@ -3928,8 +4019,8 @@ function rxLimpiar(){
 function confirmarAcomodo(o){
   rxPorConfirmar=o.id;const sh=$("#sheet"),r=rutaById(o.ruta),sin=!o.ubic;
   sh.innerHTML=`<div class="box rx-conf" role="dialog" aria-modal="true" aria-label="Confirmar acomodo" style="border-top:10px solid ${rutaColor(o.ruta)};text-align:center">
-    <div class="eyebrow">Proforma <span class="mono">${esc(o.proforma)}</span> registrada · ${esc(cliSuc(o))}</div>
-    <div style="font-size:20px;font-weight:700">${sin?"Este cliente no tiene ubicación de acomodo":"Deje el pedido en"}</div>
+    <div class="eyebrow">Proforma <span class="mono">${esc(o.proforma)}</span>${(o.extras||[]).map(x=>` + <span class="mono">${esc(x.proforma)}</span>`).join("")} registrada${o.extras&&o.extras.length?"s":""} · ${esc(cliSuc(o))}</div>
+    <div style="font-size:20px;font-weight:700">${sin?"Este cliente no tiene ubicación de acomodo":o.extras&&o.extras.length?`Deje las ${o.extras.length+1} proformas juntas en`:"Deje el pedido en"}</div>
     ${sin?`<div class="note" style="font-weight:700">Pregúntele a Carlos dónde dejarlo y escríbalo aquí:</div><input id="rxc-ubic" class="code" autocomplete="off" placeholder="ej. C7" style="text-transform:uppercase;font-size:28px;text-align:center">`
       :`<div class="rx-conf-ubic">${esc(o.ubic)}</div>`}
     <div class="note">${r?esc(r.nombre):"Pendiente de ruta"} · ${o.bultos} caja${o.bultos==1?"":"s"}</div>
@@ -3942,6 +4033,7 @@ function confirmarAcomodo(o){
     if(sin){ubic=normUbic($("#rxc-ubic").value);if(!ubic){$("#rxc-err").textContent="Escriba dónde dejó el pedido.";$("#rxc-ubic").focus();return}}
     b.disabled=true;
     try{await patch("ordenes",o.id,{...(sin?{ubic}:{}),acomodoOk:Date.now(),acomodoPor:o.alistador||""});
+      for(const x of (o.extras||[]))await patch("ordenes",x.id,{...(sin?{ubic}:{}),acomodoOk:Date.now(),acomodoPor:o.alistador||""});   // las de la misma caja quedan en el mismo lugar
       if(ultimaOrden&&ultimaOrden.id===o.id){ultimaOrden={...ultimaOrden,ubic};showResult(ultimaOrden)}
       rxPorConfirmar=null;sh.hidden=true;sh.onclick=null;toast(`Acomodado en ${ubic}`);rxLimpiar()}
     catch(x){b.disabled=false;fail(x)}
@@ -4093,7 +4185,7 @@ function cardHtml(o,bod){
   const lt=listo(o);
   return `<div class="card" data-oid="${esc(o.id)}" style="--c:${rutaColor(o.ruta)}" tabindex="0">
     <div class="name">${esc(cliSuc(o))}</div>
-    <div class="sub"><span class="tag">${esc(ubicTxt(o))}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${lt&&o.ruta&&!listoSalir(o)?'<span class="ex" style="color:var(--bad)" title="Sin factura no sube a la ruta">🔒 Sin factura</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${cardVC(o)}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
+    <div class="sub"><span class="tag">${esc(ubicTxt(o))}</span><span class="mono">${esc(o.proforma)}</span><span>${o.bultos} cj</span>${juntoChip(o)}${iaChip(o)}${o.ejemplo?'<span class="ex">Ejemplo</span>':""}${o.devuelto?'<span class="ex" style="color:var(--r6)">Devuelto</span>':""}${lt&&o.ruta&&!listoSalir(o)?'<span class="ex" style="color:var(--bad)" title="Sin factura no sube a la ruta">🔒 Sin factura</span>':""}${apBadges(o)}</div>${(!o.ruta||!rutaById(o.ruta))&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px">Vuelve a <b>${esc(rutaById(o.rutaAnterior).nombre)}</b> al tener V✓ y C✓</div>`:""}${o.devuelto&&notaDev(o)?`<div class="note ell" style="font-size:12px;color:var(--r6)" title="${esc(notaDev(o))}">↩ ${esc(notaDev(o))}</div>`:""}${!o.ruta&&o.rutaAnterior&&rutaById(o.rutaAnterior)?`<div class="note ell" style="font-size:12px;color:var(--warn)">Sacado de ${esc(rutaById(o.rutaAnterior).nombre)} al cerrar · falta check</div>`:""}${cardVC(o)}${bloqueo(o)?`<div class="note ell" style="font-size:12px;color:var(--bad)" title="${esc(bloqueo(o).depto+": "+bloqueo(o).motivo)}">✕ Bloqueado · ${esc(bloqueo(o).depto)}: ${esc(bloqueo(o).motivo)}</div>`:""}${bod&&puedeEntregar()?(lt?`<button class="btn small primary" data-retira="${esc(o.id)}">Cliente retira</button>`:`<div class="note" style="font-size:12px">Falta aprobación para entregar</div>`):""}</div>`;
 }
 $("#board").addEventListener("click",async e=>{
   const c=e.target.closest("[data-close]");if(c){closing=c.dataset.close;renderBoard();return}
@@ -4234,7 +4326,7 @@ async function cerrarRuta(rid,ruteroId,vehiculo){
   const cid=rid+"_"+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+"-"+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds());
   const rid2=ruteroId!==undefined?ruteroId:r.ruteroId;const rtr=rid2&&personas().find(x=>x.id===rid2);
   const cierre={ruta:rid,rutaNombre:r.nombre,fecha:now.getTime(),estado:"por_facturar",ruteroId:rtr?rtr.id:"",ruteroNombre:rtr?rtr.nombre:"",vehiculo:vehiculo||"",
-    items:items.map(o=>({id:o.id,proforma:o.proforma,cliente:o.cliente,bultos:o.bultos,ubic:o.ubic,devuelto:!!o.devuelto,notaDev:o.devuelto?notaDev(o):""})),
+    items:items.map(o=>({id:o.id,proforma:o.proforma,cliente:o.cliente,bultos:o.bultos,ubic:o.ubic,devuelto:!!o.devuelto,notaDev:o.devuelto?notaDev(o):"",...(o.junto?{junto:o.junto}:{})})),
     facturadas:Object.fromEntries(items.filter(o=>o.devuelto||String(o.factura||"").trim()).map(o=>[o.id,true])),totalBultos:items.reduce((s,o)=>s+o.bultos,0),ejemplo:items.length>0&&items.every(o=>o.ejemplo),recibos:1,...(tps.length?{tareas:Object.fromEntries(tps.map(t=>[t.id,tareaSnap(t)]))}:{})};
   try{
     await put("cierres",cid,cierre);
@@ -4952,7 +5044,8 @@ function renderCarga(){
     <div class="cgrow" style="font-weight:700;font-size:13px;text-transform:uppercase;border-top:0"><span>Ubic.</span><span>Cliente</span><span class="pfc">Proforma</span><span style="text-align:center">Cajas contadas</span></div>
     ${its.map((i,ix)=>`<div class="cgrow ${ix&&its[ix-1].cliente!==i.cliente?"grp":""} ${err.ids.has(i.id)?"mal":""}">
       <span class="tag">${esc(i.ubic)}</span><div class="ell"><b>${esc(i.cliente)}</b><div class="note mono">${esc(i.proforma)}</div></div><span class="mono pfc">${esc(i.proforma)}</span>
-      <input type="number" inputmode="numeric" min="0" step="1" data-cg-oid="${esc(i.id)}" value="${esc(d[i.id]??"")}" aria-label="Cajas contadas proforma ${esc(i.proforma)}" placeholder="?"></div>`).join("")}
+      ${!Number(i.bultos)&&juntoDe(i)&&!juntoDe(i).madre?(d[i.id]=d[i.id]??"0",`<span class="cg-junt">${esc(juntoTxt(juntoDe(i)))}<br><small>no se cuenta aparte</small></span>`)
+        :`<input type="number" inputmode="numeric" min="0" step="1" data-cg-oid="${esc(i.id)}" value="${esc(d[i.id]??"")}" aria-label="Cajas contadas proforma ${esc(i.proforma)}" placeholder="?">`}</div>`).join("")}
     ${err.msg?`<div class="cgerr" style="margin:12px">${err.msg}</div>`:""}
     <div class="actions"><button class="btn small" data-cg-pdf>Hoja de conteo PDF (sin cajas)</button><span style="flex:1"></span><button class="btn primary" data-cg-ok>Cerrar carga</button></div></article>`;
 }
@@ -6164,6 +6257,7 @@ function paradaItemHtml(c,p,ix,vm,n){
       <div class="cl-top"><b>${esc(p.cliente)}</b>${e!=="pendiente"?`<span class="kc ${cls}">${e==="entregado"?"✓ ":""}${esc(et)}${d.ts?" · "+fmtHora(d.ts):""}</span>`:""}</div>
       ${p.dir&&(p.dir.local||p.dir.direccion)?`<div class="note">${esc([p.dir.local,p.dir.direccion].filter(Boolean).join(" · "))}</div>`:""}
       <div class="note">${facts.length==1?"Factura ":"Facturas "}${esc(facts.join(", "))}${p.hayCajas?" · "+cj(p.cajas):""}${e==="entregado"&&vm&&p.montoContado?(d.sinPago?` · <b style="color:var(--warn)">No pagó</b>`:` · <b>Cobró ${colon((d.pagos||[]).reduce((s2,x)=>s2+(Number(x.monto)||0),0))}</b>${d.recibo?" · recibo "+esc(d.recibo.n):""}`):cobrar?` · <b>${cobrar}</b>`:""}${cred?" · "+cred:""}${canc?` · <b style="color:var(--ok)">${canc}</b>`:""}</div>
+      ${p.items.some(i=>juntoDe(i))?`<div class="note cl-junt">${p.items.filter(i=>juntoDe(i)).map(i=>`<b class="mono">${esc(i.proforma)}</b>: ${esc(juntoTxt(juntoDe(i)))}`).join(" · ")}</div>`:""}
       ${vm&&e==="pendiente"?saldoParadaHtml(p,c):""}
       ${e==="entregado"&&d.recibe?`<div class="note">Recibió ${esc(d.recibe)}${(d.problemas||[]).length?` · <b style="color:var(--bad)">${d.problemas.length} problema${d.problemas.length==1?"":"s"}</b>`:""}</div>`:""}
       ${devParadaHtml(c,p)}
