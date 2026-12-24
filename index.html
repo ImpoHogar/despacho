@@ -972,7 +972,7 @@ body.tablet .note{font-size:16px}
 .rc-hechas{display:grid;gap:6px}.rc-h{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 /* Guías de Encomienda (21 dic 2026) */
 .gu-wrap{display:grid;gap:14px;grid-template-columns:minmax(300px,520px) 1fr;align-items:start}@media (max-width:900px){.gu-wrap{grid-template-columns:1fr}}
-.gu-form{display:grid;gap:10px}.gu-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gu-row input{font-size:22px}
+.gu-form{display:grid;gap:10px}.gu-ex{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;border:2px dashed #2563eb;border-radius:12px;padding:8px 10px}.gu-ex input{font-size:22px}.gu-ex .gu-exs{grid-column:1/-1;font-size:14px}.gu-ex .gu-exs.ok{color:var(--ok,#15803d)}.gu-ex .gu-exs.mal{color:var(--bad);font-weight:700}#gu-add{justify-self:start}.gu-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gu-row input{font-size:22px}
 .gu-sug{display:grid;gap:6px}.gu-sg{display:grid;gap:2px;text-align:left;background:var(--sunk);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}.gu-sg:hover{border-color:var(--ink)}
 .gu-cli{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;background:var(--panel)}.gu-dat{display:grid;gap:3px;margin-top:6px;font-size:15px}
 .gu-hist{display:grid;gap:8px}.gu-h{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
@@ -2618,7 +2618,7 @@ function renderConsulta(){
    (3 por hoja carta) ya llena: logo, cliente, proforma, dirección, cajas, transporte y teléfono. La herramienta revisa en
    Interakzion que la proforma sea de ese cliente. La lista de clientes vive en el servidor (config «encomiendas»): los datos
    de los clientes no van en el código. Historial de 45 días para reimprimir todas o solo algunas cajas. */
-const GU={sel:null,suc:"",hq:""};
+const GU={sel:null,suc:"",hq:"",ext:[],okRep:""};
 const guLista=()=>Array.isArray(S.encom)?S.encom:[];
 const guItem=id=>guLista().find(x=>x.id===id)||null;
 const guCod=x=>(x.d==="P"?"P":"")+String(x.c||"").replace(/\.0+$/,"").replace(/^0+/,"");
@@ -2669,13 +2669,37 @@ function guCliHtml(){
     ${it.suc&&it.suc.length?`<div class="chips" style="margin:6px 0">${it.suc.map(s=>`<button type="button" class="chip${GU.suc===s.n?" on":""}" data-gu-suc="${esc(s.n)}" aria-pressed="${GU.suc===s.n}">${esc(s.n)}</button>`).join("")}</div>${GU.suc?"":`<div class="note">Escoja de cuál ${esc(it.nombre)} es.</div>`}`:""}
     ${(!it.suc||!it.suc.length||GU.suc)?`<div class="gu-dat"><span>📍 ${esc(d.dir||"—")}</span><span>🚚 ${esc(d.trans||"—")}</span><span>📞 ${esc(d.tel||"—")}</span></div>`:""}</div>`;
 }
+/* Varias proformas en la misma guía (Luis, 24 dic 2026): cuando un cliente de encomienda tiene 2 o 3 proformas y se
+   empacan juntas, se agregan aquí; cada una se revisa en Interakzion (mismo cliente y misma sucursal), las cajas se
+   escriben una sola vez y cada guía lleva todos los números. Si una proforma ya tenía guías impresas, avisa y deja seguir. */
+const guNums=g=>Array.isArray(g&&g.proformas)&&g.proformas.length?g.proformas.map(String):String((g&&g.proforma)||"").split(/[^\d]+/).filter(Boolean);
+const guProfTxt=g=>{const n=guNums(g);return (n.length>1?"Proformas ":"Proforma ")+n.join(" · ")};
+function guExtEstado(i){
+  const it=guItem(GU.sel),v=String(GU.ext[i]||"").replace(/\D/g,"").replace(/^0+/,"");if(!v)return {t:"",c:""};
+  const pr=String(($("#gu-prof")||{}).value||"").replace(/\D/g,"").replace(/^0+/,"");
+  if(v===pr)return {t:"Es la misma proforma de arriba.",c:"mal"};
+  if(GU.ext.slice(0,i).some(z=>String(z||"").replace(/\D/g,"").replace(/^0+/,"")===v))return {t:"Esta proforma ya está en la lista.",c:"mal"};
+  const r=guValidar(it,GU.suc,v);if(r.err)return {t:r.err,c:"mal"};
+  return {t:"✓ "+(r.x&&r.x.nm?r.x.nm:(it?it.nombre:""))+(r.x?" · "+(r.x.d==="P"?"Perfumería":"Bodega"):""),c:"ok"};
+}
+function guExtPintar(foco){
+  const b=$("#gu-ext");if(!b)return;
+  b.innerHTML=GU.ext.map((v,i)=>{const e=guExtEstado(i);return `<div class="gu-ex"><input class="code" data-gu-ex="${i}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Otra proforma, ej. 46961" value="${esc(v)}" aria-label="Otra proforma en la misma guía"><button type="button" class="linkbtn" data-gu-exq="${i}">✕ Quitar</button><div class="gu-exs ${e.c}" data-gu-exs="${i}">${esc(e.t)}</div></div>`}).join("");
+  const a=$("#gu-add");if(a)a.textContent=GU.ext.length?"＋ Otra proforma más":"＋ Otra proforma de este cliente";
+  const lb=$("#gu-cajas")&&$("#gu-cajas").previousElementSibling;if(lb)lb.textContent=GU.ext.length?`Cajas totales (de las ${GU.ext.length+1} proformas)`:"Cajas totales";
+  if(foco!=null){const i=b.querySelector(`[data-gu-ex="${foco}"]`);if(i)i.focus()}
+}
+function guYaImpresas(nums){
+  const out=[];Object.values(S.guias||{}).forEach(g=>{if(!g)return;const ns=guNums(g);nums.forEach(n=>{if(ns.includes(n))out.push({n,g})})});
+  return out.sort((a,b)=>(b.g.ts||0)-(a.g.ts||0));
+}
 function guGuiasHtml(g,cajas){
   // Diseño «Diagonal partida» (Luis, 21 dic 2026): mitad blanca con el cliente, mitad azul con el transporte y la caja
   const logo=(document.querySelector(".brand-logo")||{}).src||"",tot=Number(g.cajas)||cajas.length;
   const nomTxt=g.nombre+(g.suc?" · "+g.suc:""),tr=String(g.trans||"");
   const una=c=>`<div class="gu-g"><div class="gu-a">${logo?`<img src="${logo}" alt="ImpoHogar">`:"<b>ImpoHogar</b>"}
       <div class="gu-n" style="font-size:${nomTxt.length>30?16:nomTxt.length>22?19:22}pt">${esc(nomTxt)}</div><div class="gu-s">${esc(g.dir||"")}</div>
-      <div class="gu-s">${g.tel?`Tel. <b>${esc(String(g.tel).replace(/^(\d{4})(\d{4})$/,"$1-$2"))}</b> · `:""}Proforma <b>${esc(g.proforma)}</b></div></div>
+      <div class="gu-s">${g.tel?`Tel. <b>${esc(String(g.tel).replace(/^(\d{4})(\d{4})$/,"$1-$2"))}</b> · `:""}${guNums(g).length>1?`<span style="${guNums(g).length>3?"font-size:.85em":""}">Proformas <b>${esc(guNums(g).join(" · "))}</b></span>`:`Proforma <b>${esc(g.proforma)}</b>`}</div></div>
     <div class="gu-z"><div class="gu-t" style="font-size:${tr.length>22?15:tr.length>14?19:26}pt">${esc(tr)}</div><div class="gu-c">caja <b>${c}</b>/${tot}</div></div></div>`;
   const pags=[];for(let i=0;i<cajas.length;i+=3)pags.push(cajas.slice(i,i+3));
   return pags.map(p=>`<div class="gu-pag">${p.map(una).join("")}</div>`).join("");
@@ -2692,7 +2716,7 @@ function guHistHtml(){
   const l=Object.values(S.guias||{}).filter(g=>g&&g.proforma).filter(g=>!q||norm(g.nombre+" "+(g.suc||"")+" "+g.proforma).includes(q)).sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,60);
   if(!l.length)return `<div class="note">${q?"Nada coincide.":"Todavía no se han impreso guías."}</div>`;
   return l.map(g=>{const ri=(g.impresiones||[]).length-1;
-    return `<div class="gu-h"><div style="min-width:0"><b>${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</b><div class="note">Proforma <b>${esc(g.proforma)}</b> · ${g.cajas} caja${g.cajas==1?"":"s"} · ${esc(g.trans||"")} · ${esc(fmtFecha(g.ts))} · ${esc(g.por||"")}${ri>0?` · reimpresa ${ri} vez${ri==1?"":"es"}`:""}</div></div>
+    return `<div class="gu-h"><div style="min-width:0"><b>${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</b><div class="note">${guNums(g).length>1?"Proformas":"Proforma"} <b>${esc(guNums(g).join(" · "))}</b> · ${g.cajas} caja${g.cajas==1?"":"s"} · ${esc(g.trans||"")} · ${esc(fmtFecha(g.ts))} · ${esc(g.por||"")}${ri>0?` · reimpresa ${ri} vez${ri==1?"":"es"}`:""}</div></div>
       <button type="button" class="btn small" data-gu-re="${esc(g.id)}">🖨 Reimprimir</button></div>`}).join("");
 }
 function renderGuias(){
@@ -2704,6 +2728,8 @@ function renderGuias(){
       <div id="gu-sug" class="gu-sug"></div><div id="gu-cli"></div>
       <div class="gu-row"><label class="field"><span style="font-weight:700">Número de proforma</span><input id="gu-prof" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 46960"></label>
         <label class="field"><span style="font-weight:700">Cajas totales</span><input id="gu-cajas" class="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Ej. 3"></label></div>
+      <div id="gu-ext" style="display:grid;gap:8px"></div>
+      <button type="button" class="btn small" id="gu-add">＋ Otra proforma de este cliente</button>
       <div id="gu-err" class="err" role="alert"></div>
       <button type="button" class="btn primary" id="gu-imp" style="min-height:54px;font-size:19px">🖨 Imprimir guías</button>
       <div class="note">Sale una guía por caja, 3 por hoja carta.</div></div>
@@ -2716,7 +2742,7 @@ function renderGuias(){
   const h=$("#gu-hl");if(h)h.innerHTML=guHistHtml();
   const a=$("#gu-adm");if(a)a.innerHTML=yo("ajustes")?`<div class="panel"><h3>Clientes de encomienda</h3><div class="note">${guLista().length} clientes en la lista. Aquí se corrigen direcciones, transportes y teléfonos, o se agregan clientes nuevos.</div><button type="button" class="btn" data-gu-edit>✏️ Editar lista</button></div>`:"";
 }
-function guLimpiar(){GU.sel=null;GU.suc="";["#gu-q","#gu-prof","#gu-cajas"].forEach(k=>{const i=$(k);if(i)i.value=""});const e=$("#gu-err");if(e)e.textContent="";renderGuias();const q=$("#gu-q");if(q)q.focus()}
+function guLimpiar(){GU.sel=null;GU.suc="";GU.ext=[];GU.okRep="";guExtPintar();["#gu-q","#gu-prof","#gu-cajas"].forEach(k=>{const i=$(k);if(i)i.value=""});const e=$("#gu-err");if(e)e.textContent="";renderGuias();const q=$("#gu-q");if(q)q.focus()}
 async function guNueva(){
   const e=$("#gu-err");e.textContent="";
   const it=guItem(GU.sel),cj=parseInt(($("#gu-cajas").value||"").replace(/\D/g,""),10);
@@ -2724,22 +2750,34 @@ async function guNueva(){
   if(v.err){e.textContent=v.err;return}
   if(!(cj>=1)){e.textContent="Escriba el total de cajas (1 o más).";return}
   if(cj>60){e.textContent="Son demasiadas cajas. Revise el número.";return}
+  // Las otras proformas de la misma guía: mismo cliente y misma sucursal que la principal
+  const nums=[v.num],suc0=v.suc||GU.suc||"";
+  for(let i=0;i<GU.ext.length;i++){const n=String(GU.ext[i]||"").replace(/\D/g,"").replace(/^0+/,"");if(!n)continue;
+    if(nums.includes(n)){e.textContent=`La proforma ${n} está repetida.`;return}
+    const ve=guValidar(it,suc0,n);if(ve.err){e.textContent=ve.err;return}
+    if(suc0&&ve.suc&&ve.suc!==suc0){e.textContent=`La proforma ${n} es de ${it.nombre} ${ve.suc}, no de ${suc0}. Cada guía va a una sola dirección.`;return}
+    nums.push(n)}
+  const rep=guYaImpresas(nums),repK=nums.join(",");
+  if(rep.length&&GU.okRep!==repK){
+    GU.okRep=repK;
+    e.innerHTML=rep.slice(0,3).map(z=>`⚠ La proforma <b>${esc(z.n)}</b> ya tiene guías impresas el ${esc(fmtFecha(z.g.ts))}${z.g.por?" por "+esc(z.g.por):""}.`).join("<br>")+"<br>Si de verdad hay que imprimirlas otra vez, toque <b>Imprimir guías</b> de nuevo.";
+    return}
   if(v.suc&&v.suc!==GU.suc){GU.suc=v.suc;renderGuias()}
   const d=guDatos(it,v.suc||GU.suc),now=Date.now(),quien=sesion?{id:sesion.id,nombre:sesion.nombre}:{id:"",nombre:""};
   const id="g_"+now.toString(36)+"_"+v.num;
   const cajas=Array.from({length:cj},(_,i)=>i+1);
-  const g={cli:it.id,nombre:it.nombre,suc:v.suc||GU.suc||"",dir:d.dir,trans:d.trans,tel:d.tel,proforma:v.num,d:v.x?v.x.d:"",cajas:cj,ts:now,por:quien.nombre,porId:quien.id,impresiones:[{ts:now,por:quien.nombre,cajas}]};
+  const g={cli:it.id,nombre:it.nombre,suc:v.suc||GU.suc||"",dir:d.dir,trans:d.trans,tel:d.tel,proforma:nums.join(" · "),proformas:nums,d:v.x?v.x.d:"",cajas:cj,ts:now,por:quien.nombre,porId:quien.id,impresiones:[{ts:now,por:quien.nombre,cajas}]};
   const b=$("#gu-imp");if(b)b.disabled=true;
   try{await put("guias",id,g)}catch(x){if(b)b.disabled=false;fail(x);return}
   if(b)b.disabled=false;
   await guImprimir(g,cajas);
-  toast(`${cj} guía${cj==1?"":"s"} de ${it.nombre} lista${cj==1?"":"s"} para imprimir`);
+  toast(`${cj} guía${cj==1?"":"s"} de ${it.nombre}${nums.length>1?" ("+nums.length+" proformas)":""} lista${cj==1?"":"s"} para imprimir`);
   guLimpiar();
 }
 function guReimprimir(id){
   const g=(S.guias||{})[id];if(!g)return;const sh=$("#sheet");
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Reimprimir guías" style="max-width:460px">
-    <div><div class="eyebrow">Reimprimir guías</div><h3 style="font-size:22px">${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</h3><div class="note">Proforma ${esc(g.proforma)} · ${g.cajas} caja${g.cajas==1?"":"s"}</div></div>
+    <div><div class="eyebrow">Reimprimir guías</div><h3 style="font-size:22px">${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</h3><div class="note">${esc(guProfTxt(g))} · ${g.cajas} caja${g.cajas==1?"":"s"}</div></div>
     <div style="display:grid;gap:8px"><b>¿Cuáles guías quiere reimprimir?</b>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="gu-cu" value="todas" checked style="width:20px;height:20px"> Todas (${g.cajas})</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="gu-cu" value="algunas" style="width:20px;height:20px"> Solo algunas</label>
@@ -2785,20 +2823,25 @@ function guEditar(){
 document.addEventListener("input",e=>{
   if(e.target.id==="gu-q"){const s=$("#gu-sug");if(s)s.innerHTML=guSugHtml()}
   else if(e.target.id==="gu-hq"){GU.hq=e.target.value;const h=$("#gu-hl");if(h)h.innerHTML=guHistHtml()}
-  else if(e.target.id==="gu-prof"||e.target.id==="gu-cajas"){const er=$("#gu-err");if(er)er.textContent=""}
+  else if(e.target.id==="gu-prof"||e.target.id==="gu-cajas"){const er=$("#gu-err");if(er)er.textContent="";GU.okRep=""}
+  else if(e.target.dataset&&e.target.dataset.guEx!=null){const i=+e.target.dataset.guEx;GU.ext[i]=e.target.value;GU.okRep="";const er=$("#gu-err");if(er)er.textContent="";
+    GU.ext.forEach((_,j)=>{const st=document.querySelector(`[data-gu-exs="${j}"]`);if(st){const x=guExtEstado(j);st.textContent=x.t;st.className="gu-exs "+x.c}})}
 });
 document.addEventListener("keydown",e=>{
   if(e.target.id==="gu-q"&&e.key==="Enter"){e.preventDefault();const b=$("#gu-sug [data-gu-sel]");if(b)b.click()}
   if((e.target.id==="gu-prof")&&e.key==="Enter"){e.preventDefault();$("#gu-cajas").focus()}
   if((e.target.id==="gu-cajas")&&e.key==="Enter"){e.preventDefault();guNueva()}
+  if(e.target.dataset&&e.target.dataset.guEx!=null&&e.key==="Enter"){e.preventDefault();$("#gu-cajas").focus()}
 });
 document.addEventListener("click",e=>{let b;
   if((b=e.target.closest("[data-gu-sel]"))){GU.sel=b.dataset.guSel;GU.suc=b.dataset.guSc||"";renderGuias();const it=guItem(GU.sel),p=$("#gu-prof");
     if(b.dataset.guPf&&p){p.value=b.dataset.guPf;if(!(it&&it.suc&&it.suc.length&&!GU.suc)){const c=$("#gu-cajas");if(c)c.focus()}return}
     if(!(it&&it.suc&&it.suc.length)){if(p)p.focus()}return}
   if((b=e.target.closest("[data-gu-suc]"))){GU.suc=b.dataset.guSuc;renderGuias();const p=$("#gu-prof");if(p)p.focus();return}
-  if(e.target.closest("[data-gu-otro]")){GU.sel=null;GU.suc="";renderGuias();const q=$("#gu-q");if(q){q.value="";q.focus()}return}
+  if(e.target.closest("[data-gu-otro]")){GU.sel=null;GU.suc="";GU.ext=[];GU.okRep="";guExtPintar();renderGuias();const q=$("#gu-q");if(q){q.value="";q.focus()}return}
   if(e.target.closest("#gu-imp")){guNueva();return}
+  if(e.target.closest("#gu-add")){const er=$("#gu-err");if(!guItem(GU.sel)){if(er)er.textContent="Primero escoja el cliente.";return}GU.ext.push("");GU.okRep="";guExtPintar(GU.ext.length-1);return}
+  if((b=e.target.closest("[data-gu-exq]"))){GU.ext.splice(+b.dataset.guExq,1);GU.okRep="";guExtPintar();return}
   if((b=e.target.closest("[data-gu-re]"))){guReimprimir(b.dataset.guRe);return}
   if(e.target.closest("[data-gu-edit]")){guEditar();return}
 });
