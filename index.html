@@ -2180,7 +2180,7 @@ async function iaRefrescar(force){
   if(!force&&Date.now()-IA.t<50000)return;
   IA.cargando=true;
   try{const r=await gcall("apiInteraIndice",gasToken,gasActor);
-    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.cot=r.cot||[];IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard();
+    if(r&&r.ok&&r.ts){const m={};(r.p||[]).forEach(x=>{colMarcar(x);const k=String(x.n);(m[k]=m[k]||[]).push(x)});const antes=iaVivo();IA.p=m;IA.cot=r.cot||[];IA.tp=r.tp||null;IA.ts=r.ts;IA.t=Date.now();IA.off=false;locGuardar();if(tab==="recibir")iaAplicar();if(tab==="alisto")renderAlisto();if(tab==="facturar"&&antes!==iaVivo())renderFact();if(tab==="aprobar")renderAprobar();if(tab==="rutas")renderBoard();
       // listas de los alistadores: se quitan las facturadas y se ve la sucursal (Luis, 15 dic 2026)
       if(tab==="consulta")renderConsulta();
       if(tab==="alistar"&&!AL2.sel){AL2.sig="";renderAlistar()}if(tab==="chequeo"&&!CQ.sel){CQ.sig="";renderChequeo()}if(tab==="rechequeo"&&!RC.sel){RC.sig="";renderRechequeo()}}
@@ -2458,10 +2458,11 @@ const ubicOrd=(a,b)=>String(a||"~").localeCompare(String(b||"~"),"es",{numeric:t
 const alistadoresLista=()=>personas().filter(p=>p.activo!==false&&tiene(p,"alistar")&&!tiene(p,"ajustes")).sort((a,b)=>a.nombre.localeCompare(b.nombre));
 async function detCargar(keys,forzar){
   keys=[...new Set(keys)].filter(k=>forzar||!DET[k]||Date.now()-DET[k].t>60000);
-  if(!keys.length||!gas)return;
+  if(!keys.length||!gas)return true;
   try{const r=await gcall("apiDetalle",gasToken,keys.map(k=>k.replace("_","|")),gasActor);
-    if(r&&r.ok)for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:x.l,ts:x.ts,t:Date.now()}:{l:null,t:Date.now()}}}
+    if(r&&r.ok){for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:x.l,ts:x.ts,t:Date.now()}:(DET[k]&&DET[k].l&&!DET[k].t?DET[k]:{l:null,t:Date.now()})}locGuardar();return true}}
   catch(e){console.error(e)}
+  return false;   // sin señal: quien llama espera un rato antes de volver a intentar (no se redibuja sin parar)
 }
 /* ---------- Consulta de proformas (Ventas) — Luis, 18 dic 2026 ----------
    El vendedor busca por número de proforma o por nombre del cliente y ve el estado (de Interakzion por ahora: Proformado,
@@ -3015,7 +3016,11 @@ const FOTO_SB="https://wzntsmbnsiafebfojaww.supabase.co/rest/v1/",FOTO_KEY="sb_p
 const FOTO={m:{},cargando:new Set(),t:null};
 function fotoDe(cod){if(FOTO.m[cod])return FOTO.m[cod];const t=(S.fotosArt||{})[cod];if(t&&t.u)return t.u;return FOTO.m[cod]===null?null:undefined}
 async function fotosCargar(cods){
+  // (24 dic 2026) Sin internet, la consulta falla: se espera 30 s antes de volver a intentar, para que la pantalla
+  // no se esté redibujando sin parar y los botones se puedan tocar
+  if(Date.now()<(FOTO.esperaHasta||0))return;
   const f=[...new Set(cods.map(String))].filter(c=>c&&!(c in FOTO.m)&&!FOTO.cargando.has(c));if(!f.length)return;
+  let bien=false;
   f.forEach(c=>FOTO.cargando.add(c));
   const h={apikey:FOTO_KEY,Authorization:"Bearer "+FOTO_KEY},q=encodeURIComponent("("+f.map(c=>'"'+c.replace(/"/g,"")+'"').join(",")+")");
   try{
@@ -3025,8 +3030,9 @@ async function fotosCargar(cods){
     f.forEach(c=>{FOTO.m[c]=null});
     (n||[]).forEach(x=>{if(x.img)FOTO.m[x.code]=/^https?:/.test(x.img)?x.img:FOTO_NEV+String(x.img).replace(/^\/+/,"")});
     (p||[]).forEach(x=>{if(x.img)FOTO.m[x.code]=FOTO_PERF+x.id+".webp?v="+FOTO_PERF_V});
-  }catch(e){console.warn("fotos",e)}
-  finally{f.forEach(c=>FOTO.cargando.delete(c));if(tab==="alistar"){AL2.sig="";renderAlistar()}}
+    bien=true;
+  }catch(e){console.warn("fotos",e);FOTO.esperaHasta=Date.now()+30000;setTimeout(()=>{if(tab==="alistar"){AL2.sig="";renderAlistar()}},30500)}
+  finally{f.forEach(c=>FOTO.cargando.delete(c));if(bien&&tab==="alistar"){AL2.sig="";renderAlistar()}}
 }
 function fotoBtn(cod){
   const u=fotoDe(cod);
@@ -3139,6 +3145,7 @@ function renderAlistar(){
   const root=$("#alr");if(!root)return;
   if(!gas){root.innerHTML=`<div class="panel note">Alisto funciona en la versión en línea, conectada con Interakzion.</div>`;return}
   const l=misAlistos();
+  if(!AL2.sel){const v=pendVolver("al",l);if(v){AL2.sel=v;AL2.sig=""}}
   if(AL2.sel&&!l.some(a=>a.k===AL2.sel)){AL2.sel=null;AL2.sig=""}
   if(!AL2.sel){
     const sig="L|"+l.map(a=>a.k+":"+(a.asig.id)+":"+(a.conta||"")+":"+(a.alisto?Object.keys(a.alisto.marcas||{}).length:0)).join(",");
@@ -3149,7 +3156,7 @@ function renderAlistar(){
         :`<div class="panel empty">No tiene proformas asignadas. Cuando Dixon le asigne una, aparece aquí.</div>`}</div>`;
     return}
   const k=AL2.sel,a=alDe(k),d=DET[k];
-  if(!d){if(AL2.sig!=="C|"+k){AL2.sig="C|"+k;root.innerHTML=`<div class="panel note">Cargando los artículos de la proforma ${esc(k.slice(2))}…</div>`;detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})}return}
+  if(!d){if(AL2.sig!=="C|"+k){AL2.sig="C|"+k;root.innerHTML=`<div class="panel note">Cargando los artículos de la proforma ${esc(k.slice(2))}…</div>`;detCargar([k],true).then(ok=>{if(ok){AL2.sig="";renderAlistar()}else setTimeout(()=>{if(AL2.sel===k){AL2.sig="";renderAlistar()}},15000)})}return}
   if(!d.l){if(AL2.sig!=="N|"+k){AL2.sig="N|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-alr-volver>← Mis proformas</button></div><div class="panel note">Todavía no llegan de Interakzion los artículos de la proforma ${esc(k.slice(2))}. Espere un minuto; se revisa sola.</div>`;
     setTimeout(()=>{if(tab==="alistar"&&AL2.sel===k)detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})},30000)}return}
   const marcas=alMarcas(k),lineas=d.l.slice().sort((x,y)=>ubicOrd(x[3],y[3])||String(x[1]).localeCompare(String(y[1])));
@@ -3170,14 +3177,15 @@ async function alEnviar(){
   clearTimeout(AL2.envT);
   for(const k of Object.keys(AL2.draft)){
     const marcas=AL2.draft[k];if(!Object.keys(marcas).length){delete AL2.draft[k];continue}
+    if(!pendEsMio("al",k))continue;   // marcas guardadas de otra persona: esperan a que ella entre con su clave
     try{const r=await gcall("apiAlistoMarcar",gasToken,k,{marcas},gasActor);if(!r||r.ok===false)throw alErr(r);
       const a=alDe(k);if(a)a.alisto=r.alisto;
-      if(AL2.draft[k]===marcas)delete AL2.draft[k]}
-    catch(x){fail(x);return false}
+      if(AL2.draft[k]===marcas){delete AL2.draft[k];pendListo("al",k)}}
+    catch(x){if(pendFallo(x,"al",k))return false;fail(x);return false}
   }
   return true;
 }
-function alMarcar(k,cod,m){(AL2.draft[k]=AL2.draft[k]||{})[cod]=m;AL2.sig="";renderAlistar();clearTimeout(AL2.envT);AL2.envT=setTimeout(alEnviar,1500)}
+function alMarcar(k,cod,m){(AL2.draft[k]=AL2.draft[k]||{})[cod]=m;pendMarca("al",k);AL2.sig="";renderAlistar();clearTimeout(AL2.envT);AL2.envT=setTimeout(alEnviar,1500)}
 function pedirFaltante(k,cod){
   const l=(DET[k]&&DET[k].l||[]).find(x=>x[0]===cod);if(!l)return;
   const sh=$("#sheet");
@@ -3201,7 +3209,7 @@ function alTerminar(){
     const b=ev.target.closest("[data-alr-fin-ok]");if(!b)return;b.disabled=true;
     clearTimeout(AL2.envT);
     try{const r=await gcall("apiAlistoMarcar",gasToken,k,{marcas:AL2.draft[k]||{},terminar:true},gasActor);if(!r||r.ok===false)throw alErr(r);
-      delete AL2.draft[k];const a=alDe(k);if(a)a.alisto=r.alisto;
+      delete AL2.draft[k];pendListo("al",k);const a=alDe(k);if(a)a.alisto=r.alisto;
       sh.hidden=true;sh.onclick=null;AL2.sel=null;AL2.sig="";toast("Alisto terminado. Se imprime la hoja para el re-chequeo físico.");renderAlistar();refrescar();
       imprimirHoja(k,true)}   // (Luis, 16 dic 2026) la hoja sale apenas se termina el alisto
     catch(x){b.disabled=false;fail(x)}
@@ -3258,7 +3266,7 @@ function codigoAjeno(tipo,cod,k,alCerrar){
 document.addEventListener("keydown",e=>{const ov=$("#cod-ajeno");if(ov&&!ov.hidden){e.preventDefault();e.stopPropagation()}},true);
 
 /* ---------- Pestaña «Chequeo» ---------- */
-const CQ={sel:null,conteo:{},cod:null,msg:"",ok:true,sig:"",rec:null,envT:null,buf:"",teclado:false};
+const CQ={sel:null,conteo:{},pend:new Set(),cod:null,msg:"",ok:true,sig:"",rec:null,envT:null,buf:"",teclado:false};
 function paraChequeo(){
   return Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>a.alisto&&a.alisto.estado==="hecho"&&!(a.chequeo&&a.chequeo.estado==="hecho")&&!alFacturadaIA(a.k))
     .sort((a,b)=>(a.alisto.fin||0)-(b.alisto.fin||0));
@@ -3268,6 +3276,7 @@ function renderChequeo(){
   const root=$("#cqr");if(!root||CQ.rec)return;
   if(!gas){root.innerHTML=`<div class="panel note">Chequeo funciona en la versión en línea, conectada con Interakzion.</div>`;return}
   const l=paraChequeo();
+  if(!CQ.sel){const v=pendVolver("cq",l);if(v){CQ.sel=v;CQ.sig=""}}
   if(CQ.sel&&!l.some(a=>a.k===CQ.sel)){CQ.sel=null;CQ.sig=""}
   if(!CQ.sel){
     const sig="L|"+l.map(a=>a.k+":"+((a.chequeo&&Object.keys(a.chequeo.conteo||{}).length)||0)).join(",");
@@ -3279,7 +3288,7 @@ function renderChequeo(){
     return}
   const k=CQ.sel,a=alDe(k),d=DET[k];
   if(!d||!d.l){if(CQ.sig!=="C|"+k){CQ.sig="C|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-cq-volver>← Pedidos</button></div><div class="panel note">${d?"Todavía no llegan de Interakzion los artículos de esta proforma. Espere un minuto.":"Cargando la proforma…"}</div>`;
-    detCargar([k],true).then(()=>{CQ.sig="";renderChequeo()})}return}
+    detCargar([k],true).then(ok=>{if(ok){CQ.sig="";renderChequeo()}else setTimeout(()=>{if(CQ.sel===k){CQ.sig="";renderChequeo()}},15000)})}return}
   const c=CQ.conteo[k]||(CQ.conteo[k]={...((a.chequeo&&a.chequeo.conteo)||{})});
   const esc_=Object.keys(c).filter(cod=>d.l.some(x=>x[0]===cod)).length;
   const sig="D|"+k+"|"+JSON.stringify(c)+"|"+CQ.cod+"|"+CQ.msg+"|"+CQ.teclado+"|"+d.ts;if(sig===CQ.sig)return;CQ.sig=sig;
@@ -3313,14 +3322,17 @@ function cqGuardarCant(){
   const v=String(i.value).trim(),q=Number(v);
   if(v===""||!(q>=0)||!Number.isFinite(q)){toast("Escriba cuántas unidades hay.");i.focus();return}
   const l=DET[k].l.find(x=>x[0]===CQ.cod);
-  (CQ.conteo[k]=CQ.conteo[k]||{})[CQ.cod]=q;CQ.msg="✓ "+esc(l?l[1]:CQ.cod)+": <b>"+fmtCant(q)+"</b>. Escanee el siguiente.";CQ.ok=true;CQ.cod=null;
+  (CQ.conteo[k]=CQ.conteo[k]||{})[CQ.cod]=q;CQ.pend.add(k);pendMarca("cq",k);CQ.msg="✓ "+esc(l?l[1]:CQ.cod)+": <b>"+fmtCant(q)+"</b>. Escanee el siguiente.";CQ.ok=true;CQ.cod=null;
   CQ.sig="";renderChequeo();
   clearTimeout(CQ.envT);CQ.envT=setTimeout(()=>cqEnviar(k),1500);
 }
 async function cqEnviar(k){
   clearTimeout(CQ.envT);
-  try{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{}},gasActor);if(!r||r.ok===false)throw alErr(r);const a=alDe(k);if(a)a.chequeo=r.chequeo;return true}
-  catch(x){fail(x);return false}
+  if(!pendEsMio("cq",k))return false;
+  const env=CQ.conteo[k]||{},sello=JSON.stringify(env);
+  try{const r=await gcall("apiChequeo",gasToken,k,{conteo:env},gasActor);if(!r||r.ok===false)throw alErr(r);const a=alDe(k);if(a)a.chequeo=r.chequeo;
+    if(JSON.stringify(CQ.conteo[k]||{})===sello){CQ.pend.delete(k);pendListo("cq",k)}return true}
+  catch(x){if(pendFallo(x,"cq",k))return false;fail(x);return false}
 }
 async function cqCerrar(){
   const k=CQ.sel;if(!k)return;
@@ -3513,6 +3525,7 @@ function renderRechequeo(){
   const root=$("#rcr");if(!root||CQ.rec)return;
   if(!gas){root.innerHTML=`<div class="panel note">Re-chequeo funciona en la versión en línea, conectada con Interakzion.</div>`;return}
   const l=paraRechequeo();
+  if(!RC.sel){const v=pendVolver("rc",l);if(v){RC.sel=v;RC.sig=""}}
   if(RC.sel&&!l.some(a=>a.k===RC.sel)){RC.sel=null;RC.sig=""}
   if(!RC.sel){
     const hh=rcHechas();
@@ -3526,7 +3539,7 @@ function renderRechequeo(){
     return}
   const k=RC.sel,a=alDe(k),d=DET[k];
   if(!d||!d.l){if(RC.sig!=="C|"+k){RC.sig="C|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-rc-volver>← Pedidos</button></div><div class="panel note">${d?"Todavía no llegan de Interakzion los artículos de esta proforma. Espere un minuto.":"Cargando la proforma…"}</div>`;
-    detCargar([k],true).then(()=>{RC.sig="";renderRechequeo()})}return}
+    detCargar([k],true).then(ok=>{if(ok){RC.sig="";renderRechequeo()}else setTimeout(()=>{if(RC.sel===k){RC.sig="";renderRechequeo()}},15000)})}return}
   const m=rcMarcas(k),ls=rcOrden(d.l),n=ls.filter(x=>rcOk(x,m)).length,todo=n===ls.length;
   const sig="D|"+k+"|"+JSON.stringify(m)+"|"+d.ts+"|"+RC.msg+"|"+RC.teclado;if(sig===RC.sig)return;RC.sig=sig;
   const _m=$("#rc-man"),_mv=_m?_m.value:"",_mf=!!_m&&document.activeElement===_m;
@@ -3550,7 +3563,7 @@ function rcEscaneo(cod){
   if(!l){RC.msg="";RC.sig="";renderRechequeo();codigoAjeno("roja",cod,k,()=>{const i=$(RC.man?"#rc-man":"#rc-scan");if(i)try{i.focus()}catch(e){}});return}
   const m=rcMarcas(k),nom=esc(l[1]||l[0]);
   if(rcOk(l,m)){RC.msg="✓ "+nom+" ya estaba confirmado. Escanee el siguiente.";RC.ok=true;alBeep(true);RC.sig="";renderRechequeo();return}
-  const dr=RC.draft[k]||(RC.draft[k]={});dr[l[0]]=Number(l[2]);
+  const dr=RC.draft[k]||(RC.draft[k]={});dr[l[0]]=Number(l[2]);pendMarca("rc",k);
   RC.msg="✓ "+nom+": confirmado. Escanee el siguiente.";RC.ok=true;alBeep(true);RC.sig="";renderRechequeo();
   clearTimeout(RC.envT);RC.envT=setTimeout(()=>rcEnviar(k),1500);
   const m2=rcMarcas(k);
@@ -3558,10 +3571,11 @@ function rcEscaneo(cod){
 }
 async function rcEnviar(k){
   clearTimeout(RC.envT);const dr=RC.draft[k];if(!dr||!Object.keys(dr).length)return true;
+  if(!pendEsMio("rc",k))return false;
   const env={};for(const c in dr)env[c]=dr[c]===null?null:1;
   try{const r=await gcall("apiRechequeo",gasToken,k,{marcas:env},gasActor);if(!r||r.ok===false)throw alErr(r);
-    const a=alDe(k);if(a)a.rechequeo=r.rechequeo;delete RC.draft[k];return true}
-  catch(x){fail(x);return false}
+    const a=alDe(k);if(a)a.rechequeo=r.rechequeo;if(RC.draft[k]===dr){delete RC.draft[k];pendListo("rc",k)}return true}
+  catch(x){if(pendFallo(x,"rc",k))return false;fail(x);return false}
 }
 async function rcTerminar(){
   const k=RC.sel;if(!k)return;
@@ -3589,6 +3603,131 @@ document.addEventListener("click",e=>{
 });
 window.addEventListener("pagehide",()=>{for(const k in RC.draft)rcEnviar(k)});
 
+
+/* ---------- Si se va la luz o el internet (Luis, 24 dic 2026) ----------
+   «A como quedó antes, así se ve cuando regrese.» Cada aparato guarda en su memoria propia:
+   1. Las marcas de Alisto, los conteos de Chequeo, las marcas de Re-chequeo y el conteo de cajas de la carga que todavía
+      no llegaron al servidor, con la persona que las hizo. Se envían solas cuando vuelve la señal; si la tablet se apagó,
+      siguen ahí al encenderla. Las de otra persona esperan a que esa persona entre con su clave.
+   2. Qué pedido tenía abierto cada persona en Alisto, Chequeo y Re-chequeo: al volver, se abre ese mismo pedido.
+   3. Una copia de los últimos datos (pedidos, rutas, Interakzion y los artículos de los pedidos abiertos), para que la
+      pantalla se vea igual aunque el aparato se encienda sin internet. Al volver la señal se actualiza sola. */
+const PEND_LS="despacho.pend.v1";
+const PEND={own:{},sel:{},usado:{}};
+const pendYo=()=>sesion?{p:String(sesion.id),n:sesion.nombre||""}:null;   // la persona que tiene el aparato (con su clave o la cuenta del aparato)
+function pendMarca(t,k){const y=pendYo();if(!y)return;if(!PEND.own[t+"|"+k])PEND.own[t+"|"+k]={p:y.p,n:y.n};pendGuardar()}
+function pendListo(t,k){delete PEND.own[t+"|"+k];pendGuardar()}
+function pendEsMio(t,k){const o=PEND.own[t+"|"+k];if(!o)return true;const y=pendYo();return !!y&&y.p===o.p}
+// Sin señal, servidor ocupado o sesión: se queda guardado y se reintenta. Si el pedido ya no se puede tocar (ya alistado,
+// ya chequeado, facturado o se lo quitaron), se descarta con el aviso de siempre.
+function pendFallo(x,t,k){
+  const c=x&&x.code||"RED";
+  if(c==="RED"||c==="OCUPADO"||c==="SESION"){pendAviso();return true}
+  if(["YA_ALISTADO","YA_FACTURADA","YA_CHEQUEADO","YA_RECHEQUEADO","SIN_ASIGNAR","SIN_ALISTAR","SIN_CHEQUEAR"].includes(c)
+     ||(c==="NO_ES_SUYO"&&(()=>{const a=alDe(k),o=PEND.own[t+"|"+k];return a&&a.asig&&o&&String(a.asig.id)!==o.p})())){
+    if(t==="al")delete AL2.draft[k];if(t==="cq")CQ.pend.delete(k);if(t==="rc")delete RC.draft[k];pendListo(t,k);return false}
+  pendAviso();return false;
+}
+function pendCuenta(){
+  const n=o=>Object.values(o||{}).reduce((s,d)=>s+Object.keys(d||{}).length,0);
+  return n(AL2.draft)+[...CQ.pend].length+n(RC.draft);
+}
+function pendGuardar(){
+  if(!pendCargado)return;   // todavía no se ha leído lo guardado: no se pisa
+  try{
+    const cq={};CQ.pend.forEach(k=>{if(CQ.conteo[k])cq[k]=CQ.conteo[k]});
+    const cg={};Object.entries(cargaDraft).forEach(([c,d])=>{if(d&&Object.values(d).some(v=>String(v||"").trim()!==""))cg[c]=d});
+    const y=pendYo(),sel={...PEND.sel};
+    if(y){const pr=sel[y.p]||{},ya=t=>PEND.usado[y.p+"|"+t];   // lo guardado no se pisa antes de reabrirlo
+      sel[y.p]={al:ya("al")?(AL2.sel||""):(pr.al||""),cq:ya("cq")?(CQ.sel||""):(pr.cq||""),rc:ya("rc")?(RC.sel||""):(pr.rc||""),ts:Date.now()}}
+    const own={};Object.keys(PEND.own).forEach(x=>{const [t,k]=[x.slice(0,2),x.slice(3)];if((t==="al"&&AL2.draft[k])||(t==="cq"&&CQ.pend.has(k))||(t==="rc"&&RC.draft[k]))own[x]=PEND.own[x]});
+    PEND.own=own;PEND.sel=sel;
+    const txt=JSON.stringify({al:AL2.draft,cq,rc:RC.draft,cg,own,sel,ts:Date.now()});
+    if(txt.replace(/"ts":\d+/g,"")===pendUlt)return;pendUlt=txt.replace(/"ts":\d+/g,"");
+    try{localStorage.setItem(PEND_LS,txt)}catch(e){}
+    // También en la base del aparato, escrita «en firme» al disco: si se va la luz de golpe, no se pierde lo último
+    LOC.put("pend",txt,true).catch(()=>{});
+  }catch(e){}
+}
+let pendUlt="";
+function pendCargar(){
+  if(pendCargado)return;pendCargado=true;
+  let d0=null;try{d0=JSON.parse(localStorage.getItem(PEND_LS)||"null")}catch(e){}
+  pendMezclar(d0);
+  // la copia «en firme» puede ser más nueva (si se fue la luz antes de que el navegador guardara la otra)
+  LOC.get("pend").then(t=>{let d=null;try{d=JSON.parse(t||"null")}catch(e){}
+    if(d&&(!d0||(d.ts||0)>(d0.ts||0))){pendMezclar(d);PEND.usado={};AL2.sig="";CQ.sig="";RC.sig="";render();pendGuardar();setTimeout(pendEnviar,800)}}).catch(()=>{});
+}
+function pendMezclar(d){
+  try{if(!d)return;
+    Object.entries(d.al||{}).forEach(([k,m])=>{AL2.draft[k]={...m,...(AL2.draft[k]||{})}});
+    Object.entries(d.cq||{}).forEach(([k,c])=>{CQ.conteo[k]={...c,...(CQ.conteo[k]||{})};CQ.pend.add(k)});
+    Object.entries(d.rc||{}).forEach(([k,m])=>{RC.draft[k]={...m,...(RC.draft[k]||{})}});
+    Object.entries(d.cg||{}).forEach(([c,m])=>{cargaDraft[c]={...m,...(cargaDraft[c]||{})}});
+    PEND.own={...(d.own||{}),...PEND.own};
+    // lo abierto vale por 12 horas: después de eso cada quien empieza desde la lista
+    Object.entries(d.sel||{}).forEach(([p,v])=>{if(v&&Date.now()-(v.ts||0)<12*3600e3)PEND.sel[p]=v});
+  }catch(e){}
+}
+// Al entrar la persona, se abre el pedido que tenía abierto (una sola vez por pantalla)
+function pendVolver(t,lista){
+  const y=pendYo();if(!y)return null;const u=y.p+"|"+t;if(PEND.usado[u])return null;
+  const v=PEND.sel[y.p]&&PEND.sel[y.p][t];if(!v){PEND.usado[u]=1;return null}
+  if(!Object.keys(S.alistos||{}).length)return null;   // todavía no hay datos: se espera
+  PEND.usado[u]=1;if(!lista.some(a=>a.k===v))return null;
+  if(t==="al")setTimeout(()=>msjEncolar([v],"alisto"),50);   // el mensaje de la proforma sale cada vez que se abre
+  if(t!=="al")detCargar([v],false).then(ok=>{if(!ok)return;if(t==="cq"){CQ.sig="";renderChequeo()}else{RC.sig="";renderRechequeo()}});
+  return v;
+}
+function pendAviso(sinSenal){
+  const n=pendCuenta();if(!n)return;
+  const otros=[...new Set(Object.values(PEND.own).filter(o=>{const y=pendYo();return !y||y.p!==o.p}).map(o=>o.n).filter(Boolean))];
+  const ot=otros.length?`Hay marcas de ${otros.join(", ")} guardadas en este aparato: que entre${otros.length>1?"n":""} con su clave para enviarlas.`:"";
+  if(sinSenal===false){if(ot)banner(ot);return}
+  banner(`Sin señal: ${n} marca${n==1?"":"s"} guardada${n==1?"":"s"} en este aparato. Se envían solas cuando vuelva la señal.`+(ot?" "+ot:""));
+}
+let pendEnviando=false;
+async function pendEnviar(){
+  if(pendEnviando||!gas||!gasToken||!pendCuenta())return;
+  pendEnviando=true;
+  try{
+    let ok=true;
+    if(Object.keys(AL2.draft).length)ok=(await alEnviar())&&ok;
+    for(const k of [...CQ.pend])if(k!==CQ.sel||!CQ.envT)ok=(await cqEnviar(k))&&ok;
+    for(const k of Object.keys(RC.draft))ok=(await rcEnviar(k))&&ok;
+    if(ok&&!pendCuenta()){banner("");refrescar()}else if(pendCuenta()&&conectado)pendAviso(false);
+    if(tab==="alistar"){AL2.sig="";renderAlistar()}
+  }finally{pendEnviando=false}
+}
+setInterval(()=>{if(pendCuenta())pendEnviar()},6000);
+setInterval(pendGuardar,2000);
+window.addEventListener("online",()=>setTimeout(pendEnviar,800));
+["pagehide","visibilitychange"].forEach(ev=>window.addEventListener(ev,pendGuardar));
+let pendCargado=false;
+
+// Copia de los últimos datos en el aparato (IndexedDB), por cuenta
+const LOC={db:null,
+  abrir(){if(!this.db)this.db=new Promise((ok,no)=>{try{const r=indexedDB.open("despacho-local",1);r.onupgradeneeded=()=>r.result.createObjectStore("d");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});return this.db},
+  async op(modo,fn,firme){const db=await this.abrir();return new Promise((ok,no)=>{let t;try{t=firme?db.transaction("d",modo,{durability:"strict"}):db.transaction("d",modo)}catch(e){t=db.transaction("d",modo)}const r=fn(t.objectStore("d"));t.oncomplete=()=>ok(r?r.result:undefined);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
+  put(k,v,firme){return this.op("readwrite",s=>s.put(v,k),firme)},get(k){return this.op("readonly",s=>s.get(k))}};
+const LOC_COLS=["aprob","panel","clientes","ordenes","cierres","alistadores","usuarios","etiquetas","cxc","tareas","talonarios","devgar","alistos","guias","encom","rutas","opciones","fotosArt"];
+let locT=null,locListo=false;
+function locGuardar(){if(!gas||!gasUsuario||!locListo)return;clearTimeout(locT);locT=setTimeout(()=>{
+  try{const d={ts:Date.now(),S:{},IA:{p:IA.p,cot:IA.cot||[],tp:IA.tp||null,ts:IA.ts},DET:{}};
+    LOC_COLS.forEach(k=>{if(S[k]!==undefined)d.S[k]=S[k]});
+    // artículos de los pedidos en proceso (Alisto, Chequeo, Re-chequeo)
+    const vivos=new Set(Object.keys(S.alistos||{}));Object.entries(DET).forEach(([k,v])=>{if(vivos.has(k)&&v&&v.l)d.DET[k]={l:v.l,ts:v.ts}});
+    LOC.put("datos:"+gasUsuario.id,JSON.parse(JSON.stringify(d))).catch(()=>{});
+  }catch(e){}},3000)}
+async function locCargar(id){
+  try{const d=await LOC.get("datos:"+id);if(!d||!d.S)return false;
+    LOC_COLS.forEach(k=>{if(d.S[k]!==undefined)S[k]=d.S[k]});
+    if(Array.isArray(S.rutas)&&S.rutas.length)S.rutas=conBodega(S.rutas);
+    if(d.IA&&d.IA.p&&!Object.keys(IA.p||{}).length){IA.p=d.IA.p;IA.cot=d.IA.cot||[];IA.tp=d.IA.tp||null;IA.ts=d.IA.ts||0;IA.t=1}
+    Object.entries(d.DET||{}).forEach(([k,v])=>{if(!DET[k])DET[k]={l:v.l,ts:v.ts,t:0}});
+    return true}catch(e){return false}
+}
+setInterval(()=>{if(locListo)locGuardar()},60000);
 /* ---------- Hoja de proforma (carta): datos del cliente, artículos con precio, cantidad, subtotal y total. Sin ubicaciones. ---------- */
 const mon=v=>(Number(v)||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 function iaDe(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x;return null}
@@ -11271,12 +11410,12 @@ async function refrescar0(){
       rutasRevisado=!!(cr&&cr.revisado);opcionesGuardadas=!!(j.config&&j.config.opciones);
       S.opciones={etiquetaModo:"orden",...((j.config&&j.config.opciones)||{})};
       S.fotosArt=(j.config&&j.config.fotosArt)||{};
-      render();guardarCacheGas();
+      render();guardarCacheGas();locListo=true;locGuardar();
     }else renderPrn();
     if(modoEstacion)procesarCola();
   }catch(e){
     if(e&&e.code==="SESION")return;
-    if(conectado){conectado=false;banner(gas?"Sin conexión a internet. La app se actualiza sola cuando vuelva la señal.":"Sin conexión con la computadora de despacho. Revise que esté encendida y con el programa abierto.")}
+    if(conectado){conectado=false;banner(gas?"Sin conexión a internet. Lo que haga queda guardado en este aparato y se envía solo cuando vuelva la señal.":"Sin conexión con la computadora de despacho. Revise que esté encendida y con el programa abierto.")}
   }finally{sondeando=false}
 }
 async function gasArrancar(){
@@ -11291,7 +11430,7 @@ async function gasArrancar(){
       if(!vencida&&i<3)await espera(1500*(i+1));
     }
     if(!vencida){let p=null;try{p=JSON.parse(lsGet("despacho.gas.persona")||"null")}catch(x){}
-      if(p&&p.id){cargarCacheGas(p.id);gasEntrar(p);banner("Reconectando con el servidor… Lo que registre se envía solo en cuanto conecte.");return}
+      if(p&&p.id){cargarCacheGas(p.id);const hay=await locCargar(p.id);gasEntrar(p);banner(hay?"Sin señal: se ve lo último que había antes de que se fuera la señal. Lo que haga queda guardado en este aparato y se envía solo en cuanto conecte.":"Reconectando con el servidor… Lo que registre se envía solo en cuanto conecte.");pendAviso();return}
       gasPantalla("login","No se pudo conectar con el servidor. Recargue la página en un momento: su sesión sigue abierta.");return}
   }
   gasToken=null;lsSet("despacho.gas.token","");
@@ -11309,7 +11448,7 @@ function rcVigiaOculta(){
 const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=["alisto","recibir"];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
 function gasEntrar(p){
-  gasUsuario=p;gasActor=null;sesion=gasSesionBase();actorRecuperar();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);
+  gasUsuario=p;gasActor=null;sesion=gasSesionBase();actorRecuperar();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);pendCargar();setTimeout(pendEnviar,2500);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
   if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?(esRecepSolo()?SONDEO_MS:SONDEO_OCULTA):(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
@@ -11905,6 +12044,9 @@ window.AYUDA={abrir,guiaDe,GUIAS};
 setTimeout(pintar,1200);  // la guía ya no se abre sola: solo con el botón «?» o «¿Cómo se usa?»
 })();
 /* /AYUDA-JS */
+/* Copia de la página en el aparato (Luis, 24 dic 2026): si se enciende sin internet, la herramienta abre igual.
+   Siempre se intenta primero la versión de internet, así que las actualizaciones llegan como siempre. */
+try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!/demo|prueba/i.test(location.pathname))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 /* Versión nueva: cada 2 minutos revisa si se publicó otra versión de la página. Si nadie está escribiendo
    (formulario de Recibir vacío, ninguna ventana abierta), recarga sola; si no, muestra un aviso para tocar. */
 (function(){
