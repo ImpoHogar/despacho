@@ -789,6 +789,17 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-pri.f-en{opacity:.6;border-style:dashed}.al-pri.f-listo{border-color:#2f9e44;background:rgba(47,158,68,.10)}
 .al-secs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.al-secs .chip{font-size:16px;padding:9px 14px}
 .al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}.al-kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.al-kpi b{display:block;font-size:26px;margin:4px 0 2px}
+.asg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.asg-card{background:var(--panel,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px;align-content:start}
+.asg-card.libre{border-color:#2f9e44;box-shadow:inset 0 0 0 1px #2f9e44}
+.asg-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.asg-hd h3{margin:0;font-size:20px}
+.asg-res{font-size:13px;color:var(--muted,#555);white-space:nowrap}.asg-libre{background:#2f9e44;color:#fff;border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px}
+.asg-ya{background:#fff4e6;border:1px solid #ffa94d;border-radius:10px;padding:6px 10px;font-weight:700;font-size:15px}
+.asg-ya.asg-chk{background:#e7f5ff;border-color:#4dabf7}.asg-ya small{font-weight:400;color:var(--muted,#555)}
+.asg-l{display:grid;gap:4px}.asg-t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#555);margin-top:2px}
+.asg-r{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;text-align:left;width:100%;background:none;border:1px solid var(--line);border-radius:10px;padding:6px 9px;cursor:pointer;font:inherit;color:inherit}
+.asg-r:hover{background:#f1f3f5}.asg-r .asg-c{font-weight:700;overflow-wrap:break-word}.asg-r .note{grid-column:2}
+.asg-r.ret{opacity:.6}.asg-vacio{font-size:14px;color:var(--muted,#555)}
 .al-tab{width:100%;border-collapse:collapse;font-size:14px}.al-tab th,.al-tab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.al-tab .num{text-align:right;white-space:nowrap}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
 .al-cli-h.timb,.al-card .al-cli-h.timb{background:#6f2dbd;color:#fff;border-color:#4c1d95}.al-cli-h.timb .al-timb{background:#fff;color:#6f2dbd}.al-cli-h.timb .al-dep{box-shadow:0 0 0 1.5px #fff}
@@ -1100,7 +1111,7 @@ body.tablet .note{font-size:16px}
     <div id="recu-cont"><div class="note">Cargando Ventas…</div></div>
   </section>
   <section data-view="alisto" hidden>
-    <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#2f9e44" data-alsec="listo" aria-pressed="false" id="al-sec-listo">✅ Listo</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
+    <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#1c7ed6" data-alsec="asig" aria-pressed="false">👥 Asignaciones</button><button type="button" class="chip" style="--c:#2f9e44" data-alsec="listo" aria-pressed="false" id="al-sec-listo">✅ Listo</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
       <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
@@ -1114,6 +1125,7 @@ body.tablet .note{font-size:16px}
     <div id="al-multi-bar" class="al-mbar" hidden></div>
     </div>
     <div id="al-v-listo" hidden><div id="lsr" style="display:grid;gap:14px"></div></div>
+    <div id="al-v-asig" hidden><div id="asg" style="display:grid;gap:14px"></div></div>
     <div id="al-v-rep" hidden></div>
   </section>
   <!-- ALISTO (alistadores) -->
@@ -2115,7 +2127,7 @@ function render(){
   revisarTareas();
   {const th=$("#t-hoy");if(th){const na=sesion&&permitido("hoy")?alertas().length:0;th.innerHTML="Hoy"+(na?`<span class="count" style="background:var(--bad)">${na}</span>`:"")}}
   if(tab==="aprobar")renderAprobar();
-  if(tab==="alisto")renderAlisto();
+  if(tab==="alisto"){renderAlisto();renderAsig()}
   if(tab==="alistar")renderAlistar();
   if(tab==="chequeo")renderChequeo();
   if(tab==="rechequeo")renderRechequeo();
@@ -2412,7 +2424,8 @@ function alRepPintar(){
 }
 function alSec(v){
   document.querySelectorAll("[data-alsec]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.alsec===v)));
-  $("#al-v-panel").hidden=v!=="panel";$("#al-v-rep").hidden=v!=="rep";$("#al-v-listo").hidden=v!=="listo";
+  $("#al-v-panel").hidden=v!=="panel";$("#al-v-rep").hidden=v!=="rep";$("#al-v-listo").hidden=v!=="listo";$("#al-v-asig").hidden=v!=="asig";
+  if(v==="asig"){ASG.sig="";renderAsig()}
   if(v==="rep")alRepCargar();
   if(v==="listo"){LSO.sig="";renderListo()}
 }
@@ -3086,6 +3099,50 @@ function fotoTomar(cod){
 setInterval(()=>{if(!MSJ.abierto&&MSJ.cola.length)msjMostrar()},2000);
 function cliSuc(o){return String((o&&o.cliente)||"")+(o&&o.sucursal?" · "+o.sucursal:"")}
 function alNombreIA(k){for(const x of Object.values(IA.p||{}).flat())if(alKey(x)===k)return x.nm||"";return ""}
+
+/* ---------- Asignaciones (Luis, 28 dic 2026) ----------
+   Para Angie (quien asigna): una tarjeta por alistador con lo que está haciendo ahora mismo («Shirley · Chequeando ·
+   BERNAL 34543») y, debajo, todas sus asignaciones que todavía no empieza. Los libres salen marcados y las tarjetas van
+   del que tiene menos trabajo al que tiene más. Tocar un pedido abre la pantalla de asignar de siempre (para pasárselo a otro). */
+const ASG={sig:"",det:0};
+function asgRuta(k){const x=iaDe(k);if(!x)return "";const c=Object.values(S.clientes||{}).find(c=>String(c.codigo||"")===codBase(iaCod(x)));const r=c&&rutaById(c.ruta);return r?r.nombre:""}
+function asgUnid(k){const d=DET[k];if(!d||!Array.isArray(d.l))return null;return d.l.reduce((t,l)=>t+(Number(l[2])||0),0)}
+function renderAsig(){
+  const box=$("#asg");if(!box||$("#al-v-asig").hidden)return;
+  if(!gas){box.innerHTML=`<div class="panel note">Asignaciones funciona en la versión en línea.</div>`;return}
+  const ahora=Date.now(),T=new Map();
+  const tarjeta=(id,nombre)=>{id=String(id);if(!T.has(id))T.set(id,{id,nombre:nombre||"—",ya:[],pend:[]});return T.get(id)};
+  alistadoresLista().forEach(p=>tarjeta(p.id,p.nombre));
+  const vivos=Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>!alTerm(a)&&!alFacturadaIA(a.k));
+  vivos.forEach(a=>{
+    if(a.chequeo&&a.chequeo.estado==="en"&&a.chequeo.porId!=null)tarjeta(a.chequeo.porId,a.chequeo.por).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:a.chequeo.ini});
+    else if(a.alisto&&a.alisto.estado==="en"&&(a.alisto.porId!=null||a.asig))tarjeta(a.alisto.porId!=null?a.alisto.porId:a.asig.id,a.alisto.por||(a.asig&&a.asig.nombre)).ya.push({a,t:"Alistando",cls:"",ts:a.alisto.ini});
+    else if(a.asig&&!(a.alisto&&a.alisto.estado))tarjeta(a.asig.id,a.asig.nombre).pend.push({a,ts:a.asig.ts||0});
+  });
+  // Unidades: se piden los artículos de los pedidos que todavía no se tienen (una vez por minuto como mucho)
+  const falta=[...T.values()].flatMap(t=>[...t.ya,...t.pend]).map(i=>i.a.k).filter(k=>!DET[k]);
+  if(falta.length&&ahora-ASG.det>60000){ASG.det=ahora;detCargar(falta,false).then(ok=>{if(ok){ASG.sig="";renderAsig()}})}
+  const unid=t=>[...t.ya,...t.pend].reduce((s,i)=>s+(asgUnid(i.a.k)||0),0);
+  const lista=[...T.values()].map(t=>({...t,n:t.ya.length+t.pend.length,u:unid(t)}))
+    .filter(t=>t.n||alistadoresLista().some(p=>String(p.id)===t.id))
+    .sort((a,b)=>a.n-b.n||a.u-b.u||a.nombre.localeCompare(b.nombre,"es"));
+  const sig=JSON.stringify(lista.map(t=>[t.id,t.ya.map(i=>i.a.k+i.t),t.pend.map(i=>i.a.k+contaAl(i.a.k)),t.u]))+Math.floor(ahora/60000);
+  if(sig===ASG.sig)return;ASG.sig=sig;
+  const nom=k=>{const a=alDe(k)||{};return a.cliente||alNombreIA(k)||"—"};
+  const fila=(i,extra)=>{const k=i.a.k,u=asgUnid(k),ru=asgRuta(k),ce=contaAl(k),suc=sucDe(k);
+    return `<button type="button" class="asg-r${ce==="ret"?" ret":""}" data-al-asig="${esc(k)}" title="Tocar para pasárselo a otro alistador">
+      <span class="mono"><b>${esc(k.slice(2))}</b> <b class="al-dep ${k[0]==="P"?"p":"b"}">${esc(k[0])}</b></span><span class="asg-c">${esc(nom(k))}${suc?" · 📍"+esc(suc):""}</span>
+      <span class="note">${[i.ts?"asignado "+hace(i.ts,ahora):"",ru,u!==null?fmtCant(u)+" unid.":"",ce==="ret"?"✕ Retenido por Contabilidad":ce!=="ok"?"⏳ Esperando a Contabilidad":"",extra||""].filter(Boolean).map(esc).join(" · ")}</span></button>`};
+  const libres=lista.filter(t=>!t.n).length,totP=lista.reduce((s,t)=>s+t.pend.length,0);
+  box.innerHTML=`<div><h2 style="font-size:30px">Asignaciones por alistador</h2>
+    <div class="note">Lo que cada alistador está haciendo ahora y todo lo que tiene asignado sin empezar. Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
+    <div class="note" style="margin-top:4px"><b>${libres}</b> libre${libres==1?"":"s"} · <b>${totP}</b> pedido${totP==1?"":"s"} asignado${totP==1?"":"s"} sin empezar</div></div>
+    <div class="asg-grid">${lista.length?lista.map(t=>`<article class="asg-card${t.n?"":" libre"}">
+      <div class="asg-hd"><h3>${esc(nomCorto(t.nombre))}</h3>${t.n?`<span class="asg-res">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" unid.":""}</span>`:`<span class="asg-libre">Libre</span>`}</div>
+      ${t.ya.map(i=>`<div class="asg-ya ${i.cls}">${i.cls?"🔎":"🧺"} ${esc(i.t)} · ${esc(nom(i.a.k))} <span class="mono">${esc(i.a.k.slice(2))}</span> <small>${i.ts?esc(hace(i.ts,ahora)):""}</small></div>`).join("")}
+      ${t.pend.length?`<div class="asg-t">Asignados sin empezar (${t.pend.length})</div><div class="asg-l">${t.pend.sort((a,b)=>a.ts-b.ts).map(i=>fila(i)).join("")}</div>`:t.ya.length?"":`<div class="asg-vacio">No tiene nada asignado.</div>`}
+    </article>`).join(""):`<div class="panel note">Todavía no hay alistadores con el permiso «Alistar» (Ajustes → Usuarios).</div>`}</div>`;
+}
 function abrirAsignar(k){
   const sh=$("#sheet"),a=alDe(k)||{},nombre=a.cliente||alNombreIA(k),hecho=!!(a.alisto&&a.alisto.estado==="hecho"),lista=alistadoresLista();
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar alistador">
@@ -4043,7 +4100,7 @@ function renderAlisto(){
   else sab.innerHTML="";
 }
 document.addEventListener("change",e=>{const c=e.target.closest("[data-al-ns]");if(!c)return;const ns=new Set(alNoSale());c.checked?ns.add(c.dataset.alNs):ns.delete(c.dataset.alNs);lsSet("despacho.alisto.nosale",JSON.stringify({f:alHoy(),r:[...ns]}));renderAlisto()});
-setInterval(()=>{if(tab==="alisto"){iaRefrescar();renderAlisto()}},20000);
+setInterval(()=>{if(tab==="alisto"){iaRefrescar();renderAlisto();ASG.sig="";renderAsig()}},20000);
 
 let rxTimb=null,rxTimbVen=null;   // rxTimbVen: lo que marcó Ventas para esta proforma (si lo marcó)
 function rxTimbAviso(){const a=$("#rx-timb-av");if(!a)return;
