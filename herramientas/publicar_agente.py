@@ -13,6 +13,8 @@ os.makedirs(dst, exist_ok=True)
 lista = []
 # credito.ps1 (aprobación automática por crédito) va desde la 5.3: la 5.2 primero enseña a actualizar.ps1 a aceptarlo
 if os.path.exists(os.path.join(src, 'credito.ps1')): ARCH = ARCH + ['credito.ps1']
+# copia.ps1 (copia completa de Interakzion para las consultas) va desde la 5.18: la 5.17 primero enseña a actualizar.ps1 a aceptarlo
+if os.path.exists(os.path.join(src, 'copia.ps1')): ARCH = ARCH + ['copia.ps1']
 for n in ARCH:
     b = open(os.path.join(src, n), 'rb').read()
     open(os.path.join(dst, n), 'wb').write(b)

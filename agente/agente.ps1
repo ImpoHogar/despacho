@@ -70,6 +70,7 @@ function Limpiar([string]$s) {
 
 # 5.13 (15 dic 2026): el Mensaje de la proforma (NOTAFAC) se manda en todas, no solo en COLABORADORES (ej. «timbrado y etiquetas»)
 # 5.12 (15 dic 2026): sucursales de los clientes (SUCURSALES.DBF: CODCLI + CODIGO -> NOMBRE). Ej. Vision Macrocomos 2 = ESTE.
+# 5.17 (28 dic 2026): corre también «copia.ps1» (si está): copia completa de Interakzion (solo lectura) para las consultas de Gerencia en Despacho
 function Leer-Sucursales([string]$ruta) {
   $m = @{}
   if (-not (Test-Path -LiteralPath $ruta)) { return $m }
@@ -359,6 +360,11 @@ try {
   # ---- Crédito de los clientes (aprobación automática por crédito): va aparte ----
   $rcred = Join-Path $aqui 'credito.ps1'
   if (Test-Path -LiteralPath $rcred) { try { $cmsg = & $rcred $cfg $aqui; if ($cmsg) { $msg += [string]$cmsg } } catch { $msg += (' | ERROR credito: ' + $_.Exception.Message) } }
+
+  # ---- Copia completa de Interakzion para las consultas de Gerencia (5.17, 28 dic 2026): va aparte ----
+  # Solo lee. La primera copia de las tablas grandes se hace de noche; despues, solo lo nuevo.
+  $rcop = Join-Path $aqui 'copia.ps1'
+  if (Test-Path -LiteralPath $rcop) { try { $pmsg = & $rcop $cfg $aqui; if ($pmsg) { $msg += [string]$pmsg } } catch { $msg += (' | ERROR copia: ' + $_.Exception.Message) } }
 
   # ---- Clientes: cuando cambia la tabla o cada 30 minutos ----
   $marcaArch = Join-Path $aqui 'clientes.marca'

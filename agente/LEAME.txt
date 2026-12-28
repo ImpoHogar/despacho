@@ -1,6 +1,12 @@
 DESPACHO Y RUTAS - ENLACE CON INTERAKZION (version 5.0)
 
 Que hace:
+  - COPIA PARA CONSULTAS (version 5.17 / 5.18, dic 2026): copia completa de Interakzion
+    (solo lectura) para que Gerencia le pueda preguntar al asistente de Despacho. Manda
+    las mismas tablas y columnas que AI BUSINESS HUB, con todo su historial. La primera
+    copia de las tablas grandes se hace de noche (9 p. m. a 5 a. m.); despues, cada minuto,
+    solo lo nuevo, y cada noche se repasan los bloques que cambiaron. De la tabla de
+    usuarios solo se leen numero, nombre y grupo: la clave nunca se lee. Avance en copia.estado.
   - HOJA DE PROFORMA (version 5.0): ademas manda el PRECIO, el TOTAL de cada linea, el I.V.,
     el impuesto y el descuento (de la misma tabla, solo lectura), en el orden de la proforma.
   - ALISTO (version 4.9): cada minuto lee los ARTICULOS y CANTIDADES de las proformas
