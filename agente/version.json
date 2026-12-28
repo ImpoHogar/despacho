@@ -1,5 +1,5 @@
 {
- "version": "5.17",
+ "version": "5.18",
  "archivos": [
   {
    "nombre": "agente.ps1",
@@ -52,6 +52,10 @@
   {
    "nombre": "credito.ps1",
    "sha256": "5FD65EE88A381B2EED27513C108BC38F06FF34BDE0A9B4E1D08EAD20C985C4FA"
+  },
+  {
+   "nombre": "copia.ps1",
+   "sha256": "91D9ECEE3BACF3ACCFF1BFED7788FCF99EF0701486A3882AAD1A34651E3C4BAA"
   }
  ],
  "reiniciarMarcas": []
