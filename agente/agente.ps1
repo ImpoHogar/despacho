@@ -1,4 +1,4 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.11)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.19)
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -70,6 +70,8 @@ function Limpiar([string]$s) {
 
 # 5.13 (15 dic 2026): el Mensaje de la proforma (NOTAFAC) se manda en todas, no solo en COLABORADORES (ej. «timbrado y etiquetas»)
 # 5.12 (15 dic 2026): sucursales de los clientes (SUCURSALES.DBF: CODCLI + CODIGO -> NOMBRE). Ej. Vision Macrocomos 2 = ESTE.
+# 5.19 (29 dic 2026): manda también a quién está asignada cada proforma en «Proformado» (USU_ALISTO) y la hora de la
+#   asignación (bitácora movs_usu, «Asigna Usu Alisto»), para la vista Asignaciones del Panel de pedidos. Solo lectura.
 # 5.17 (28 dic 2026): corre también «copia.ps1» (si está): copia completa de Interakzion (solo lectura) para las consultas de Gerencia en Despacho
 function Leer-Sucursales([string]$ruta) {
   $m = @{}
@@ -108,7 +110,7 @@ function Leer-Sucursales([string]$ruta) {
   return $m
 }
 
-function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos, $sucs) {
+function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos, $sucs, $asg) {
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
   try {
     $br = New-Object IO.BinaryReader($fs)
@@ -163,7 +165,9 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
       $fa = ((& $get 'NROFAC') -replace '\.0+$', '').TrimStart('0')
       $mo = (& $get 'MONTO')
       # 5.11: quien esta alistando (USU_ALISTO), para que el Panel de pedidos diga «Alistando por»
-      $ua = ''; if ($vivo -and $est -ne 'Proformado' -and $campos.ContainsKey('USU_ALISTO')) { $ua = ((& $get 'USU_ALISTO') -replace '\.0+$', '').Trim(); if ($ua -eq '0') { $ua = '' } }
+      # 5.19: también en «Proformado» (a quién se la asignaron) y la hora de la última asignación en Interakzion
+      $ua = ''; if ($vivo -and $campos.ContainsKey('USU_ALISTO')) { $ua = ((& $get 'USU_ALISTO') -replace '\.0+$', '').Trim(); if ($ua -eq '0') { $ua = '' } }
+      $at = ''; if ($ua -and $asg -and $asg.ContainsKey($num)) { $at = $asg[$num] }
       $pl = ''
       if ($fa -and $plazos -and $plazos.ContainsKey($fa)) { $pl = $plazos[$fa] }
       $cod = ((& $get 'CODIGO') -replace '\.0+$', '')
@@ -176,7 +180,7 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
           if ($sucs -and $sucs.ContainsKey($kk)) { $sn = $sucs[$kk] } else { $sn = 'Sucursal ' + ([int]$su).ToString() }
         }
       }
-      [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua; sn = $sn; ct = $ct })
+      [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = (& $get 'NOMBRE'); e = $est; f = $fec; h = ((& $get 'HORA') -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $mo; pl = $pl; ms = (& $get 'NOTAFAC'); ua = $ua; at = $at; sn = $sn; ct = $ct })
     }
     return $out
   } finally { $fs.Close() }
@@ -212,6 +216,41 @@ function Leer-Plazos([string]$ruta, [int]$ultimos) {
       $pl = ($enc.GetString($buf, $b + $cp[0], $cp[1]).Trim([char]0, ' ') -replace '\.0+$', '')
       if (-not $pl) { $pl = '0' }
       $res[$fac] = $pl
+    }
+  } finally { $fs.Close() }
+  return $res
+}
+
+# 5.19: hora de la última asignación de alisto de cada proforma (movs_usu: SERIE PRO, SERIE2 USU = «Asigna Usu Alisto»).
+# Lee solo los últimos registros. Devuelve FACTURA -> 'aaaammdd hh:mm:ss'.
+function Leer-AsigIk([string]$ruta, [int]$ultimos) {
+  $res = @{}
+  if (-not (Test-Path -LiteralPath $ruta)) { return $res }
+  $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try {
+    $br = New-Object IO.BinaryReader($fs)
+    $h = $br.ReadBytes(32)
+    $n = [BitConverter]::ToUInt32($h, 4); $hl = [BitConverter]::ToUInt16($h, 8); $rl = [BitConverter]::ToUInt16($h, 10)
+    $campos = @{}; $off = 1
+    while ($true) {
+      $fd = $br.ReadBytes(32)
+      if ($fd.Length -lt 32 -or $fd[0] -eq 13) { break }
+      $nom = [Text.Encoding]::ASCII.GetString($fd, 0, 11).Split([char]0)[0]
+      $campos[$nom] = @($off, [int]$fd[16]); $off += [int]$fd[16]
+    }
+    foreach ($k in 'DOCUMENTO', 'SERIE', 'SERIE2', 'FECHA', 'HORA') { if (-not $campos.ContainsKey($k)) { return $res } }
+    $disp = [int64](($fs.Length - $hl) / $rl); if ($disp -lt $n) { $n = $disp }
+    $ini = [Math]::Max(0, [int64]$n - $ultimos)
+    [void]$fs.Seek([int64]$hl + $ini * $rl, [IO.SeekOrigin]::Begin)
+    $buf = $br.ReadBytes([int]($n - $ini) * $rl)
+    $g = { param($k, $b) $c = $campos[$k]; $enc.GetString($buf, $b + $c[0], $c[1]).Trim([char]0, ' ') }
+    for ($i = 0; $i -lt [int]($buf.Length / $rl); $i++) {
+      $b = $i * $rl
+      if ($buf[$b] -eq 42) { continue }
+      if ((& $g 'SERIE' $b) -ne 'PRO' -or (& $g 'SERIE2' $b).ToUpper() -ne 'USU') { continue }
+      $doc = ((& $g 'DOCUMENTO' $b) -replace '\.0+$', '').TrimStart('0'); if (-not $doc) { continue }
+      $fe = (& $g 'FECHA' $b) -replace '[^0-9]', ''; $ho = (& $g 'HORA' $b) -replace '[^0-9:]', ''
+      if ($fe.Length -eq 8) { $res[$doc] = $fe + ' ' + $ho }
     }
   } finally { $fs.Close() }
   return $res
@@ -324,7 +363,9 @@ try {
     try { $plazos = Leer-Plazos (Join-Path (Split-Path -Parent $ruta) 'TABLA202.DBF') 6000 } catch { $plazos = @{} }
     $sucs = @{}
     try { $sucs = Leer-Sucursales (Join-Path (Split-Path -Parent $ruta) 'SUCURSALES.DBF') } catch { $sucs = @{} }
-    $lista = Leer-Proformas $ruta $s.depto ([int]$cfg.ultimos) $desde $plazos $sucs
+    $asg = @{}
+    try { $asg = Leer-AsigIk (Join-Path (Split-Path -Parent $ruta) 'movs_usu.dbf') 8000 } catch { $asg = @{} }
+    $lista = Leer-Proformas $ruta $s.depto ([int]$cfg.ultimos) $desde $plazos $sucs $asg
     foreach ($x in $lista) { [void]$todo.Add($x) }
     $resumen += ('{0}: {1}' -f $s.nombre, $lista.Count)
     $tc = Join-Path (Split-Path -Parent $ruta) 'tabla201.dbf'
@@ -335,7 +376,7 @@ try {
   $primero = $true
   foreach ($x in $todo) {
     if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms) { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + $(if ($x.ct) { ',"ct":' + (Json-Texto $x.ct) } else { '' }) + '}')
+    [void]$sb.Append('{"n":' + (Json-Texto $x.n) + ',"d":' + (Json-Texto $x.d) + ',"c":' + (Json-Texto $x.c) + ',"nm":' + (Json-Texto $x.nm) + ',"e":' + (Json-Texto $x.e) + ',"f":' + (Json-Texto $x.f) + ',"h":' + (Json-Texto $x.h) + ',"cj":' + (Json-Texto $x.cj) + ',"fa":' + (Json-Texto $x.fa) + ',"mo":' + (Json-Texto $x.mo) + ',"pl":' + (Json-Texto $x.pl) + $(if ($x.ms) { ',"ms":' + (Json-Texto $x.ms) } else { '' }) + $(if ($x.ua) { ',"ua":' + (Json-Texto $x.ua) } else { '' }) + $(if ($x.at) { ',"at":' + (Json-Texto $x.at) } else { '' }) + $(if ($x.sn) { ',"sn":' + (Json-Texto $x.sn) } else { '' }) + $(if ($x.ct) { ',"ct":' + (Json-Texto $x.ct) } else { '' }) + '}')
   }
   [void]$sb.Append('],"cot":[')
   $primero = $true

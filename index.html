@@ -3113,11 +3113,27 @@ function renderAsig(){
   const ahora=Date.now(),T=new Map();
   const tarjeta=(id,nombre)=>{id=String(id);if(!T.has(id))T.set(id,{id,nombre:nombre||"—",ya:[],pend:[]});return T.get(id)};
   alistadoresLista().forEach(p=>tarjeta(p.id,p.nombre));
-  const vivos=Object.entries(S.alistos||{}).map(([k,a])=>({...a,k})).filter(a=>!alTerm(a)&&!alFacturadaIA(a.k));
-  vivos.forEach(a=>{
-    if(a.chequeo&&a.chequeo.estado==="en"&&a.chequeo.porId!=null)tarjeta(a.chequeo.porId,a.chequeo.por).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:a.chequeo.ini});
-    else if(a.alisto&&a.alisto.estado==="en"&&(a.alisto.porId!=null||a.asig))tarjeta(a.alisto.porId!=null?a.alisto.porId:a.asig.id,a.alisto.por||(a.asig&&a.asig.nombre)).ya.push({a,t:"Alistando",cls:"",ts:a.alisto.ini});
-    else if(a.asig&&!(a.alisto&&a.alisto.estado))tarjeta(a.asig.id,a.asig.nombre).pend.push({a,ts:a.asig.ts||0});
+  // Persona de Despacho para un nombre de Interakzion («DIXON» → Dixon…); si no hay, tarjeta con el nombre de Interakzion
+  const ikPer=n=>{n=String(n||"").trim();if(!n||/^Usuario \d+$/.test(n))return null;const nm=nomIa(n),p=personas().find(p=>p.activo!==false&&p.nombre===nm);return p?{id:p.id,nombre:p.nombre}:{id:"ik:"+nm,nombre:nm}};
+  const ikTs=t=>{const m=/^(\d{4})(\d{2})(\d{2}) (\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(t||"").trim());return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime():0};
+  // Se juntan las proformas de Despacho (asignadas ahí) y las de Interakzion (asignadas allá, agente 5.19)
+  const K=new Set(Object.keys(S.alistos||{}));Object.values(IA.p||{}).flat().forEach(x=>{if(/^(Proformado|En Alisto|En Chequeo)$/.test(String(x.e||"").trim()))K.add(alKey(x))});
+  K.forEach(k=>{
+    const a0=alDe(k),a={...(a0||{}),k},x=iaDe(k),e=x?String(x.e||"").trim():"";
+    if(a0&&alTerm(a0)||alFacturadaIA(k))return;
+    if(x&&!/^(Proformado|En Alisto|Chequeo|En Chequeo)$/.test(e))return;   // listo, facturada, anulada…
+    const ax=x&&Array.isArray(x.ax)?x.ax:null;
+    if(a.chequeo&&a.chequeo.estado==="en"&&a.chequeo.porId!=null){tarjeta(a.chequeo.porId,a.chequeo.por).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:a.chequeo.ini});return}
+    if(a.alisto&&a.alisto.estado==="en"&&(a.alisto.porId!=null||a.asig)){tarjeta(a.alisto.porId!=null?a.alisto.porId:a.asig.id,a.alisto.por||(a.asig&&a.asig.nombre)).ya.push({a,t:"Alistando",cls:"",ts:a.alisto.ini});return}
+    if(a.alisto&&a.alisto.estado)return;   // ya alistado en Despacho: falta chequeo
+    if(e==="En Chequeo"){const p=ikPer(ax&&ax[7]);if(p)tarjeta(p.id,p.nombre).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:Number(x.tc)||Number(ax&&ax[2])||0,ik:1});return}
+    if(e==="Chequeo")return;   // alistado en Interakzion, esperando chequeo
+    const tIk=x&&x.un?ikTs(x.at):0,pIk=x&&x.un?ikPer(x.un):null;
+    // Lo último que se hizo manda: la asignación de Despacho o la de Interakzion
+    const usaIk=pIk&&(!a.asig||(tIk&&tIk>(Number(a.asig.ts)||0)));
+    if(e==="En Alisto"){const p=usaIk?pIk:a.asig?{id:a.asig.id,nombre:a.asig.nombre}:pIk;if(p)tarjeta(p.id,p.nombre).ya.push({a,t:"Alistando",cls:"",ts:Number(x.ta)||Number(ax&&ax[0])||0,ik:usaIk?1:0});return}
+    if(usaIk)tarjeta(pIk.id,pIk.nombre).pend.push({a,ts:tIk,ik:1});
+    else if(a.asig)tarjeta(a.asig.id,a.asig.nombre).pend.push({a,ts:a.asig.ts||0});
   });
   // Unidades: se piden los artículos de los pedidos que todavía no se tienen (una vez por minuto como mucho)
   const falta=[...T.values()].flatMap(t=>[...t.ya,...t.pend]).map(i=>i.a.k).filter(k=>!DET[k]);
@@ -3132,10 +3148,10 @@ function renderAsig(){
   const fila=(i,extra)=>{const k=i.a.k,u=asgUnid(k),ru=asgRuta(k),ce=contaAl(k),suc=sucDe(k);
     return `<button type="button" class="asg-r${ce==="ret"?" ret":""}" data-al-asig="${esc(k)}" title="Tocar para pasárselo a otro alistador">
       <span class="mono"><b>${esc(k.slice(2))}</b> <b class="al-dep ${k[0]==="P"?"p":"b"}">${esc(k[0])}</b></span><span class="asg-c">${esc(nom(k))}${suc?" · 📍"+esc(suc):""}</span>
-      <span class="note">${[i.ts?"asignado "+hace(i.ts,ahora):"",ru,u!==null?fmtCant(u)+" unid.":"",ce==="ret"?"✕ Retenido por Contabilidad":ce!=="ok"?"⏳ Esperando a Contabilidad":"",extra||""].filter(Boolean).map(esc).join(" · ")}</span></button>`};
+      <span class="note">${[i.ts?"asignado "+hace(i.ts,ahora)+(i.ik?" en Interakzion":""):i.ik?"asignado en Interakzion":"",ru,u!==null?fmtCant(u)+" unid.":"",ce==="ret"?"✕ Retenido por Contabilidad":ce!=="ok"?"⏳ Esperando a Contabilidad":"",extra||""].filter(Boolean).map(esc).join(" · ")}</span></button>`};
   const libres=lista.filter(t=>!t.n).length,totP=lista.reduce((s,t)=>s+t.pend.length,0);
   box.innerHTML=`<div><h2 style="font-size:30px">Asignaciones por alistador</h2>
-    <div class="note">Lo que cada alistador está haciendo ahora y todo lo que tiene asignado sin empezar. Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
+    <div class="note">Lo que cada alistador está haciendo ahora y todo lo que tiene asignado sin empezar, en Despacho o en Interakzion. Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
     <div class="note" style="margin-top:4px"><b>${libres}</b> libre${libres==1?"":"s"} · <b>${totP}</b> pedido${totP==1?"":"s"} asignado${totP==1?"":"s"} sin empezar</div></div>
     <div class="asg-grid">${lista.length?lista.map(t=>`<article class="asg-card${t.n?"":" libre"}">
       <div class="asg-hd"><h3>${esc(nomCorto(t.nombre))}</h3>${t.n?`<span class="asg-res">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" unid.":""}</span>`:`<span class="asg-libre">Libre</span>`}</div>
