@@ -474,28 +474,47 @@ async function boleta(v,sol){
   if(s){try{const r=await llamar('apiVacFirmas',s.id);firmas=r.firmas||{};s=r.solicitud||s}catch(x){}}
   w.document.open();w.document.write(boletaHtml({e,desde:v.desde,hasta:v.hasta,dias:v.dias,antes,regresa:c.sigHabil(F.add(v.hasta,1)),nota:s?'':(v.nota||''),motivo:s?s.motivo:'',estado:s?s.estado:v.estado,firmas,quien:s?s.firmas:null,logo:CTX.logo?CTX.logo():''}));w.document.close();
 }
+function antiguedad(ing,hasta){if(!ing)return '';let y=Number(hasta.slice(0,4))-Number(ing.slice(0,4)),m=Number(hasta.slice(5,7))-Number(ing.slice(5,7));if(hasta.slice(8)<ing.slice(8))m--;if(m<0){m+=12;y--}if(y<0)return '';return (y?y+' año'+(y==1?'':'s'):'')+(y&&m?' y ':'')+(m||!y?m+' mes'+(m==1?'':'es'):'')}
+function periodoVac(ing,f){if(!ing)return '';let y=Number(f.slice(0,4));if(f.slice(5)<ing.slice(5))y--;return `${y}-${y+1}`}
 function boletaHtml(o){
-  const f=(k,t)=>{const q=o.quien&&o.quien[k];return `<div class="fi">${o.firmas[k]?`<img src="${o.firmas[k]}" alt="Firma">`:'<div class="vac"></div>'}<div class="l">${t}${q?`<br><b>${esc(q.n)}</b><br>${esc(fechaHora(q.ts))}`:''}</div></div>`};
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Boleta de vacaciones · ${esc(o.e.nombre)}</title>
-  <style>@page{size:letter;margin:14mm}body{font-family:Barlow,Arial,sans-serif;max-width:740px;margin:24px auto;color:#15202A;font-size:14px}
-  .cab{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #C9440C;padding-bottom:10px}.cab img{height:44px}
-  h1{font-family:"Barlow Condensed","Arial Narrow",Arial;font-size:26px;text-transform:uppercase;letter-spacing:.03em;margin:0}.sub{color:#5A6873;font-size:13px}
-  table{width:100%;border-collapse:collapse;margin:16px 0}td{border:1px solid #D0D8DD;padding:8px 10px}td.l{background:#EDF0F2;width:38%;font-weight:600}
-  .firmas{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}.fi img{display:block;width:100%;height:70px;object-fit:contain}.fi .vac{height:70px}
-  .fi .l{border-top:1px solid #15202A;text-align:center;padding-top:6px;font-size:12px}.n{font-size:11px;color:#5A6873;margin-top:22px}
-  .est{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid #2f9e44;color:#2b8a3e;font-weight:700;font-size:12px}
-  @media print{.no{display:none}body{margin:0}}</style></head><body>
-  <div class="no" style="text-align:right;margin-bottom:10px"><button onclick="print()" style="font-size:16px;padding:8px 16px">🖨 Imprimir</button></div>
-  <div class="cab"><div><h1>Boleta de vacaciones</h1><div class="sub">Grupo ImpoHogar · Recursos Humanos</div></div>${o.logo?`<img src="${o.logo}" alt="ImpoHogar">`:''}</div>
-  <table><tr><td class="l">Colaborador(a)</td><td>${esc(o.e.nombre)}</td></tr><tr><td class="l">Código en Planillas</td><td>${o.e.codigo}</td></tr>
-  <tr><td class="l">Puesto</td><td>${esc(o.e.puesto||'')}</td></tr><tr><td class="l">Departamento</td><td>${esc(o.e.depto||o.e.area||'')}</td></tr>
-  <tr><td class="l">Del</td><td>${fechaLarga(o.desde)}</td></tr><tr><td class="l">Al</td><td>${fechaLarga(o.hasta)}</td></tr>
-  <tr><td class="l">Días hábiles</td><td><b>${num(o.dias)}</b></td></tr><tr><td class="l">Se reincorpora el</td><td>${fechaLarga(o.regresa)}</td></tr>
-  <tr><td class="l">Saldo antes de esta salida</td><td>${num(o.antes)} días</td></tr><tr><td class="l">Saldo después de esta salida</td><td>${num(o.antes-o.dias)} días</td></tr>
-  ${o.motivo?`<tr><td class="l">Motivo</td><td>${esc(o.motivo)}</td></tr>`:''}${o.nota?`<tr><td class="l">Observaciones</td><td>${esc(o.nota)}</td></tr>`:''}
-  <tr><td class="l">Estado</td><td><span class="est">${esc(o.estado||'')}</span></td></tr></table>
-  <div class="firmas">${f('colab','Colaborador(a)')}${f('rrhh','Recursos Humanos')}${f('gerencia','Gerencia')}</div>
-  <div class="n">Emitida el ${F.cr(F.hoy())} desde Despacho y Rutas. Constancia de concesión de vacaciones según el artículo 161 del Código de Trabajo.${Object.keys(o.firmas).length?' Firmas hechas en pantalla y guardadas con fecha y hora en el sistema.':''}</div></body></html>`;
+  // Igual a la boleta de papel de RRHH: «Boleta de solicitud de vacaciones», media carta acostada.
+  const fc=s=>s?`${s.slice(8,10)} / ${s.slice(5,7)} / ${s.slice(0,4)}`:'',hoy=F.hoy();
+  const q=k=>o.quien&&o.quien[k],img=k=>o.firmas[k]?`<img src="${o.firmas[k]}" alt="Firma">`:'';
+  const ok=o.estado==='Aprobada'||o.estado==='Disfrutada',no=o.estado==='Rechazada'||o.estado==='Anulada';
+  const campo=(l,v,w)=>`<span class="c"><b>${l}:</b><span class="v" style="min-width:${w||120}px">${v??''}</span></span>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Boleta de solicitud de vacaciones · ${esc(o.e.nombre)}</title>
+  <style>@page{size:8.5in 5.5in;margin:8mm 12mm}*{box-sizing:border-box}
+  body{font-family:"Times New Roman",Times,serif;color:#222;margin:0;background:#fff}
+  .hoja{width:8.5in;min-height:5.5in;margin:0 auto;padding:10mm 14mm 8mm;position:relative;overflow:hidden}
+  .ola{position:absolute;left:10mm;top:4mm;width:68mm;height:14mm}
+  .logo{text-align:center;margin-top:2mm}.logo img{height:15mm}
+  h1{font-family:Arial,Helvetica,sans-serif;font-size:17px;text-align:center;margin:5mm 0 4mm;letter-spacing:.02em;color:#333}
+  .fila{display:flex;flex-wrap:wrap;gap:4mm 10mm;margin:0 0 3.2mm;font-size:14.5px;align-items:flex-end}
+  .c{display:inline-flex;align-items:flex-end;gap:2mm}.c b{white-space:nowrap}
+  .v{border-bottom:1px solid #333;display:inline-block;padding:0 2mm 1px;font-family:Arial,Helvetica,sans-serif;font-size:13.5px;min-height:18px}
+  .fi{display:inline-flex;align-items:flex-end;gap:2mm}.fi .v{min-width:56mm;height:15mm;position:relative}
+  .fi .v img{position:absolute;left:2mm;bottom:1px;height:14mm;max-width:58mm;object-fit:contain}
+  .q{font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#666;align-self:flex-end;padding-bottom:2px}
+  .chk{display:inline-block;width:12px;height:12px;border:1.3px solid #333;margin-right:3px;vertical-align:-1px;text-align:center;line-height:11px;font-size:11px;font-family:Arial}
+  .pie{font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#777;margin-top:3mm}
+  .no{text-align:right;padding:8px;font-family:Arial}@media print{.no{display:none}}</style></head><body>
+  <div class="no"><button onclick="print()" style="font-size:16px;padding:8px 16px">🖨 Imprimir (media carta)</button></div>
+  <div class="hoja">
+    <svg class="ola" viewBox="0 0 260 50" aria-hidden="true"><path d="M0 0H250C200 12 150 30 95 24C55 20 25 8 0 18Z" fill="#1B428C"/><path d="M0 18C25 8 55 20 95 24C150 30 200 12 250 0C215 24 160 42 100 40C55 38 25 28 0 34Z" fill="#0098D8"/><circle cx="6" cy="44" r="4" fill="#F2B705"/><circle cx="16" cy="45" r="4" fill="#E8590C"/></svg>
+    <div class="logo">${o.logo?`<img src="${o.logo}" alt="Grupo ImpoHogar">`:'<b style="font-family:Arial;font-size:26px;color:#1B428C">GRUPO IMPOHOGAR</b>'}</div>
+    <h1>BOLETA DE SOLICITUD DE VACACIONES</h1>
+    <div class="fila">${campo('Empleado',esc(o.e.nombre),300)}${campo('Cédula',esc(o.e.cedula||''),120)}</div>
+    <div class="fila">${campo('Puesto',esc(o.e.puesto||''),220)}${campo('Fecha de ingreso',fc(o.e.ingreso),130)}</div>
+    <div class="fila">${campo('Antigüedad',esc(antiguedad(o.e.ingreso,o.desde||hoy)),110)}${campo('Días disponibles',num(o.antes),50)}${campo('Periodo',periodoVac(o.e.ingreso,o.desde||hoy),70)}</div>
+    <div class="fila" style="margin-top:4mm">${campo('Días solicitados',num(o.dias),60)}${o.motivo?campo('Motivo',esc(o.motivo),260):''}</div>
+    <div class="fila">${campo('Del',fc(o.desde),110)}${campo('al',fc(o.hasta),110)}${campo('Regresa',fc(o.regresa),110)}</div>
+    <div class="fila">${campo('Saldo de vacaciones',num(o.antes-o.dias),60)}</div>
+    <div class="fila"><span class="fi"><b>Colaborador(a) (firma):</b><span class="v">${img('colab')}</span></span>${q('colab')?`<span class="q">${esc(q('colab').n)} · ${esc(fechaHora(q('colab').ts))}</span>`:''}</div>
+    <div class="fila">${campo('Recursos Humanos',esc(q('rrhh')?q('rrhh').n:''),120)}<span class="fi"><b>Firma:</b><span class="v">${img('rrhh')}</span></span>${q('rrhh')?`<span class="q">${esc(fechaHora(q('rrhh').ts))}</span>`:''}</div>
+    <div class="fila"><span><span class="chk">${ok?'✓':''}</span>Aprobado <span class="chk" style="margin-left:6px">${no?'✓':''}</span>No aprobado</span><span class="fi"><b>Firma:</b><span class="v">${img('gerencia')}</span></span>${q('gerencia')?`<span class="q">Gerencia · ${esc(q('gerencia').n)} · ${esc(fechaHora(q('gerencia').ts))}</span>`:''}</div>
+    ${o.nota?`<div class="fila">${campo('Observaciones',esc(o.nota),420)}</div>`:''}
+    <div class="pie">Emitida el ${F.cr(hoy)} desde Despacho y Rutas${Object.keys(o.firmas).length?' · firmas hechas en pantalla y guardadas con fecha y hora':''} · Art. 161 del Código de Trabajo.</div>
+  </div></body></html>`;
 }
 
 /* ---------- Permisos e incidencias ---------- */
