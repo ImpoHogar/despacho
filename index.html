@@ -799,7 +799,7 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .asg-l{display:grid;gap:4px}.asg-t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#555);margin-top:2px}
 .asg-r{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;text-align:left;width:100%;background:none;border:1px solid var(--line);border-radius:10px;padding:6px 9px;cursor:pointer;font:inherit;color:inherit}
 .asg-r:hover{background:#f1f3f5}.asg-r .asg-c{font-weight:700;overflow-wrap:break-word}.asg-r .note{grid-column:2}
-.asg-r.ret{opacity:.6}.asg-vacio{font-size:14px;color:var(--muted,#555)}
+.asg-r.ret{opacity:.6}.asg-r.asg-esp{cursor:default;background:#f8f9fa}.asg-r.asg-esp:hover{background:#f8f9fa}.asg-vacio{font-size:14px;color:var(--muted,#555)}
 .al-tab{width:100%;border-collapse:collapse;font-size:14px}.al-tab th,.al-tab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.al-tab .num{text-align:right;white-space:nowrap}
 .al-chip .al-ruta{font:600 12px/1.1 system-ui;opacity:.8;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.al-chip .al-dias{font:800 11px/1 system-ui;border-radius:5px;padding:3px 5px;background:#f08c00;color:#fff}.al-chip .al-dias.d7{background:#e03131}
 .al-cli-h.timb,.al-card .al-cli-h.timb{background:#6f2dbd;color:#fff;border-color:#4c1d95}.al-cli-h.timb .al-timb{background:#fff;color:#6f2dbd}.al-cli-h.timb .al-dep{box-shadow:0 0 0 1.5px #fff}
@@ -1114,7 +1114,7 @@ body.tablet .note{font-size:16px}
     <div class="al-secs" role="tablist" aria-label="Panel de pedidos"><button type="button" class="chip" style="--c:var(--ink)" data-alsec="panel" aria-pressed="true">📋 Panel de alisto</button><button type="button" class="chip" style="--c:#1c7ed6" data-alsec="asig" aria-pressed="false">👥 Asignaciones</button><button type="button" class="chip" style="--c:#2f9e44" data-alsec="listo" aria-pressed="false" id="al-sec-listo">✅ Listo</button><button type="button" class="chip" style="--c:#7048e8" data-alsec="rep" aria-pressed="false">⏱️ Reporte de tiempos de alisto</button></div>
     <div id="al-v-panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Panel de pedidos — prioridad del momento</h2>
-      <div class="note">Proformas de Bodega (B) y Perfumería (P) desde «Proformado» hasta que se registran en Recibir. Punteado: alistando · Verde: listo, falta registrar. Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
+      <div class="note">Proformas de Bodega (B) y Perfumería (P) en «Proformado» que todavía no se empiezan a alistar. Apenas el alistador empieza, la proforma pasa a «👥 Asignaciones» (con su alistador) hasta que se cierra el chequeo, y de ahí a «✅ Listo». Cuadrito rojo en la esquina: días hábiles de atraso (más de 3) · Toque el nombre del cliente para ver sus proformas · Rojo: alistar ya · Amarillo: sale hoy más tarde · Gris: sale otro día.</div></div>
       <div class="note" id="al-estado"></div></div>
     <div id="al-tp"></div>
     <form class="al-imp" id="al-imp" autocomplete="off"><label for="al-imp-n">🔎 Buscar proforma</label><input id="al-imp-n" class="code" inputmode="numeric" pattern="[0-9]*" placeholder="Número de proforma"><button type="submit" class="btn primary">Buscar</button><span class="note">para asignarla o imprimir su hoja</span></form>
@@ -3111,23 +3111,26 @@ function renderAsig(){
   const box=$("#asg");if(!box||$("#al-v-asig").hidden)return;
   if(!gas){box.innerHTML=`<div class="panel note">Asignaciones funciona en la versión en línea.</div>`;return}
   const ahora=Date.now(),T=new Map();
-  const tarjeta=(id,nombre)=>{id=String(id);if(!T.has(id))T.set(id,{id,nombre:nombre||"—",ya:[],pend:[]});return T.get(id)};
+  const tarjeta=(id,nombre)=>{id=String(id);if(!T.has(id))T.set(id,{id,nombre:nombre||"—",ya:[],pend:[],esp:[]});return T.get(id)};
   alistadoresLista().forEach(p=>tarjeta(p.id,p.nombre));
+  const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
   // Persona de Despacho para un nombre de Interakzion («DIXON» → Dixon…); si no hay, tarjeta con el nombre de Interakzion
   const ikPer=n=>{n=String(n||"").trim();if(!n||/^Usuario \d+$/.test(n))return null;const nm=nomIa(n),p=personas().find(p=>p.activo!==false&&p.nombre===nm);return p?{id:p.id,nombre:p.nombre}:{id:"ik:"+nm,nombre:nm}};
   const ikTs=t=>{const m=/^(\d{4})(\d{2})(\d{2}) (\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(t||"").trim());return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime():0};
   // Se juntan las proformas de Despacho (asignadas ahí) y las de Interakzion (asignadas allá, agente 5.19)
-  const K=new Set(Object.keys(S.alistos||{}));Object.values(IA.p||{}).flat().forEach(x=>{if(/^(Proformado|En Alisto|En Chequeo)$/.test(String(x.e||"").trim()))K.add(alKey(x))});
+  const K=new Set(Object.keys(S.alistos||{}));Object.values(IA.p||{}).flat().forEach(x=>{if(/^(Proformado|En Alisto|Chequeo|En Chequeo)$/.test(String(x.e||"").trim()))K.add(alKey(x))});
   K.forEach(k=>{
     const a0=alDe(k),a={...(a0||{}),k},x=iaDe(k),e=x?String(x.e||"").trim():"";
     if(a0&&alTerm(a0)||alFacturadaIA(k))return;
     if(x&&!/^(Proformado|En Alisto|Chequeo|En Chequeo)$/.test(e))return;   // listo, facturada, anulada…
+    if(reg.has(k))return;   // ya registrada en Recibir
+    if(x&&e!=="Proformado"&&!(a.alisto&&a.alisto.estado==="en")&&!(a.chequeo&&a.chequeo.estado==="en")){const ini=x.ta||x.te||0;if(ini&&ahora-ini>72*3600e3)return}   // pegadas hace más de 3 días
     const ax=x&&Array.isArray(x.ax)?x.ax:null;
     if(a.chequeo&&a.chequeo.estado==="en"&&a.chequeo.porId!=null){tarjeta(a.chequeo.porId,a.chequeo.por).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:a.chequeo.ini});return}
     if(a.alisto&&a.alisto.estado==="en"&&(a.alisto.porId!=null||a.asig)){tarjeta(a.alisto.porId!=null?a.alisto.porId:a.asig.id,a.alisto.por||(a.asig&&a.asig.nombre)).ya.push({a,t:"Alistando",cls:"",ts:a.alisto.ini});return}
-    if(a.alisto&&a.alisto.estado)return;   // ya alistado en Despacho: falta chequeo
-    if(e==="En Chequeo"){const p=ikPer(ax&&ax[7]);if(p)tarjeta(p.id,p.nombre).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:Number(x.tc)||Number(ax&&ax[2])||0,ik:1});return}
-    if(e==="Chequeo")return;   // alistado en Interakzion, esperando chequeo
+    if(a.alisto&&a.alisto.estado==="hecho"){const id=a.alisto.porId!=null?a.alisto.porId:a.asig&&a.asig.id;if(id!=null)tarjeta(id,a.alisto.por||(a.asig&&a.asig.nombre)).esp.push({a,ts:a.alisto.fin||0});return}   // alistado en Despacho: espera chequeo
+    if(e==="En Chequeo"){const p=ikPer(ax&&ax[7])||ikPer(ax&&ax[6])||ikPer(x&&x.un);if(p)tarjeta(p.id,p.nombre).ya.push({a,t:"Chequeando",cls:"asg-chk",ts:Number(x.tc)||Number(ax&&ax[2])||0,ik:1});return}
+    if(e==="Chequeo"){const p=ikPer(ax&&ax[6])||(a.asig?{id:a.asig.id,nombre:a.asig.nombre}:ikPer(x&&x.un));if(p)tarjeta(p.id,p.nombre).esp.push({a,ts:Number(ax&&ax[1])||0,ik:1});return}   // alistado en Interakzion: espera chequeo
     const tIk=x&&x.un?ikTs(x.at):0,pIk=x&&x.un?ikPer(x.un):null;
     // Lo último que se hizo manda: la asignación de Despacho o la de Interakzion
     const usaIk=pIk&&(!a.asig||(tIk&&tIk>(Number(a.asig.ts)||0)));
@@ -3140,9 +3143,9 @@ function renderAsig(){
   if(falta.length&&ahora-ASG.det>60000){ASG.det=ahora;detCargar(falta,false).then(ok=>{if(ok){ASG.sig="";renderAsig()}})}
   const unid=t=>[...t.ya,...t.pend].reduce((s,i)=>s+(asgUnid(i.a.k)||0),0);
   const lista=[...T.values()].map(t=>({...t,n:t.ya.length+t.pend.length,u:unid(t)}))
-    .filter(t=>t.n||alistadoresLista().some(p=>String(p.id)===t.id))
+    .filter(t=>t.n||t.esp.length||alistadoresLista().some(p=>String(p.id)===t.id))
     .sort((a,b)=>a.n-b.n||a.u-b.u||a.nombre.localeCompare(b.nombre,"es"));
-  const sig=JSON.stringify(lista.map(t=>[t.id,t.ya.map(i=>i.a.k+i.t),t.pend.map(i=>i.a.k+contaAl(i.a.k)),t.u]))+Math.floor(ahora/60000);
+  const sig=JSON.stringify(lista.map(t=>[t.id,t.esp.map(i=>i.a.k),t.ya.map(i=>i.a.k+i.t),t.pend.map(i=>i.a.k+contaAl(i.a.k)),t.u]))+Math.floor(ahora/60000);
   if(sig===ASG.sig)return;ASG.sig=sig;
   const nom=k=>{const a=alDe(k)||{};return a.cliente||alNombreIA(k)||"—"};
   const fila=(i,extra)=>{const k=i.a.k,u=asgUnid(k),ru=asgRuta(k),ce=contaAl(k),suc=sucDe(k);
@@ -3151,12 +3154,13 @@ function renderAsig(){
       <span class="note">${[i.ts?"asignado "+hace(i.ts,ahora)+(i.ik?" en Interakzion":""):i.ik?"asignado en Interakzion":"",ru,u!==null?fmtCant(u)+" unid.":"",ce==="ret"?"✕ Retenido por Contabilidad":ce!=="ok"?"⏳ Esperando a Contabilidad":"",extra||""].filter(Boolean).map(esc).join(" · ")}</span></button>`};
   const libres=lista.filter(t=>!t.n).length,totP=lista.reduce((s,t)=>s+t.pend.length,0);
   box.innerHTML=`<div><h2 style="font-size:30px">Asignaciones por alistador</h2>
-    <div class="note">Lo que cada alistador está haciendo ahora y todo lo que tiene asignado sin empezar, en Despacho o en Interakzion. Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
+    <div class="note">Lo que cada alistador está haciendo ahora, lo que tiene asignado sin empezar (en Despacho o en Interakzion) y lo que ya alistó y espera chequeo. Al cerrarse el chequeo pasa a «✅ Listo». Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
     <div class="note" style="margin-top:4px"><b>${libres}</b> libre${libres==1?"":"s"} · <b>${totP}</b> pedido${totP==1?"":"s"} asignado${totP==1?"":"s"} sin empezar</div></div>
     <div class="asg-grid">${lista.length?lista.map(t=>`<article class="asg-card${t.n?"":" libre"}">
       <div class="asg-hd"><h3>${esc(nomCorto(t.nombre))}</h3>${t.n?`<span class="asg-res">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" unid.":""}</span>`:`<span class="asg-libre">Libre</span>`}</div>
       ${t.ya.map(i=>`<div class="asg-ya ${i.cls}">${i.cls?"🔎":"🧺"} ${esc(i.t)} · ${esc(nom(i.a.k))} <span class="mono">${esc(i.a.k.slice(2))}</span> <small>${i.ts?esc(hace(i.ts,ahora)):""}</small></div>`).join("")}
-      ${t.pend.length?`<div class="asg-t">Asignados sin empezar (${t.pend.length})</div><div class="asg-l">${t.pend.sort((a,b)=>a.ts-b.ts).map(i=>fila(i)).join("")}</div>`:t.ya.length?"":`<div class="asg-vacio">No tiene nada asignado.</div>`}
+      ${t.pend.length?`<div class="asg-t">Asignados sin empezar (${t.pend.length})</div><div class="asg-l">${t.pend.sort((a,b)=>a.ts-b.ts).map(i=>fila(i)).join("")}</div>`:t.ya.length||t.esp.length?"":`<div class="asg-vacio">No tiene nada asignado.</div>`}
+      ${t.esp.length?`<div class="asg-t">Alistados, esperan chequeo (${t.esp.length})</div><div class="asg-l">${t.esp.sort((a,b)=>a.ts-b.ts).map(i=>`<div class="asg-r asg-esp"><span class="mono"><b>${esc(i.a.k.slice(2))}</b> <b class="al-dep ${i.a.k[0]==="P"?"p":"b"}">${esc(i.a.k[0])}</b></span><span class="asg-c">${esc(nom(i.a.k))}</span><span class="note">${esc(["☑ alistado"+(i.ts?" "+hace(i.ts,ahora):""),asgRuta(i.a.k)].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>`:""}
     </article>`).join(""):`<div class="panel note">Todavía no hay alistadores con el permiso «Alistar» (Ajustes → Usuarios).</div>`}</div>`;
 }
 function abrirAsignar(k){
@@ -4061,7 +4065,10 @@ function renderAlisto(){
     if(!verTodo&&contaAl(alKey(x))!=="ok")return false;
     {const a=alDe(alKey(x));if(alTerm(a))return false}   // chequeo cerrado: pasa a «Listo» (16 dic 2026)
     if(!verTodo&&alFaltaVentas(x))return false;   // Perfumería nueva: espera el registro de Ventas
+    // (Luis, 29 dic 2026) Apenas el alistador empieza (en Despacho o en Interakzion) sale del panel y pasa a «Asignaciones»
+    {const a=alDe(alKey(x));if(a&&(a.alisto&&a.alisto.estado||a.chequeo&&a.chequeo.estado))return false}
     if(x.e==="Proformado")return true;
+    return false;
     if(/^listo/i.test(String(x.e||"").trim()))return false;   // Listo en Interakzion: pasa a la sección «Listo» (Luis, 15 dic 2026)
     if(!IA_VIVOS.test(String(x.e||""))||reg.has(x.d+"_"+String(x.n).replace(/^0+/,"")))return false;
     const ini=x.ta||x.te||0;return !ini||ahora-ini<72*3600e3;   // las que pasaron a alisto hace más de 3 días y nadie registró, no
