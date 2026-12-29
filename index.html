@@ -2925,13 +2925,14 @@ function guSugHtml(){
   }
   const q=norm(raw).split(" ").filter(Boolean);
   if(!q.length)return "";
-  const l=guLista().filter(x=>{const h=norm(x.nombre+" "+(x.dir||"")+" "+(x.suc||[]).map(s=>s.n).join(" "));return q.every(w=>h.includes(w))}).slice(0,8);
+  const l=guLista().filter(x=>{const h=norm(x.nombre+" "+(x.alias||"")+" "+(x.dir||"")+" "+(x.suc||[]).map(s=>s.n).join(" "));return q.every(w=>h.includes(w))}).slice(0,8);
   if(!l.length)return `<div class="note">No hay ningún cliente de encomienda con ese nombre.</div>`;
-  return l.map(x=>`<button type="button" class="gu-sg" data-gu-sel="${esc(x.id)}"><b>${esc(x.nombre)}</b><span class="note">${x.suc&&x.suc.length?esc(x.suc.map(s=>s.n).join(" · ")):esc((x.dir||"")+(x.trans?" · "+x.trans:""))}</span></button>`).join("");
+  return l.map(x=>`<button type="button" class="gu-sg" data-gu-sel="${esc(x.id)}"><b>${esc(x.nombre)}</b><span class="note">${x.alias?"Se proforma a nombre de "+esc(x.alias)+" · la guía sale a nombre de "+esc(x.nombre)+" · ":""}${x.suc&&x.suc.length?esc(x.suc.map(s=>s.n).join(" · ")):esc((x.dir||"")+(x.trans?" · "+x.trans:""))}</span></button>`).join("");
 }
 function guCliHtml(){
   const it=guItem(GU.sel);if(!it)return "";const d=guDatos(it,GU.suc);
   return `<div class="gu-cli"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:18px">${esc(it.nombre)}${GU.suc?" · "+esc(GU.suc):""}</b><button type="button" class="linkbtn" data-gu-otro>Cambiar cliente</button></div>
+    ${it.alias?`<div class="note" style="font-weight:700">ℹ Se proforma a nombre de ${esc(it.alias)}; la guía sale a nombre de ${esc(it.nombre)}.</div>`:""}
     ${it.suc&&it.suc.length?`<div class="chips" style="margin:6px 0">${it.suc.map(s=>`<button type="button" class="chip${GU.suc===s.n?" on":""}" data-gu-suc="${esc(s.n)}" aria-pressed="${GU.suc===s.n}">${esc(s.n)}</button>`).join("")}</div>${GU.suc?"":`<div class="note">Escoja de cuál ${esc(it.nombre)} es.</div>`}`:""}
     ${(!it.suc||!it.suc.length||GU.suc)?`<div class="gu-dat"><span>📍 ${esc(d.dir||"—")}</span><span>🚚 ${esc(d.trans||"—")}</span><span>📞 ${esc(d.tel||"—")}</span></div>`:""}</div>`;
 }
@@ -3069,14 +3070,15 @@ function guEditar(){
   const fila=(x,i)=>`<div class="gu-ed" data-i="${i}"><input data-k="nombre" value="${esc(x.nombre||"")}" placeholder="Nombre" aria-label="Nombre">
     ${x.suc&&x.suc.length?`<div class="note" style="grid-column:2/-1">Sucursales: ${x.suc.map((s,j)=>`<span class="gu-es"><input data-s="${j}" data-k="n" value="${esc(s.n)}" aria-label="Sucursal"><input data-s="${j}" data-k="dir" value="${esc(s.dir||"")}" placeholder="Dirección" aria-label="Dirección"><input data-s="${j}" data-k="trans" value="${esc(s.trans||"")}" placeholder="Transporte" aria-label="Transporte"><input data-s="${j}" data-k="tel" value="${esc(s.tel||"")}" placeholder="Teléfono" aria-label="Teléfono"></span>`).join("")}</div>`
     :`<input data-k="dir" value="${esc(x.dir||"")}" placeholder="Dirección" aria-label="Dirección"><input data-k="trans" value="${esc(x.trans||"")}" placeholder="Transporte" aria-label="Transporte"><input data-k="tel" value="${esc(x.tel||"")}" placeholder="Teléfono" aria-label="Teléfono">`}
+    <input data-k="alias" value="${esc(x.alias||"")}" placeholder="También se proforma como… (opcional)" aria-label="También se proforma como" title="Si en Interakzion la proforma sale a nombre de otra persona, escríbala aquí: así también se encuentra buscando ese nombre, pero la guía sale con el nombre de arriba">
     <input data-k="cods" value="${esc((x.cods||[]).join(", "))}" placeholder="N.º de cliente en Interakzion (P181, 716…)" aria-label="Números de cliente" title="Números de cliente en Interakzion: P para Perfumería (P181), solo el número para Bodega (716)">
     <button type="button" class="linkbtn" data-gu-del="${i}" style="color:var(--bad)">Quitar</button></div>`;
   const pinta=()=>{sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Clientes de encomienda" style="max-width:1100px;width:96vw;max-height:94vh;overflow:auto">
-    <div><div class="eyebrow">Guías de Encomienda</div><h3 style="font-size:22px">Clientes de encomienda</h3><div class="note">Nombre · dirección · transporte · teléfono · número(s) de cliente en Interakzion para revisar la proforma (P para Perfumería, solo el número para Bodega; si se deja vacío, no se revisa).</div></div>
+    <div><div class="eyebrow">Guías de Encomienda</div><h3 style="font-size:22px">Clientes de encomienda</h3><div class="note">Nombre (el que sale en la guía) · dirección · transporte · teléfono · «también se proforma como» (si la proforma sale a nombre de otra persona) · número(s) de cliente en Interakzion para revisar la proforma (P para Perfumería, solo el número para Bodega; si se deja vacío, no se revisa).</div></div>
     <div class="gu-eds">${L.map(fila).join("")}</div>
     <div class="actions"><button type="button" class="btn" data-gu-add>+ Agregar cliente</button><span style="flex:1"></span><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-gu-save>Guardar lista</button></div></div>`};
   const leer=()=>{sh.querySelectorAll(".gu-ed").forEach(r=>{const x=L[+r.dataset.i];r.querySelectorAll("input[data-k]").forEach(inp=>{const k=inp.dataset.k,v=inp.value.trim();
-    if(inp.dataset.s!==undefined){x.suc[+inp.dataset.s][k]=k==="n"?v.toUpperCase():v}else if(k==="cods")x.cods=v.split(/[\s,;]+/).map(z=>z.toUpperCase().replace(/^P0+/,"P").replace(/^0+/,"")).filter(Boolean);else x[k]=k==="nombre"?v.toUpperCase():v})})};
+    if(inp.dataset.s!==undefined){x.suc[+inp.dataset.s][k]=k==="n"?v.toUpperCase():v}else if(k==="cods")x.cods=v.split(/[\s,;]+/).map(z=>z.toUpperCase().replace(/^P0+/,"P").replace(/^0+/,"")).filter(Boolean);else x[k]=k==="nombre"||k==="alias"?v.toUpperCase():v})})};
   pinta();sh.hidden=false;
   sh.onclick=async ev=>{let b;
     if(ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
