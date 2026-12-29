@@ -2,6 +2,41 @@
 <html lang="es"><head><meta charset="utf-8"><script id="puente-gas">
 /* Despacho y Rutas fuera de Google: las llamadas al servidor (google.script.run) van por internet al
    Apps Script sin las cuentas de Google del navegador, para que funcione aunque haya varias abiertas. */
+// Reloj (Luis, 29 dic 2026): si la fecha u hora del equipo está mal (pasó con la tablet de Recibir: 4 días atrasada),
+// la herramienta usa la hora del servidor. Cada respuesta del servidor trae su hora (X-Hora); si el equipo
+// se aleja más de 1 minuto, Date.now() y new Date() quedan corregidos y se muestra un aviso para arreglar el equipo.
+(function(){
+  var D = Date, n0 = D.now.bind(D);
+  window.__relojOff = 0;
+  function F(){
+    if (!(this instanceof F)) return D();
+    if (arguments.length === 0) return new D(n0() + window.__relojOff);
+    return new (Function.prototype.bind.apply(D, [null].concat(Array.prototype.slice.call(arguments))))();
+  }
+  F.prototype = D.prototype; F.now = function(){ return n0() + window.__relojOff; }; F.parse = D.parse; F.UTC = D.UTC;
+  window.Date = F;
+  window.__relojAjustar = function(hora, t0, t1){
+    hora = Number(hora); if (!(hora > 1.7e12)) return;
+    var off = hora - (t0 + t1) / 2;              // hora del servidor menos la del equipo (a mitad de la llamada)
+    if (Math.abs(off) < 60000) { if (window.__relojOff) { window.__relojOff = 0; avisoReloj(); } return; }
+    if (Math.abs(off - window.__relojOff) < 30000) return;
+    window.__relojOff = off; avisoReloj();
+  };
+  window.__relojN0 = n0;
+  function avisoReloj(){
+    var poner = function(){
+      var b = document.getElementById("aviso-reloj");
+      if (!window.__relojOff) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement("div"); b.id = "aviso-reloj"; b.setAttribute("role", "alert");
+        b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#C92A2A;color:#fff;font:600 15px/1.35 Barlow,Arial,sans-serif;padding:10px 14px;text-align:center;box-shadow:0 -2px 10px rgba(0,0,0,.25)";
+        document.body.appendChild(b); }
+      var mal = new D(n0()), bien = new D(n0() + window.__relojOff);
+      var fmt = function(d){ return d.toLocaleString("es-CR", {weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit"}); };
+      b.textContent = "⚠ La fecha u hora de este equipo está mal (dice " + fmt(mal) + "; la hora real es " + fmt(bien) + "). Despacho ya usa la hora correcta, pero corríjala: Ajustes del equipo → Fecha y hora → automática, zona Costa Rica.";
+    };
+    if (document.body) poner(); else document.addEventListener("DOMContentLoaded", poner);
+  }
+})();
 (function(){
   if (window.google && google.script && google.script.run) return;
   if (location.protocol !== "https:" && location.protocol !== "http:") return;
@@ -13,10 +48,11 @@
       if (k === "withUserObject") return function(){ return corredor(ok, mal); };
       if (typeof k !== "string" || k === "then") return undefined;
       return function(){
-        var args = Array.prototype.slice.call(arguments);
+        var args = Array.prototype.slice.call(arguments), t0 = window.__relojN0 ? window.__relojN0() : 0;
         fetch(URL_GAS, {method: "POST", body: JSON.stringify({fn: k, args: args}),
           headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"})
-          .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .then(function(r){ try { var h = r.headers.get("X-Hora"); if (h && window.__relojAjustar) window.__relojAjustar(h, t0, window.__relojN0()); } catch (e) {}
+            if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
           .then(function(o){ if (o && o.ok) { if (ok) ok(o.r); } else if (mal) mal(new Error((o && o.e) || "Error del servidor")); })
           .catch(function(e){ if (mal) mal(e); });
       };
