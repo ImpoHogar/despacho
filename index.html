@@ -1909,7 +1909,7 @@ function renderSesion(){
   if(gas){
     const act=!!(gasActor&&sesion&&!sesion.base);
     el.innerHTML=sesion?`<span class="rol">${esc(etiquetaSesion())}</span><span class="who">${esc(sesion.nombre)}</span>`+nfBoton()+
-      (act?`<button class="btn small" id="lockbtn" type="button">Bloquear</button>`:`${soloChofer()?"":`<button class="btn small" id="loginbtn" type="button" title="Otra persona en este aparato">Entrar con clave</button>`}<button class="btn small" id="logoutbtn" type="button">Salir</button>`):"";
+      (act?`<button class="btn small" id="lockbtn" type="button">Bloquear</button>`:`${soloChofer()?"":`<button class="btn small" id="loginbtn" type="button" title="Otra persona en este aparato">Entrar con clave</button>`}${caraPuede()&&!soloChofer()?`<button class="btn small" id="carabtn" type="button" title="Registrar su cara para entrar sin código">🙂 Mi cara</button>`:""}<button class="btn small" id="logoutbtn" type="button">Salir</button>`):"";
     document.querySelectorAll(".tab").forEach(b=>{b.hidden=!permitido(b.dataset.tab);b.classList.remove("locked")});
     const sb0=document.querySelector(".search");if(sb0)sb0.hidden=!sesion||soloChofer();
     return;
@@ -11778,7 +11778,7 @@ function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.n
 const CARA={recien:false,human:null,cargando:null,stream:null,corriendo:false,modo:"",cancel:false};
 const CARA_LIB="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.esm.js";
 const CARA_MOD="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/";
-const CARA_ERR={CARA_NO:"No le reconocí. Acérquese, con buena luz y de frente, e intente de nuevo; o entre con su código",CARA_DATOS:"La lectura de la cara salió mal; intente de nuevo",
+const CARA_ERR={CARA_NO:"No le reconocí. Acérquese, con buena luz y de frente, e intente de nuevo; o entre con su código",CARA_NADIE:"Todavía no hay caras registradas. Primero entre con su código y clave y toque «🙂 Mi cara» arriba para registrar la suya",CARA_DATOS:"La lectura de la cara salió mal; intente de nuevo",
   CARA_DISTINTAS:"Las tomas no parecían de la misma persona; intente de nuevo, solo usted frente a la cámara",CARA_DE_OTRO:"Esa cara ya está registrada a nombre de otra persona",CARA_ESPERE:"Demasiados intentos seguidos: espere un minuto"};
 function caraPuede(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.isSecureContext)}
 async function caraCargar(){
@@ -11870,7 +11870,8 @@ async function caraEscanear(h,v,modo){
   const prom=huellas[0].map((_,i)=>huellas.reduce((a,hh)=>a+hh[i],0)/huellas.length);
   caraPaso("Reconociendo…");
   try{const r=await gcall("apiCaraEntrar",prom,caEquipo());
-    if(!r||!r.ok){caraPaso((CARA_ERR[r&&r.error]||ERR_TXT[r&&r.error]||"No se pudo entrar")+".","mal");caraBotonReintentar(modo);return}
+    if(!r||!r.ok){const ee=r&&r.error==="CARA_NO"&&r.detalle==="nadie"?"CARA_NADIE":r&&r.error;
+      caraPaso((CARA_ERR[ee]||ERR_TXT[ee]||"No se pudo entrar")+(ee==="CARA_NO"?". Si todavía no registró su cara: entre con su código y toque «🙂 Mi cara» arriba.":"."),"mal");caraBotonReintentar(modo);return}
     caraPaso("¡Hola, "+(r.persona&&r.persona.nombre||"")+"!","ok");
     setTimeout(()=>{caraCerrar();gasToken=r.token;lsSet("despacho.gas.token",r.token);gasEntrar(r.persona)},700);
   }catch(e){caraPaso("Sin conexión. Intente de nuevo.","mal");caraBotonReintentar(modo)}
@@ -11897,6 +11898,18 @@ async function caraListaAjustes(){
   el.innerHTML=`<div style="margin-bottom:8px"><button class="btn small dark" type="button" id="cara-mia">${st.yo?"Volver a registrar mi cara":"Registrar mi cara"}</button></div>`+
     (st.todos?(st.todos.length?st.todos.map(fila).join(""):`<div class="note">Nadie tiene la cara registrada todavía.</div>`):"");
   $("#cara-mia").onclick=()=>caraAbrir("registrar");
+}
+document.addEventListener("click",e=>{if(e.target&&e.target.closest&&e.target.closest("#carabtn"))caraMia()});
+/** «🙂 Mi cara»: si ya está registrada, ofrece volver a registrarla o borrarla; si no, la registra. */
+async function caraMia(){
+  let st;try{st=await gcall("apiCaraEstado",gasToken,gasActor)}catch(e){toast("Sin conexión");return}
+  if(!st||!st.ok){toast("No se pudo revisar");return}
+  if(!st.yo){caraAbrir("registrar");return}
+  const m=caraModal();m.hidden=false;$("#cara-tit").textContent="Mi cara";$("#cara-ov").className="cara-ovalo ok";caraBarra(1);
+  caraPaso("Su cara ya está registrada: puede entrar con «🙂 Entrar con la cara».","ok");
+  $("#cara-pie").innerHTML=`<button class="btn primary" type="button" id="cara-rereg">Volver a registrarla</button><button class="btn" type="button" id="cara-borrar-mia">Borrar mi cara</button>`;
+  $("#cara-rereg").onclick=()=>{caraCerrar();setTimeout(()=>caraAbrir("registrar"),100)};
+  $("#cara-borrar-mia").onclick=async()=>{try{const r=await gcall("apiCaraBorrar",gasToken,"",gasActor);caraCerrar();toast(r&&r.ok?"Su cara se borró":"No se pudo borrar")}catch(e){toast("Sin conexión")}};
 }
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cara-borrar]");if(!b)return;
   if(!confirm("¿Borrar esta cara registrada? Esa persona tendrá que entrar con su código y volver a registrarla."))return;
