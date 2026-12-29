@@ -1161,6 +1161,8 @@ body.ia-on #ia-fab{transform:scale(.9)}
       <button class="tab" role="tab" data-tab="recepcion" id="t-recepcion">Recepción</button>
       <button class="tab" role="tab" data-tab="contab" id="t-contab" style="display:none">Contabilidad</button>
       <button class="tab" role="tab" data-tab="gps" id="t-gps">GPS</button>
+      <button class="tab" role="tab" data-tab="vacaciones" id="t-vacaciones">Vacaciones</button>
+      <button class="tab" role="tab" data-tab="misvac" id="t-misvac">Mis vacaciones</button>
       <button class="tab" role="tab" data-tab="reportes" id="t-reportes">Reportes</button>
       <button class="tab" role="tab" data-tab="bitacora" id="t-bitacora">Bitácora de movimientos</button>
       <button class="tab" role="tab" data-tab="ajustes" id="t-ajustes">Ajustes</button>
@@ -1208,6 +1210,8 @@ body.ia-on #ia-fab{transform:scale(.9)}
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="guias" hidden><div id="gu"></div></section>
+  <section data-view="vacaciones" hidden><div id="vac"></div></section>
+  <section data-view="misvac" hidden><div id="misvac"></div></section>
   <section data-view="mispedidos" hidden><div id="mp"></div></section>
   <section data-view="consulta" hidden>
     <div class="cs-cab">
@@ -1817,18 +1821,18 @@ function siguienteUbic(letra){
 let tab=(location.hash||"").slice(1)||lsGet("despacho.tab")||"recibir";
 if(!["recibir","estacion"].includes(tab))tab="recibir";
 if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].includes(tab))tab="recibir";
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","vacaciones","misvac","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={vacaciones:"Vacaciones",misvac:"Mis vacaciones",mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},{g:"Aprobaciones",k:"mispedidos",t:"Mis pedidos (estado de sus clientes)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
-  {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"preguntar",t:"✦ IA ImpoHogar (consultas de toda la empresa, con costos)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
-const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV","mispedidos"],ventasBodega:["ventasB","mispedidos"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"),ninguno:[]};
+  {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"preguntar",t:"✦ IA ImpoHogar (consultas de toda la empresa, con costos)"},{g:"Otros",k:"vacaciones",t:"Vacaciones de colaboradores (RRHH y Gerencia)"},{g:"Otros",k:"vacAprobar",t:"Aprobar vacaciones (firma de Gerencia)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
+const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV","mispedidos"],ventasBodega:["ventasB","mispedidos"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"&&k!=="vacaciones"&&k!=="vacAprobar"),ninguno:[]};
 const ROL_A_PERM={jefe:PLANTILLAS.admin,facturacion:["registrar","devoluciones","facturar"],ventas:["rutas","aprobarV"],contabilidad:["rutas","aprobarC","liquidar"]};
 const permDeLista=l=>Object.fromEntries(PERMISOS.map(x=>[x.k,l.includes(x.k)]));
 function permisosDe(p){if(!p)return {};if(p.permisos)return p.permisos;return permDeLista(p._src==="alistadores"?PLANTILLAS.alistador:(ROL_A_PERM[p.rol]||[]))}
@@ -1837,11 +1841,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={mispedidos:["mispedidos","totalProf"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
-const permitido=t=>gas?gasPermitido(t):localPermitido(t);
+const TAB_PERM={mispedidos:["mispedidos","totalProf"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],vacaciones:["vacaciones"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const permitido=t=>t==="vacaciones"?!!(gas&&yo("vacaciones")):t==="misvac"?!!(gas&&sesion):gas?gasPermitido(t):localPermitido(t);   // Vacaciones: solo con su permiso (Ajustes no alcanza)
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","mispedidos","recuperacion","rutas","carga","facturar","recepcion","gps","reportes","bitacora","ajustes"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","mispedidos","recuperacion","rutas","carga","facturar","recepcion","gps","vacaciones","reportes","bitacora","ajustes","misvac"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -2096,6 +2100,8 @@ function setTab(t){
   if(t==="inventario")abrirInventario();
   if(t==="recuperacion")abrirRecuperacion();
   if(t==="bitacora")abrirBitacora();
+  if(t==="vacaciones")abrirVacaciones();
+  if(t==="misvac")abrirMisVac();
   if(t==="facturar"||t==="rutas")iaRefrescar(true);
 }
 /* ── Bitácora de movimientos (solo el administrador): todo lo que se hace en la herramienta, quién y cuándo ──
@@ -2266,6 +2272,38 @@ function abrirInventario(){
   box.innerHTML=`<div class="note">Cargando Inventario…</div>`;
   invJs.then(()=>{if(tab==="inventario")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Inventario.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
 }
+/* ── Vacaciones (RRHH: David, Gerencia y Luis): vive en vacaciones.js, aparte; los datos solo en el servidor ── */
+const VAC_V="1";
+let vacJs=null;
+function abrirVacaciones(){
+  const box=$("#vac");if(!box)return;
+  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Vacaciones entre con su usuario y contraseña.</div></div>`;return}
+  const ir=()=>{try{window.VacacionesModulo.mostrar(box,vacCtx())}
+    catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Vacaciones.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
+  if(window.VacacionesModulo)return ir();
+  box.innerHTML=`<div class="note">Cargando Vacaciones…</div>`;
+  vacCargarJs().then(()=>{if(tab==="vacaciones")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar Vacaciones.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña. Lo demás de Despacho sigue funcionando.</span></div>`});
+}
+function vacCtx(){return {gcall:(...a)=>gcall(...a),token:()=>gasToken,actor:()=>gasActor,toast:m=>toast(m),quien:()=>sesion?sesion.nombre:"",yo:p=>yo(p),
+  personas:()=>personas().filter(p=>p.activo!==false),logo:()=>LOGO_SRC,contar:n=>{const tv=$("#t-vacaciones");if(tv)tv.innerHTML="Vacaciones"+(n?`<span class="count" style="background:var(--bad)">${n}</span>`:"")}}}
+function vacCargarJs(){if(!vacJs)vacJs=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="vacaciones.js?v="+VAC_V;sc.onload=ok;sc.onerror=()=>{vacJs=null;ko(new Error("no cargó"))};document.head.appendChild(sc)});return vacJs}
+/* «Mis vacaciones»: cada colaborador ve solo su saldo y sus solicitudes, y pide vacaciones firmando en pantalla */
+function abrirMisVac(){
+  const box=$("#misvac");if(!box)return;
+  if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para ver sus vacaciones entre con su usuario y contraseña.</div></div>`;return}
+  const ir=()=>{try{window.VacacionesModulo.mias(box,vacCtx())}catch(e){box.innerHTML=`<div class="panel"><b>No se pudo abrir Mis vacaciones.</b> <span class="note">${esc(e&&e.message||e)}</span></div>`}};
+  if(window.VacacionesModulo)return ir();
+  box.innerHTML=`<div class="note">Cargando sus vacaciones…</div>`;
+  vacCargarJs().then(()=>{if(tab==="misvac")ir()}).catch(()=>{box.innerHTML=`<div class="panel"><b>No se pudo cargar.</b> <span class="note">Revise el internet y vuelva a abrir la pestaña.</span></div>`});
+}
+/* Ausencias de hoy (vacaciones, incapacidad, licencia), para avisar en Alisto al asignar. Solo dice el tipo y hasta cuándo. */
+const AUS={m:{},ts:0,cargando:false};
+function ausCargar(forzar){if(!gas||!gasToken||AUS.cargando)return;if(!forzar&&Date.now()-AUS.ts<10*60e3)return;AUS.cargando=true;
+  gcall("apiVacAusentes",gasToken,gasActor).then(r=>{if(r&&r.ok!==false){const m={};(r.ausentes||[]).forEach(a=>{const k=String(a.u);if(!m[k]||m[k].t==="vacaciones")m[k]=a});AUS.m=m;AUS.ts=Date.now();if(tab==="alisto"){ASG.sig="";renderAsig()}}else AUS.ts=Date.now()})
+  .catch(()=>{AUS.ts=Date.now()}).finally(()=>{AUS.cargando=false})}
+const ausDe=p=>p&&p.codigo!=null&&p.codigo!==""?AUS.m[String(p.codigo)]||null:null;
+const ausTxt=a=>a?({vacaciones:"🌴 De vacaciones",incapacidad:"✚ Incapacitado(a)",licencia:"♥ Con licencia",ausente:"Ausente"}[a.t]||"Ausente")+" hasta el "+String(a.hasta||"").slice(8,10)+"/"+String(a.hasta||"").slice(5,7):"";
+const ausBtn=p=>{const a=ausDe(p);return a?`<small style="display:block;color:var(--bad);font-weight:700">${esc(ausTxt(a))}</small>`:""};
 /* ── Recuperación de clientes (solo Ventas y administración): vive en recuperacion.js, aparte ── */
 const RECU_V="5";
 let recuJs=null;
@@ -3134,21 +3172,22 @@ function alMultiAsignar(){
   const ks=[...ALM.sel],lista=alistadoresLista(),sh=$("#sheet");if(!ks.length)return;
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar varias proformas"><div><div class="eyebrow">Asignar ${ks.length} proforma${ks.length==1?"":"s"}</div>
     <h3 style="font-size:22px">¿A quién se las da?</h3><div class="note mono">${ks.map(k=>esc(k.slice(2))+" "+k[0]).join(" · ")}</div></div>
-    <div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn" data-al-mp="${esc(p.id)}">${esc(p.nombre)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar».</div>`}</div>
+    <div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn" data-al-mp="${esc(p.id)}" data-nom="${esc(p.nombre)}"${ausDe(p)?` data-aus="${esc(ausTxt(ausDe(p)))}"`:""} style="flex-direction:column">${esc(p.nombre)}${ausBtn(p)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar».</div>`}</div>
     <div class="note" id="al-mres" aria-live="polite"></div>
     <div class="actions"><button type="button" class="btn" data-x>Cerrar</button></div></div>`;
   sh.hidden=false;
   sh.onclick=async ev=>{
     if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
     const p=ev.target.closest("[data-al-mp]");if(!p)return;
+    if(p.dataset.aus&&!confirm(`${p.dataset.nom}: ${p.dataset.aus}. ¿Asignarle los pedidos de todos modos?`))return;
     sh.querySelectorAll("[data-al-mp]").forEach(b=>b.disabled=true);
     const res=$("#al-mres"),malas=[],okKs=[];let ok=0;
     for(const k of ks){res.textContent=`Asignando ${k.slice(2)}… (${ok+malas.length+1} de ${ks.length})`;
       try{const as0=(alDe(k)||{}).asig;const r=await gcall("apiAlistoAsignar",gasToken,k,p.dataset.alMp,gasActor,{antes:as0?String(as0.id):""});if(!r||r.ok===false)throw alErr(r);ok++;ALM.sel.delete(k);okKs.push(k)}
       catch(x){malas.push(k.slice(2)+": "+errMsg(x))}}
     msjEncolar(okKs,"asig");
-    if(!malas.length){sh.hidden=true;sh.onclick=null;ALM.on=false;ALM.sel.clear();toast(`Listo: ${ok} proforma${ok==1?"":"s"} asignada${ok==1?"":"s"} a ${p.textContent}`)}
-    else{res.innerHTML=`<b>${ok}</b> asignada${ok==1?"":"s"} a ${esc(p.textContent)}. <b style="color:var(--bad)">No se pudieron ${malas.length}:</b><br>${malas.map(esc).join("<br>")}`;
+    if(!malas.length){sh.hidden=true;sh.onclick=null;ALM.on=false;ALM.sel.clear();toast(`Listo: ${ok} proforma${ok==1?"":"s"} asignada${ok==1?"":"s"} a ${p.dataset.nom||p.textContent}`)}
+    else{res.innerHTML=`<b>${ok}</b> asignada${ok==1?"":"s"} a ${esc(p.dataset.nom||p.textContent)}. <b style="color:var(--bad)">No se pudieron ${malas.length}:</b><br>${malas.map(esc).join("<br>")}`;
       sh.querySelectorAll("[data-al-mp]").forEach(b=>b.disabled=false)}
     alMultiPintar();refrescar();
   };
@@ -3336,6 +3375,7 @@ function asgUnid(k){const d=DET[k];if(!d||!Array.isArray(d.l))return null;return
 function renderAsig(){
   const box=$("#asg");if(!box||$("#al-v-asig").hidden)return;
   if(!gas){box.innerHTML=`<div class="panel note">Asignaciones funciona en la versión en línea.</div>`;return}
+  ausCargar();
   const ahora=Date.now(),T=new Map();
   const tarjeta=(id,nombre)=>{id=String(id);if(!T.has(id))T.set(id,{id,nombre:nombre||"—",ya:[],pend:[],esp:[]});return T.get(id)};
   alistadoresLista().forEach(p=>tarjeta(p.id,p.nombre));
@@ -3372,7 +3412,7 @@ function renderAsig(){
   const lista=[...T.values()].map(t=>({...t,n:t.ya.length+t.pend.length,u:unid(t)}))
     .filter(t=>t.n||t.esp.length||alistadoresLista().some(p=>String(p.id)===t.id))
     .sort((a,b)=>a.n-b.n||a.u-b.u||a.nombre.localeCompare(b.nombre,"es"));
-  const sig=JSON.stringify(lista.map(t=>[t.id,t.pend.map(i=>(i.a.asig&&i.a.asig.orden)||0),t.esp.map(i=>i.a.k),t.ya.map(i=>i.a.k+i.t),t.pend.map(i=>i.a.k+contaAl(i.a.k)),t.u]))+Math.floor(ahora/60000);
+  const sig=JSON.stringify(Object.keys(AUS.m))+JSON.stringify(lista.map(t=>[t.id,t.pend.map(i=>(i.a.asig&&i.a.asig.orden)||0),t.esp.map(i=>i.a.k),t.ya.map(i=>i.a.k+i.t),t.pend.map(i=>i.a.k+contaAl(i.a.k)),t.u]))+Math.floor(ahora/60000);
   if(sig===ASG.sig)return;ASG.sig=sig;
   const nom=k=>{const a=alDe(k)||{};return a.cliente||alNombreIA(k)||"—"};
   const fila=(i,extra)=>{const k=i.a.k,u=asgUnid(k),ru=asgRuta(k),ce=contaAl(k),suc=sucDe(k);
@@ -3384,7 +3424,7 @@ function renderAsig(){
     <div class="note">Lo que cada alistador está haciendo ahora, lo que tiene asignado sin empezar (en Despacho o en Interakzion) y lo que ya alistó y espera chequeo. Al cerrarse el chequeo pasa a «✅ Listo». Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
     <div class="note" style="margin-top:4px"><b>${libres}</b> libre${libres==1?"":"s"} · <b>${totP}</b> pedido${totP==1?"":"s"} asignado${totP==1?"":"s"} sin empezar</div></div>
     <div class="asg-grid">${lista.length?lista.map(t=>`<article class="asg-card${t.n?"":" libre"}">
-      <div class="asg-hd"><h3>${esc(nomCorto(t.nombre))}</h3>${t.n?`<span class="asg-res">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" unid.":""}</span>`:`<span class="asg-libre">Libre</span>`}</div>
+      <div class="asg-hd"><h3>${esc(nomCorto(t.nombre))}${(()=>{const pa=ausDe(personas().find(x=>String(x.id)===t.id));return pa?`<small style="display:block;color:var(--bad);font-size:13px;text-transform:none;letter-spacing:0">${esc(ausTxt(pa))}</small>`:""})()}</h3>${t.n?`<span class="asg-res">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" unid.":""}</span>`:`<span class="asg-libre">Libre</span>`}</div>
       ${t.ya.map(i=>`<div class="asg-ya ${i.cls}">${i.cls?"🔎":"🧺"} ${esc(i.t)} · ${esc(nom(i.a.k))} <span class="mono">${esc(i.a.k.slice(2))}</span> <small>${i.ts?esc(hace(i.ts,ahora)):""}</small>${contaAl(i.a.k)!=="ok"?`<div style="color:var(--bad);font-size:13px">⏳ sin aprobar por Contabilidad</div>`:""}</div>`).join("")}
       ${t.pend.length?`<div class="asg-t">Asignados sin empezar (${t.pend.length})${t.pend.filter(i=>!i.ik).length>1?` · <span style="text-transform:none;font-weight:400">ordene con ⬆ ⬇ la prioridad</span>`:""}</div><div class="asg-l">${asgPendOrden(t.pend).map((i,n,arr)=>{const dx=arr.filter(y=>!y.ik),pos=i.ik?-1:dx.indexOf(i);
         return i.ik?fila(i):`<div class="asg-fila"><div class="asg-ord"><span class="asg-pri">${pos+1}</span><button type="button" class="asg-mv" data-asg-mv="${esc(i.a.k)}" data-asg-dir="-1" data-asg-pid="${esc(t.id)}" ${pos===0?"disabled":""} aria-label="Subir prioridad">⬆</button><button type="button" class="asg-mv" data-asg-mv="${esc(i.a.k)}" data-asg-dir="1" data-asg-pid="${esc(t.id)}" ${pos===dx.length-1?"disabled":""} aria-label="Bajar prioridad">⬇</button></div>${fila(i)}</div>`}).join("")}</div>`:t.ya.length||t.esp.length?"":`<div class="asg-vacio">No tiene nada asignado.</div>`}
@@ -3397,14 +3437,15 @@ function abrirAsignar(k){
     <div><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h3 style="font-size:24px">${esc(nombre)}</h3>
     <div class="note">${hecho?`Ya está alistada${a.asig?" por <b>"+esc(a.asig.nombre)+"</b>":""}${(a.alisto.faltantes||[]).length?" · con faltantes":""}. Solo falta el chequeo.`:a.asig?`Asignada a <b>${esc(a.asig.nombre)}</b>${alMarcadas(a)?` · ya marcó <b>${alMarcadas(a)}</b> artículo${alMarcadas(a)==1?"":"s"}`:""}. Toque otra persona para pasársela: sigue desde donde quedó.`:"Toque quién la va a alistar. Le sale en su pestaña «Alisto»."}</div>
     ${hecho?"":contaAl(k)==="ret"?`<div class="note" style="color:var(--bad);font-weight:700">✕ Contabilidad retuvo este pedido: no se alista. Puede dejarlo asignado; le aparece al alistador solo si Contabilidad lo libera.</div>`:contaAl(k)!=="ok"?`<div class="note" style="font-weight:700">⏳ Contabilidad todavía no lo aprueba. Puede asignarlo ya: al alistador le aparece en «Alisto» apenas Contabilidad lo apruebe.</div>`:""}</div>
-    ${hecho?"":`<div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn${a.asig&&String(a.asig.id)===String(p.id)?" primary":""}" data-al-asig-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar». Se da en Ajustes → Usuarios.</div>`}</div>`}
+    ${hecho?"":`<div class="al-asig-l">${lista.length?lista.map(p=>`<button type="button" class="btn${a.asig&&String(a.asig.id)===String(p.id)?" primary":""}" data-al-asig-p="${esc(p.id)}" data-nom="${esc(p.nombre)}"${ausDe(p)?` data-aus="${esc(ausTxt(ausDe(p)))}"`:""} style="flex-direction:column">${esc(p.nombre)}${ausBtn(p)}</button>`).join(""):`<div class="note">Todavía no hay alistadores con el permiso «Alistar». Se da en Ajustes → Usuarios.</div>`}</div>`}
     <div class="actions">${!hecho&&a.asig?`<button type="button" class="btn" data-al-asig-p="">Quitar asignación</button>`:""}<button type="button" class="btn" data-x>Cerrar</button></div></div>`;
   sh.hidden=false;
   sh.onclick=async ev=>{
     if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
     const p=ev.target.closest("[data-al-asig-p]");if(!p)return;
-    const pid=p.dataset.alAsigP,nueva=pid?p.textContent:"",ya=a.asig&&String(a.asig.id)===String(pid);
+    const pid=p.dataset.alAsigP,nueva=pid?(p.dataset.nom||p.textContent):"",ya=a.asig&&String(a.asig.id)===String(pid);
     if(ya){sh.hidden=true;sh.onclick=null;return}
+    if(p.dataset.aus&&!p.dataset.ok&&!confirm(`${nueva}: ${p.dataset.aus}. ¿Asignarle el pedido de todos modos?`))return;
     // (Luis, 24 dic 2026) Pasar a otra persona un alisto empezado: se confirma y lo marcado se conserva
     if(a.asig&&alMarcadas(a)&&!p.dataset.ok){const n=alMarcadas(a);
       sh.querySelector(".box").innerHTML=`<div><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span></div><h3 style="font-size:22px">${esc(a.asig.nombre)} ya empezó este alisto</h3>
@@ -4284,6 +4325,7 @@ function alFaltaVentas(x){
   return !(v&&(v.reg||v.nota||v.fecha||(v.prio&&v.prio.tipo)));
 }
 function renderAlisto(){
+  if(gas)ausCargar();
   const grid=$("#al-grid");if(!grid)return;
   iaRefrescar();
   const est=$("#al-estado");

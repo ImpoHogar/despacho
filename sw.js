@@ -18,7 +18,7 @@ self.addEventListener("fetch",e=>{
   // La página misma (index.html), por cualquier dirección de la carpeta
   if(req.mode==="navigate"&&u.origin===location.origin){e.respondWith(redPrimero(req,new URL("./",location.href).href));return}
   // Pestañas que viven aparte y librerías de afuera (códigos de barras, PDF, letras)
-  const propio=u.origin===location.origin&&/\/(inventario|recuperacion)\.js$/.test(u.pathname);
+  const propio=u.origin===location.origin&&/\/(inventario|recuperacion|vacaciones)\.js$/.test(u.pathname);
   const afuera=/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
   if(propio||afuera)e.respondWith(redPrimero(req));
 });
