@@ -1868,7 +1868,7 @@ function pedirClave(target){
   setTimeout(()=>{const i=$("#lg-pin");i.focus();i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();entrar()}}},0);
 }
 function setTab(t){
-  if(t==="contab"){apVista="conta";t="aprobar"}
+  if(t==="contab"){apVista="conta";apVistaElegida=true;t="aprobar"}
   if(t==="rechequeo")t="chequeo";   // (Luis, 16 dic 2026) el re-chequeo ya no está en la herramienta: es físico, con la hoja
   if(t!=="carga")salirCarga();
   if(t!=="inventario"&&window.InventarioModulo){try{InventarioModulo.ocultar()}catch(e){}}
@@ -10158,7 +10158,7 @@ const canC=()=>yo("aprobarC");
    Las proformas entran solas desde Interakzion (las que todavía no se facturan), aunque no se hayan
    registrado en Recibir. Ventas (solo Perfumería) pone el detalle; Contabilidad autoriza o retiene.
    Lo que se decide aquí queda en la ficha «aprob» de la proforma y pasa solo al pedido cuando se registra. */
-let apVista="ruta",apCache=new Map();
+let apVista="ruta",apVistaElegida=false,apCache=new Map();
 const verConta=()=>yo("aprobarC")||yo("liquidar")||yo("ajustes");
 const puedeAutorizar=()=>yo("aprobarC")||yo("ajustes");
 const esVentasSolo=()=>(yo("aprobarV")||yo("ventasB"))&&!verConta()&&!yo("mover")&&!yo("cerrar");
@@ -10213,7 +10213,7 @@ function apVisibles(){
     if(f==="ret")return it.est==="ret";
     if(f==="ok")return it.est==="ok";
     return true;
-  }).sort((a,b)=>(a.f+a.h).localeCompare(b.f+b.h)||a.n.localeCompare(b.n,"es",{numeric:true}));
+  }).sort((a,b)=>(b.f+b.h).localeCompare(a.f+a.h)||b.n.localeCompare(a.n,"es",{numeric:true}));   // (Luis, 29 dic 2026) lo más nuevo arriba
 }
 /* Hoja de ruta (como la hoja del Drive): solo lo que anota Ventas. Ven: Ventas (su departamento) y Gerencia.
    Una línea se queda aquí hasta el día de su fecha («sale desde»); ese día sale de la hoja y a Logística le aparece en Rutas.
@@ -10293,6 +10293,8 @@ function renderAprobar(){
   const ae=document.activeElement;if(ae&&box.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))return;
   const vc=verConta(),vs=esVentasSolo();
   const vistas={ruta:true,hoja:hojaPuede(),prof:vc||yo("aprobarV"),conta:vc};
+  // (Luis, 29 dic 2026) Contabilidad entra directo a «Proformas por autorizar» (hasta que escoja otra vista)
+  if(!apVistaElegida&&yo("aprobarC")&&vistas.prof)apVista="prof";
   if(!vistas[apVista])apVista="ruta";
   $("#ap-vista").hidden=Object.values(vistas).filter(Boolean).length<2;
   document.querySelectorAll("#ap-vista [data-av]").forEach(b=>{b.hidden=!vistas[b.dataset.av];b.setAttribute("aria-pressed",String(b.dataset.av===apVista))});
@@ -10408,7 +10410,7 @@ function apRetener(k){
   sec.addEventListener("keydown",e=>{const i=e.target.closest(".ap-vnota");if(i&&e.key==="Enter"){e.preventDefault();i.blur()}});
   sec.addEventListener("click",async e=>{
     const t=e.target;let b;
-    if((b=t.closest("[data-av]"))){apVista=b.dataset.av;if(apVista!=="conta"&&liqT&&liqCid)liqGuardar(liqCid);renderAprobar();if(apVista==="conta"){kaRepintar()}return}
+    if((b=t.closest("[data-av]"))){apVista=b.dataset.av;apVistaElegida=true;if(apVista!=="conta"&&liqT&&liqCid)liqGuardar(liqCid);renderAprobar();if(apVista==="conta"){kaRepintar()}return}
     if((b=t.closest("[data-apret]"))){apRetener(b.dataset.apret);return}
     if((b=t.closest("[data-apt]"))){const g=b.closest(".ap-timb");g.querySelectorAll("[data-apt]").forEach(z=>z.setAttribute("aria-pressed",String(z===b)));g.classList.remove("falta");apGuardarVentas(g.dataset.k);return}
     try{
