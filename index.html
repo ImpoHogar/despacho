@@ -1065,6 +1065,24 @@ body.tablet .note{font-size:16px}
 @media (max-width:640px){.alr-l{grid-template-columns:1fr auto;grid-template-areas:"ub q" "art art" "bt bt"}}
 
 
+
+/* ── Entrada con la cara ── */
+.cara-btn{min-height:48px;font-size:17px;background:linear-gradient(135deg,#1B428C,#0098D8);color:#fff;border:0}
+.cara-btn[hidden]{display:none}
+#cara-modal{position:fixed;inset:0;z-index:99990;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+#cara-modal[hidden]{display:none}
+.cara-card{background:var(--panel,#fff);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.cara-hd{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:linear-gradient(135deg,#1B428C,#0098D8);color:#fff;border-radius:16px 16px 0 0}
+.cara-hd b{font:700 20px var(--display);text-transform:uppercase;letter-spacing:.5px}.cara-hd button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:8px;width:36px;height:34px;cursor:pointer;font-size:16px}
+.cara-vid{position:relative;background:#000;aspect-ratio:4/3;overflow:hidden}
+.cara-vid video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.cara-ovalo{position:absolute;left:50%;top:50%;width:52%;height:78%;transform:translate(-50%,-50%);border:4px dashed rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 2000px rgba(0,0,0,.28);transition:border-color .2s}
+.cara-ovalo.ok{border:4px solid #2B8A3E}.cara-ovalo.mal{border:4px solid #C92A2A}
+.cara-paso{padding:12px 14px 6px;font:600 17px/1.35 Barlow,Arial,sans-serif;text-align:center;min-height:52px}
+.cara-paso.ok{color:#2B8A3E}.cara-paso.mal{color:#C92A2A}
+.cara-barra{height:6px;background:var(--sunk,#e3e8eb);margin:0 14px;border-radius:3px;overflow:hidden}.cara-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1B428C,#0098D8);transition:width .2s}
+.cara-pie{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 14px 14px}
+.cara-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 /* ── IA ImpoHogar: colores de la empresa (azul marino #1B428C y celeste #0098D8 del logo) ── */
 :root{--ih-navy:#1B428C;--ih-cyan:#0098D8;--ih-grad:linear-gradient(135deg,#1B428C 0%,#0098D8 100%)}
 #ia-fab{position:fixed;right:20px;bottom:22px;z-index:9000;width:62px;height:62px;border-radius:50%;border:0;cursor:pointer;background:var(--ih-grad);color:#fff;
@@ -1493,6 +1511,11 @@ body.ia-on #ia-fab{transform:scale(.9)}
   </section>
 
   <section data-view="ajustes" hidden>
+    <div class="panel" id="p-caras" style="display:grid;gap:10px">
+      <h2 style="font-size:26px">Entrada con la cara</h2>
+      <div class="note">Quién tiene la cara registrada para entrar sin código. No se guardan fotos: solo una huella numérica de la cara. Si alguien deja la empresa o cambia mucho su aspecto, bórrela y que la vuelva a registrar.</div>
+      <div id="cara-lista" class="note">Cargando…</div>
+    </div>
     <div class="panel" style="display:grid;gap:12px">
       <h2 style="font-size:26px">Configuración inicial</h2>
       <div class="note">Complete estos pasos una sola vez antes de empezar a usarlo. Lo que falta está marcado en naranja, y el recuadro correspondiente dice «Falta llenar». También puede cargar todo de una vez con un Excel: «Carga masiva desde Excel», aquí abajo.</div>
@@ -10018,6 +10041,7 @@ function kaDevDespuesHtml(){const ls=devDespuesLista();if(!ls.length)return "";c
 let rutasDirty=false, armedCli=null;
 function renderAjustes(){
   try{cbCargar()}catch(e){}
+  try{caraListaAjustes()}catch(e){}
   if(!rutasDirty){
     $("#aj-rutas").innerHTML=S.rutas.map((r,i)=>`<div class="rutarow" data-rid="${r.id}"><span class="dot" style="--c:${rutaColor(r.id)}"></span>
       <input id="rn-${r.id}" value="${esc(r.nombre)}" aria-label="Nombre ruta ${i+1}"><input id="re-${r.id}" value="${esc(r.estante)}" maxlength="2" class="mono" aria-label="Letra de estante">
@@ -11745,10 +11769,143 @@ function rcVigiaOculta(){
 /* Cada cuánto pregunta cada pantalla al servidor (cuenta gmail: menos llamadas = más margen con los límites de Google). */
 const SONDEO_MS=15000, SONDEO_RAPIDO_MS=8000, SONDEO_OCULTA=120000, SONDEO_RAPIDO=["alisto","recibir"];
 function gasSesionBase(){return gasUsuario?{id:gasUsuario.id,nombre:gasUsuario.nombre,permisos:gasUsuario.permisos||{},base:true}:null}
+
+/* ======== Entrada con la cara (Luis, 29 dic 2026) ========
+   Escáner facial propio, con la cámara del equipo y el reconocimiento facial «Human» (código abierto) corriendo en el navegador.
+   De la cara solo sale una huella numérica (1024 números) al servidor; nunca una foto. Antes de tomar la huella se pide una
+   prueba de vida (parpadear o girar la cabeza) y se revisa que no sea una foto o una pantalla.
+   Registrar: después de entrar con código y clave, se ofrece una vez; también desde Ajustes. Entrar: botón en la pantalla de código. */
+const CARA={recien:false,human:null,cargando:null,stream:null,corriendo:false,modo:"",cancel:false};
+const CARA_LIB="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.esm.js";
+const CARA_MOD="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/";
+const CARA_ERR={CARA_NO:"No le reconocí. Acérquese, con buena luz y de frente, e intente de nuevo; o entre con su código",CARA_DATOS:"La lectura de la cara salió mal; intente de nuevo",
+  CARA_DISTINTAS:"Las tomas no parecían de la misma persona; intente de nuevo, solo usted frente a la cámara",CARA_DE_OTRO:"Esa cara ya está registrada a nombre de otra persona",CARA_ESPERE:"Demasiados intentos seguidos: espere un minuto"};
+function caraPuede(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.isSecureContext)}
+async function caraCargar(){
+  if(CARA.human)return CARA.human;
+  if(!CARA.cargando)CARA.cargando=(async()=>{
+    const mod=await import(CARA_LIB);const H=mod.Human||mod.default;
+    const h=new H({modelBasePath:CARA_MOD,debug:false,cacheSensitivity:0,
+      face:{enabled:true,detector:{rotation:false,maxDetected:2,minConfidence:0.5,return:false},mesh:{enabled:true},iris:{enabled:true},attention:{enabled:false},
+        description:{enabled:true},emotion:{enabled:false},antispoof:{enabled:true},liveness:{enabled:true}},
+      body:{enabled:false},hand:{enabled:false},object:{enabled:false},segmentation:{enabled:false},gesture:{enabled:true},filter:{enabled:true,flip:false}});
+    await h.load();await h.warmup();CARA.human=h;return h})().catch(e=>{CARA.cargando=null;throw e});
+  return CARA.cargando;
+}
+function caraModal(){
+  let m=$("#cara-modal");
+  if(!m){document.body.insertAdjacentHTML("beforeend",`<div id="cara-modal" role="dialog" aria-modal="true" aria-labelledby="cara-tit" hidden><div class="cara-card">
+    <div class="cara-hd"><b id="cara-tit">Entrar con la cara</b><button type="button" id="cara-x" aria-label="Cerrar">✕</button></div>
+    <div class="cara-vid"><video id="cara-v" playsinline muted></video><div class="cara-ovalo" id="cara-ov"></div></div>
+    <div class="cara-paso" id="cara-paso" aria-live="polite">Preparando la cámara…</div>
+    <div class="cara-barra"><i id="cara-bar"></i></div>
+    <div class="cara-pie" id="cara-pie"></div></div></div>`);
+    m=$("#cara-modal");$("#cara-x").onclick=()=>caraCerrar()}
+  return m;
+}
+function caraPaso(t,tipo){const e=$("#cara-paso");if(e){e.textContent=t;e.className="cara-paso"+(tipo?" "+tipo:"")}}
+function caraBarra(f){const e=$("#cara-bar");if(e)e.style.width=Math.round(Math.max(0,Math.min(1,f))*100)+"%"}
+function caraCerrar(){CARA.cancel=true;CARA.corriendo=false;try{(CARA.stream?CARA.stream.getTracks():[]).forEach(t=>t.stop())}catch(e){}CARA.stream=null;const m=$("#cara-modal");if(m)m.hidden=true}
+/** modo: "entrar" (sin sesión) o "registrar" (con sesión) */
+async function caraAbrir(modo){
+  if(!caraPuede()){toast("Este equipo no permite usar la cámara aquí.");return}
+  const m=caraModal();m.hidden=false;CARA.modo=modo;CARA.cancel=false;caraBarra(0);$("#cara-pie").innerHTML="";
+  $("#cara-tit").textContent=modo==="registrar"?"Registrar mi cara":"Entrar con la cara";
+  $("#cara-ov").className="cara-ovalo";
+  caraPaso("Preparando la cámara…");
+  try{CARA.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false})}
+  catch(e){caraPaso("No se pudo abrir la cámara. Dé permiso a la cámara para esta página e intente de nuevo.","mal");caraBotonReintentar(modo);return}
+  const v=$("#cara-v");v.srcObject=CARA.stream;try{await v.play()}catch(e){}
+  if(CARA.cancel)return caraCerrar();
+  if(!CARA.human)caraPaso("Cargando el reconocimiento facial… (la primera vez tarda un poco)");
+  let h;try{h=await caraCargar()}catch(e){caraPaso("No se pudo cargar el reconocimiento facial. Revise el internet e intente de nuevo.","mal");caraBotonReintentar(modo);return}
+  if(CARA.cancel)return caraCerrar();
+  try{await caraEscanear(h,v,modo)}catch(e){console.error(e);caraPaso("Algo falló con la cámara. Intente de nuevo.","mal")}
+}
+/** Lee la cámara hasta: una sola cara, de frente y cerca, real (no foto ni pantalla) y viva (parpadea o gira la cabeza).
+    Luego junta huellas (1 para entrar, 4 para registrar). */
+async function caraEscanear(h,v,modo){
+  const nec=modo==="registrar"?4:2,huellas=[],t0=Date.now(),LIM=40000;
+  let vivo=false,yawMin=9,yawMax=-9,ultima=0,reales=0,pedirGiro=false;CARA.corriendo=true;
+  caraPaso("Mire a la cámara y ponga la cara dentro del óvalo.");
+  while(CARA.corriendo&&!CARA.cancel){
+    if(Date.now()-t0>LIM){caraPaso("No se logró leer bien la cara. Busque mejor luz, acérquese e intente de nuevo.","mal");caraBotonReintentar(modo);CARA.corriendo=false;return}
+    const r=await h.detect(v);if(CARA.cancel)return;
+    const fs=(r&&r.face)||[],ov=$("#cara-ov");
+    if(fs.length!==1){ov.className="cara-ovalo";caraPaso(fs.length?"Solo una persona frente a la cámara.":"No veo una cara: póngala dentro del óvalo.");await caraEspera(120);continue}
+    const f=fs[0],ancho=(f.box&&f.box[2])||0,vw=v.videoWidth||640;
+    if(ancho<vw*0.22){ov.className="cara-ovalo";caraPaso("Acérquese un poco más.");await caraEspera(120);continue}
+    const yaw=f.rotation&&f.rotation.angle?f.rotation.angle.yaw:0;
+    if(Math.abs(yaw)>0.6&&vivo){caraPaso("Ahora mire de frente.");await caraEspera(100);continue}
+    const real=f.real==null||f.real>=0.5,lv=f.live==null||f.live>=0.5;
+    if(!real||!lv){reales=0;ov.className="cara-ovalo mal";caraPaso("Parece una foto o una pantalla: tiene que ser la persona frente a la cámara.","mal");await caraEspera(150);continue}
+    reales++;
+    // Prueba de vida: parpadeo o giro de cabeza
+    if(!vivo){
+      yawMin=Math.min(yawMin,yaw);yawMax=Math.max(yawMax,yaw);
+      const parpadeo=(r.gesture||[]).some(g=>g.face===0&&/blink/.test(g.gesture||""));
+      if((parpadeo&&reales>=3)||yawMax-yawMin>0.35){vivo=true;ov.className="cara-ovalo ok";caraPaso(modo==="registrar"?"¡Bien! Quédese quieto, mirando de frente…":"¡Bien! Reconociendo…","ok");}
+      else{if(!pedirGiro&&Date.now()-t0>7000)pedirGiro=true;caraPaso(pedirGiro?"Gire despacio la cabeza a un lado y vuelva al frente.":"Parpadee una vez despacio.");ov.className="cara-ovalo";await caraEspera(60);continue}
+    }
+    if(Math.abs(yaw)>0.35){caraPaso("Mire de frente a la cámara.");await caraEspera(80);continue}
+    if(f.embedding&&f.embedding.length===1024&&(f.score||0)>=0.6&&Date.now()-ultima>350){huellas.push(Array.from(f.embedding,x=>Math.round(x*1e4)/1e4));ultima=Date.now();caraBarra(huellas.length/nec)}
+    if(huellas.length>=nec)break;
+    await caraEspera(80);
+  }
+  if(CARA.cancel)return;
+  CARA.corriendo=false;
+  try{(CARA.stream?CARA.stream.getTracks():[]).forEach(t=>t.stop())}catch(e){}
+  if(modo==="registrar"){
+    caraPaso("Guardando…");
+    try{const r=await gcall("apiCaraRegistrar",gasToken,huellas,gasActor);
+      if(!r||!r.ok){caraPaso((CARA_ERR[r&&r.error]||"No se pudo guardar")+(r&&r.error==="CARA_DE_OTRO"&&r.detalle?` (${r.detalle})`:"")+".","mal");caraBotonReintentar(modo);return}
+      lsSet("despacho.cara.reg."+(gasUsuario&&gasUsuario.id),"1");
+      caraPaso("¡Listo! La próxima vez puede entrar con la cara: en la pantalla de entrada toque «Entrar con la cara».","ok");
+      $("#cara-pie").innerHTML=`<button class="btn primary" type="button" onclick="caraCerrar()">Listo</button>`;
+      try{caraListaAjustes()}catch(e){}
+    }catch(e){caraPaso("Sin conexión: no se pudo guardar. Intente de nuevo.","mal");caraBotonReintentar(modo)}
+    return;
+  }
+  // Entrar: promedio de las huellas tomadas
+  const prom=huellas[0].map((_,i)=>huellas.reduce((a,hh)=>a+hh[i],0)/huellas.length);
+  caraPaso("Reconociendo…");
+  try{const r=await gcall("apiCaraEntrar",prom,caEquipo());
+    if(!r||!r.ok){caraPaso((CARA_ERR[r&&r.error]||ERR_TXT[r&&r.error]||"No se pudo entrar")+".","mal");caraBotonReintentar(modo);return}
+    caraPaso("¡Hola, "+(r.persona&&r.persona.nombre||"")+"!","ok");
+    setTimeout(()=>{caraCerrar();gasToken=r.token;lsSet("despacho.gas.token",r.token);gasEntrar(r.persona)},700);
+  }catch(e){caraPaso("Sin conexión. Intente de nuevo.","mal");caraBotonReintentar(modo)}
+}
+function caraEspera(ms){return new Promise(r=>setTimeout(r,ms))}
+function caraBotonReintentar(modo){const p=$("#cara-pie");if(p)p.innerHTML=`<button class="btn primary" type="button" id="cara-otra">Intentar de nuevo</button><button class="btn" type="button" onclick="caraCerrar()">Cerrar</button>`;const b=$("#cara-otra");if(b)b.onclick=()=>{caraCerrar();setTimeout(()=>caraAbrir(modo),150)}}
+/** Después de entrar con código: si la persona no tiene la cara registrada, se le ofrece (una vez por equipo, si dice «Ahora no»). */
+async function caraOfrecer(){
+  if(!caraPuede()||!gasToken||!gasUsuario)return;
+  const k="despacho.cara.no."+gasUsuario.id;if(lsGet(k))return;
+  let st;try{st=await gcall("apiCaraEstado",gasToken,gasActor)}catch(e){return}
+  if(!st||!st.ok||st.yo)return;
+  const m=caraModal();m.hidden=false;$("#cara-tit").textContent="Entrar con la cara";$("#cara-ov").className="cara-ovalo";caraBarra(0);
+  caraPaso("¿Quiere registrar su cara para entrar más rápido la próxima vez, sin código ni clave? Solo se guarda una huella numérica de la cara, no fotos.");
+  $("#cara-pie").innerHTML=`<button class="btn primary" type="button" id="cara-si">Sí, registrar mi cara</button><button class="btn" type="button" id="cara-ahora-no">Ahora no</button>`;
+  $("#cara-si").onclick=()=>{caraCerrar();setTimeout(()=>caraAbrir("registrar"),100)};
+  $("#cara-ahora-no").onclick=()=>{lsSet(k,"1");caraCerrar()};
+}
+async function caraListaAjustes(){
+  const el=$("#cara-lista");if(!el||!gasToken)return;
+  let st;try{st=await gcall("apiCaraEstado",gasToken,gasActor)}catch(e){el.textContent="No se pudo cargar.";return}
+  if(!st||!st.ok){el.textContent="No se pudo cargar.";return}
+  const fila=c=>`<div class="cara-fila"><span><b>${esc(c.nombre)}</b> <span class="note">registrada ${esc(new Date(c.ts).toLocaleDateString("es-CR",{day:"numeric",month:"short",year:"numeric"}))}</span></span><button class="btn small" type="button" data-cara-borrar="${esc(c.id)}">Borrar</button></div>`;
+  el.innerHTML=`<div style="margin-bottom:8px"><button class="btn small dark" type="button" id="cara-mia">${st.yo?"Volver a registrar mi cara":"Registrar mi cara"}</button></div>`+
+    (st.todos?(st.todos.length?st.todos.map(fila).join(""):`<div class="note">Nadie tiene la cara registrada todavía.</div>`):"");
+  $("#cara-mia").onclick=()=>caraAbrir("registrar");
+}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cara-borrar]");if(!b)return;
+  if(!confirm("¿Borrar esta cara registrada? Esa persona tendrá que entrar con su código y volver a registrarla."))return;
+  try{const r=await gcall("apiCaraBorrar",gasToken,b.dataset.caraBorrar,gasActor);if(!r||!r.ok){toast("No se pudo borrar");return}toast("Cara borrada");caraListaAjustes()}catch(er){toast("Sin conexión")}});
 function gasEntrar(p){
   gasUsuario=p;gasActor=null;sesion=gasSesionBase();actorRecuperar();lsSet("despacho.gas.persona",JSON.stringify(p));recuperarCola(p.id);pendCargar();setTimeout(pendEnviar,2500);
   const el=$("#gas-login");if(el)el.remove();
   renderSesion();setTab(permitido(tab)?tab:primeraTab());rev=null;refrescar();
+  if(CARA.recien){CARA.recien=false;setTimeout(caraOfrecer,1800)}
   if(!gasPoll){let ult=Date.now();gasPoll=setInterval(()=>{const cada=document.hidden?(esRecepSolo()?SONDEO_MS:SONDEO_OCULTA):(SONDEO_RAPIDO.includes(tab)?SONDEO_RAPIDO_MS:SONDEO_MS);if(Date.now()-ult>=cada){ult=Date.now();refrescar()}},1000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refrescar()})}
 }
@@ -11770,6 +11927,7 @@ function gasPantallaCodigo(msg){
       <label for="ca-pin">Clave:</label><input id="ca-pin" type="text" inputmode="numeric" pattern="[0-9]*" data-pin maxlength="6" autocomplete="off" required>
     </div>
     <button class="btn primary" type="submit" id="ca-ok" style="min-height:50px;font-size:18px">Entrar</button>
+    <button class="btn cara-btn" type="button" id="ca-cara" ${caraPuede()?"":"hidden"}><span aria-hidden="true">🙂</span> Entrar con la cara</button>
     <div class="err" id="ca-err" role="alert">${esc(msg||"")}</div><div id="ca-bloq"></div>
     <div class="ca-pie"><span>ImpoHogar · uso interno</span><button type="button" id="ca-admin">Entrar como administrador</button></div></div></form>`;
   const cod=$("#ca-cod"),pin=$("#ca-pin"),nom=$("#ca-nom"),err=$("#ca-err"),bl=$("#ca-bloq");let pedido=0,valido=false;
@@ -11787,6 +11945,7 @@ function gasPantallaCodigo(msg){
   cod.addEventListener("blur",()=>{if(cod.value.trim()&&!valido){clearTimeout(tmr);buscar()}});
   pin.addEventListener("input",()=>{pin.value=pin.value.replace(/\D/g,"")});
   $("#ca-admin").onclick=()=>gasPantalla("admin","");
+  $("#ca-cara").onclick=()=>caraAbrir("entrar");
   el.querySelector("form").onsubmit=async ev=>{
     ev.preventDefault();const b=$("#ca-ok");err.textContent="";
     if(!cod.value.trim()){err.textContent="Escriba su código.";cod.focus();return}
@@ -11797,7 +11956,7 @@ function gasPantallaCodigo(msg){
         if(e==="COD_BLOQUEADO"||e==="COD_NEGADO"){ponBloq({negado:e==="COD_NEGADO",hasta:Number(r.detalle)||0});return}
         if(e==="CLAVE_MAL"){const q=Number(r.detalle)||0;err.textContent="Clave incorrecta."+(q?` Le ${q===1?"queda 1 intento":"quedan "+q+" intentos"}.`:"");pin.focus();return}
         err.textContent=(ERR_TXT[e]||"No se pudo entrar")+".";if(e==="CODIGO_MAL"){ponNom("Se llena solo",false);cod.focus()}return}
-      gasToken=r.token;lsSet("despacho.gas.token",r.token);gasEntrar(r.persona)}
+      gasToken=r.token;lsSet("despacho.gas.token",r.token);CARA.recien=true;gasEntrar(r.persona)}
     catch(er){err.textContent="Sin conexión. Intente de nuevo.";b.disabled=false}
   };
   setTimeout(()=>cod.focus(),0);
@@ -11821,7 +11980,7 @@ function gasPantalla(modo,msg){
       const r=prim?await gcall("apiPrimerAdmin",{nombre:$("#gl-nom").value.trim(),usuario:$("#gl-usr").value.trim(),password:$("#gl-pw").value,clave:$("#gl-pin").value.trim()})
         :await gcall("apiLogin",$("#gl-usr").value.trim(),$("#gl-pw").value);
       if(!r||!r.ok){$("#gl-err").textContent=(ERR_TXT[r&&r.error]||"No se pudo entrar")+".";b.disabled=false;return}
-      gasToken=r.token;lsSet("despacho.gas.token",r.token);gasEntrar(r.persona);
+      gasToken=r.token;lsSet("despacho.gas.token",r.token);CARA.recien=!prim;gasEntrar(r.persona);
     }catch(er){$("#gl-err").textContent="Sin conexión. Intente de nuevo.";b.disabled=false}
   };
   setTimeout(()=>{const i=$(prim?"#gl-nom":"#gl-usr");if(i)i.focus()},0);
