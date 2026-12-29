@@ -88,7 +88,8 @@ const fColab={q:'',area:'',inact:false,orden:'saldo'};
 const fSal={q:'',estado:'',mes:''},fPer={q:'',tipo:'',mes:'',pend:false},fSol={ver:'pend'};
 let calMes=null,calArea='',calPerm=true;
 const ESTADOS=['Planificada','Aprobada','Disfrutada','Anulada'];
-const PEND_RRHH='Pendiente RRHH',PEND_GER='Pendiente Gerencia';
+const PEND_JEFE='Pendiente jefe',PEND_RRHH='Pendiente RRHH',PEND_GER='Pendiente Gerencia';
+const esPend=e=>e===PEND_JEFE||e===PEND_RRHH||e===PEND_GER;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $v=sel=>BOX?BOX.querySelector(sel):null;
 const ERR={SIN_PERMISO:'No tiene permiso para esto. Pídale a Luis Emilio que se lo active.',SESION:'Su sesión venció. Entre de nuevo.',OCUPADO:'El sistema está ocupado; intente de nuevo.',
@@ -126,7 +127,7 @@ function calcHoras(a,b){if(!a||!b)return null;const m=x=>{const [h,mi]=x.split('
 function descargar(nombre,contenido,tipo){const b=new Blob([contenido],{type:tipo});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const csv=filas=>'\ufeff'+filas.map(r=>r.map(v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
 const personaDeCod=c=>{if(!c||!CTX||!CTX.personas)return null;return CTX.personas().find(p=>String(p.codigo||'')===String(c))||null};
-const solPend=()=>(D&&D.solicitudes||[]).filter(s=>s.estado===PEND_RRHH||s.estado===PEND_GER);
+const solPend=()=>(D&&D.solicitudes||[]).filter(s=>esPend(s.estado));
 const solParaMi=()=>solPend().filter(s=>(s.estado===PEND_RRHH&&yo('vacaciones'))||(s.estado===PEND_GER&&yo('vacAprobar')));
 
 /* ===================== Servidor ===================== */
@@ -211,7 +212,7 @@ const CSS=`
 .vac-est.e-Disfrutada{background:var(--t-soft);border-color:var(--line);color:var(--ink)}
 .vac-est.e-Anulada,.vac-est.e-Retirada{background:var(--t-soft);border-color:var(--line);color:var(--muted);text-decoration:line-through}
 .vac-est.e-Rechazada{background:var(--t-bad);border-color:var(--t-bad-b);color:var(--t-bad-i)}
-.vac-est.e-PendienteRRHH,.vac-est.e-PendienteGerencia{background:var(--t-warn);border-color:var(--t-warn-b);color:var(--warn)}
+.vac-est.e-Pendientejefe,.vac-est.e-PendienteRRHH,.vac-est.e-PendienteGerencia{background:var(--t-warn);border-color:var(--t-warn-b);color:var(--warn)}
 .vac-box .vac-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .vac-box .field input,.vac-box .field select,.vac-box .field textarea{font-size:16px;padding:10px 12px}
 .vac-box .field>span{font-weight:600}
@@ -296,27 +297,27 @@ function vResumen(c){
 /* ---------- Solicitudes (firmas de RRHH y Gerencia) ---------- */
 function vSolic(c){
   const todas=[...(D.solicitudes||[])].sort((a,b)=>b.creada-a.creada);
-  const l=fSol.ver==='pend'?todas.filter(s=>s.estado===PEND_RRHH||s.estado===PEND_GER):todas;
+  const l=fSol.ver==='pend'?todas.filter(s=>esPend(s.estado)):todas;
   const fila=s=>{const e=emp(s.codigo),c2=cal(),antes=e?saldoEn(c2,e,D.salidas.filter(v=>v.solicitudId!==s.id),F.add(s.desde,-1),D.permisos):0;
-    const puedoR=s.estado===PEND_RRHH&&yo('vacaciones'),puedoG=s.estado===PEND_GER&&yo('vacAprobar'),pend=s.estado===PEND_RRHH||s.estado===PEND_GER;
-    const f=s.firmas||{},paso=(t,x)=>`<span class="note">${x?'✅':'⬜'} ${t}${x?' · '+esc(x.n)+' · '+esc(fechaHora(x.ts)):''}</span>`;
+    const puedoR=s.estado===PEND_RRHH&&yo('vacaciones'),puedoG=s.estado===PEND_GER&&yo('vacAprobar'),pend=esPend(s.estado);
+    const f=s.firmas||{},paso=(t,x)=>`<span class="note">${x&&x.omitido?'➖':x?'✅':'⬜'} ${t}${x&&x.omitido?' · no aplica ('+esc(x.motivo)+')':x?' · '+esc(x.n)+' · '+esc(fechaHora(x.ts)):''}</span>`,jefesTxt=(s.jefes||[]).map(c=>{const p=personaDeCod(c);return p?p.nombre:c}).join(' o ');
     return `<div class="panel" style="display:grid;gap:8px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start"><div><b style="font-size:18px">${esc(e?e.nombre:s.codigo)}</b><div class="note">${esc(e?(e.puesto||'')+' · '+e.area:'')}</div></div>${est(s.estado)}</div>
       <div style="font-size:16px">Del <b>${F.cr(s.desde)}</b> al <b>${F.cr(s.hasta)}</b> · <b>${num(s.dias)}</b> días hábiles · regresa el ${F.cr(cal().sigHabil(F.add(s.hasta,1)))}</div>
       <div class="note">Saldo antes: <b class="${claseSaldo(antes)}">${num(antes)}</b> · después: <b class="${antes-s.dias<0?'vac-alto':''}">${num(antes-s.dias)}</b>${antes-s.dias<0?' · <span class="vac-alto">pide más días de los que tiene</span>':''}${cal().bloqueado(s.desde)||cal().bloqueado(s.hasta)?' · <span class="vac-medio">cae en temporada alta</span>':''}</div>
       ${s.motivo?`<div><b>Motivo:</b> ${esc(s.motivo)}</div>`:''}
       ${s.rechazo?`<div class="vac-aviso bad"><b>Rechazada por ${esc(s.rechazo.n)}:</b> ${esc(s.rechazo.motivo)}</div>`:''}
-      <div style="display:flex;flex-wrap:wrap;gap:12px">${paso('Colaborador',f.colab)}${paso('RRHH',f.rrhh)}${paso('Gerencia',f.gerencia)}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px">${paso('Colaborador',f.colab)}${paso('Jefe inmediato'+(jefesTxt&&!f.jefe?' ('+esc(jefesTxt)+')':''),f.jefe)}${paso('RRHH',f.rrhh)}${paso('Gerencia',f.gerencia)}</div>
       <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
         ${puedoR?`<button type="button" class="btn primary" data-sol-firmar="${s.id}" data-rol="rrhh">✍ Firmar como RRHH</button>`:''}
         ${puedoG?`<button type="button" class="btn primary" data-sol-firmar="${s.id}" data-rol="gerencia">✍ Aprobar y firmar (Gerencia)</button>`:''}
         ${pend&&(yo('vacaciones')||yo('vacAprobar'))?`<button type="button" class="btn danger" data-sol-rech="${s.id}">Rechazar</button>`:''}
-        ${s.estado===PEND_GER&&!yo('vacAprobar')?'<span class="note">Esperando la firma de Gerencia.</span>':''}
+        ${s.estado===PEND_JEFE?`<span class="note">Esperando la firma del jefe inmediato${jefesTxt?' ('+esc(jefesTxt)+')':''}: le sale en su pestaña «Mis vacaciones».</span>`:''}${s.estado===PEND_GER&&!yo('vacAprobar')?'<span class="note">Esperando la firma de Gerencia.</span>':''}
         ${s.estado===PEND_RRHH&&!yo('vacaciones')?'<span class="note">Esperando la firma de RRHH.</span>':''}
         <span style="flex:1"></span><button type="button" class="btn small" data-sol-bol="${s.id}">🖨 Boleta</button>
       </div></div>`};
   c.innerHTML=`<div class="vac-fil"><div class="seg"><button type="button" data-sol-ver="pend" aria-pressed="${fSol.ver==='pend'}">Pendientes (${solPend().length})</button><button type="button" data-sol-ver="todas" aria-pressed="${fSol.ver!=='pend'}">Todas (${todas.length})</button></div>
-    <span class="note">Orden de firmas: colaborador → RRHH → Gerencia. Al aprobar Gerencia, la vacación queda registrada como «Aprobada».</span></div>
+    <span class="note">Orden de firmas: colaborador → jefe inmediato → RRHH → Gerencia. Al aprobar Gerencia, la vacación queda registrada como «Aprobada».</span></div>
     ${l.length?`<div style="display:grid;gap:12px">${l.map(fila).join('')}</div>`:`<div class="panel"><div class="note">${fSol.ver==='pend'?'No hay solicitudes pendientes.':'Todavía nadie ha solicitado vacaciones desde «Mis vacaciones».'}</div></div>`}`;
 }
 function firmarSol(id,rol){
@@ -485,15 +486,15 @@ function boletaHtml(o){
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Boleta de solicitud de vacaciones · ${esc(o.e.nombre)}</title>
   <style>@page{size:8.5in 5.5in;margin:8mm 12mm}*{box-sizing:border-box}
   body{font-family:"Times New Roman",Times,serif;color:#222;margin:0;background:#fff}
-  .hoja{width:8.5in;min-height:5.5in;margin:0 auto;padding:10mm 14mm 8mm;position:relative;overflow:hidden}
-  .ola{position:absolute;left:10mm;top:4mm;width:68mm;height:14mm}
-  .logo{text-align:center;margin-top:2mm}.logo img{height:15mm}
-  h1{font-family:Arial,Helvetica,sans-serif;font-size:17px;text-align:center;margin:5mm 0 4mm;letter-spacing:.02em;color:#333}
-  .fila{display:flex;flex-wrap:wrap;gap:4mm 10mm;margin:0 0 3.2mm;font-size:14.5px;align-items:flex-end}
+  .hoja{width:100%;max-width:8.5in;margin:0 auto;padding:6mm 4mm 2mm;position:relative;overflow:hidden}
+  .ola{position:absolute;left:2mm;top:1mm;width:60mm;height:12mm}
+  .logo{text-align:center;margin-top:0}.logo img{height:12mm}
+  h1{font-family:Arial,Helvetica,sans-serif;font-size:16px;text-align:center;margin:2mm 0 2.5mm;letter-spacing:.02em;color:#333}
+  .fila{display:flex;flex-wrap:wrap;gap:2mm 9mm;margin:0 0 1.9mm;font-size:13.5px;align-items:flex-end}
   .c{display:inline-flex;align-items:flex-end;gap:2mm}.c b{white-space:nowrap}
   .v{border-bottom:1px solid #333;display:inline-block;padding:0 2mm 1px;font-family:Arial,Helvetica,sans-serif;font-size:13.5px;min-height:18px}
-  .fi{display:inline-flex;align-items:flex-end;gap:2mm}.fi .v{min-width:56mm;height:15mm;position:relative}
-  .fi .v img{position:absolute;left:2mm;bottom:1px;height:14mm;max-width:58mm;object-fit:contain}
+  .fi{display:inline-flex;align-items:flex-end;gap:2mm}.fi .v{min-width:56mm;height:10mm;position:relative}
+  .fi .v img{position:absolute;left:2mm;bottom:1px;height:9.5mm;max-width:58mm;object-fit:contain}
   .q{font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#666;align-self:flex-end;padding-bottom:2px}
   .chk{display:inline-block;width:12px;height:12px;border:1.3px solid #333;margin-right:3px;vertical-align:-1px;text-align:center;line-height:11px;font-size:11px;font-family:Arial}
   .pie{font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#777;margin-top:3mm}
@@ -510,6 +511,7 @@ function boletaHtml(o){
     <div class="fila">${campo('Del',fc(o.desde),110)}${campo('al',fc(o.hasta),110)}${campo('Regresa',fc(o.regresa),110)}</div>
     <div class="fila">${campo('Saldo de vacaciones',num(o.antes-o.dias),60)}</div>
     <div class="fila"><span class="fi"><b>Colaborador(a) (firma):</b><span class="v">${img('colab')}</span></span>${q('colab')?`<span class="q">${esc(q('colab').n)} · ${esc(fechaHora(q('colab').ts))}</span>`:''}</div>
+    <div class="fila">${campo('Jefe inmediato',esc(q('jefe')&&!q('jefe').omitido?q('jefe').n:''),120)}<span class="fi"><b>Firma:</b><span class="v">${img('jefe')}</span></span>${q('jefe')&&!q('jefe').omitido?`<span class="q">${esc(fechaHora(q('jefe').ts))}</span>`:''}</div>
     <div class="fila">${campo('Recursos Humanos',esc(q('rrhh')?q('rrhh').n:''),120)}<span class="fi"><b>Firma:</b><span class="v">${img('rrhh')}</span></span>${q('rrhh')?`<span class="q">${esc(fechaHora(q('rrhh').ts))}</span>`:''}</div>
     <div class="fila"><span><span class="chk">${ok?'✓':''}</span>Aprobado <span class="chk" style="margin-left:6px">${no?'✓':''}</span>No aprobado</span><span class="fi"><b>Firma:</b><span class="v">${img('gerencia')}</span></span>${q('gerencia')?`<span class="q">Gerencia · ${esc(q('gerencia').n)} · ${esc(fechaHora(q('gerencia').ts))}</span>`:''}</div>
     ${o.nota?`<div class="fila">${campo('Observaciones',esc(o.nota),420)}</div>`:''}
@@ -681,6 +683,11 @@ function vAjustes(c){
       <div class="vac-chipsel" style="margin:8px 0">${cfg.tiposPermiso.map((t,i)=>`<span class="chip" style="--c:${colorTipo(t)};border-color:${colorTipo(t)}">${esc(t)} <button type="button" data-va-tdel="${i}" style="border:0;background:none;cursor:pointer;font-weight:700" aria-label="Quitar ${esc(t)}">×</button></span>`).join('')}</div>
       <div class="vac-fil"><label class="field" style="flex:1"><span>Nuevo tipo</span><input id="va-tn" placeholder="Ej. Duelo"></label><button type="button" class="btn" data-va-tadd>Agregar</button></div>
       <div class="note">Los tipos con «Incapacidad» o «Licencia» bloquean esas fechas en el plan y salen como aviso en Alisto.</div></div>
+    <div class="panel" style="grid-column:1/-1"><h3 style="font-size:22px">Jefes inmediatos por área</h3>
+      <div class="note" style="margin:4px 0 10px">El jefe firma primero las solicitudes de su área, desde su pestaña «Mis vacaciones». Si un área tiene varios, basta la firma de uno. Si no tiene, la solicitud pasa directo a RRHH.</div>
+      <table><tr><th>Área</th><th class="n">Personas</th><th>Jefe(s)</th><th>Agregar</th></tr>${areas().map(a=>{const js=(cfg.jefes||{})[a]||[],n=D.empleados.filter(e=>e.activo&&e.area===a).length;
+        return `<tr><td><b>${esc(a)}</b></td><td class="n">${n}</td><td>${js.map(c=>{const p=personaDeCod(c);return `<span class="chip" style="--c:var(--ink);min-height:32px;padding:3px 10px">${esc(p?p.nombre:c)} <span class="note mono">${esc(c)}</span> <button type="button" data-va-jdel="${esc(a)}|${esc(c)}" style="border:0;background:none;cursor:pointer;font-weight:700" aria-label="Quitar">×</button></span>`}).join(' ')||'<span class="note">— sin jefe (pasa a RRHH)</span>'}</td>
+        <td><select data-va-jadd="${esc(a)}" style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--sunk)"><option value="">＋ jefe…</option>${(CTX.personas?CTX.personas():[]).filter(p=>p.codigo&&!js.includes(String(p.codigo))).sort((x,y)=>String(x.nombre).localeCompare(String(y.nombre))).map(p=>`<option value="${esc(p.codigo)}">${esc(p.nombre)} (${esc(p.codigo)})</option>`).join('')}</select></td></tr>`}).join('')}</table></div>
     <div class="panel"><h3 style="font-size:22px">Respaldo</h3>
       <div class="note" style="margin:6px 0 10px">Los datos viven en el servidor de Despacho (con copia automática diaria de cómo estaba todo). El respaldo .json es el mismo formato de la herramienta anterior de RRHH.</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-va-desc>⬇ Descargar respaldo (.json)</button>
@@ -743,6 +750,7 @@ function eventos(){
     if(t.closest('[data-va-fadd]')){const d=$v('#va-fd').value;if(!d){toast('Escoja la fecha del feriado');return}const cfg=copiaCfg();cfg.feriados.push({fecha:d,nombre:$v('#va-fn').value.trim()||'Feriado'});await guardarCfg(cfg,'Feriado agregado');return}
     if((b=t.closest('[data-va-tdel]'))){const cfg=copiaCfg(),i=Number(b.dataset.vaTdel);if(!confirm(`¿Quitar el tipo «${cfg.tiposPermiso[i]}»? Los registros que ya lo usan no cambian.`))return;cfg.tiposPermiso.splice(i,1);await guardarCfg(cfg,'Tipo quitado');return}
     if(t.closest('[data-va-tadd]')){const n=$v('#va-tn').value.trim();if(!n||D.cfg.tiposPermiso.includes(n))return;const cfg=copiaCfg();cfg.tiposPermiso.push(n);await guardarCfg(cfg,'Tipo agregado');return}
+    if((b=t.closest('[data-va-jdel]'))){const [a,c]=b.dataset.vaJdel.split('|'),cfg=copiaCfg();cfg.jefes=cfg.jefes||{};cfg.jefes[a]=(cfg.jefes[a]||[]).filter(x=>x!==c);if(!cfg.jefes[a].length)delete cfg.jefes[a];await guardarCfg(cfg,'Jefe quitado');return}
     if(t.closest('[data-va-desc]')){const o={version:1,empleados:D.empleados,salidas:D.salidas,cfg:D.cfg,actualizado:D.actualizado,permisos:D.permisos,solicitudes:D.solicitudes};descargar(`respaldo_vacaciones_${F.hoy()}.json`,JSON.stringify(o,null,1),'application/json');return}
     if(t.closest('[data-va-hist]')){historial();return}
   });
@@ -763,6 +771,7 @@ function eventos(){
     else if(id==='vc-area'){calArea=t.value;pintar()}
     else if(id==='vc-perm'){calPerm=t.checked;pintar()}
     else if(['vpl-ini','vpl-meta','vpl-bq','vpl-sep'].includes(id)){const cfg=copiaCfg();if(id==='vpl-ini'&&t.value)cfg.plan.inicio=t.value;if(id==='vpl-meta'&&t.value)cfg.plan.meta=t.value;if(id==='vpl-bq')cfg.plan.bloqueMax=Math.max(1,Number(t.value)||12);if(id==='vpl-sep')cfg.plan.separacion=Math.max(0,Number(t.value)||0);await guardarCfg(cfg)}
+    else if(t.dataset.vaJadd!==undefined&&t.value){const cfg=copiaCfg(),a=t.dataset.vaJadd;cfg.jefes=cfg.jefes||{};cfg.jefes[a]=[...(cfg.jefes[a]||[]),t.value];await guardarCfg(cfg,'Jefe agregado')}
     else if(t.dataset.vplMax){const cfg=copiaCfg();cfg.plan.maxArea[t.dataset.vplMax]=Math.max(1,Number(t.value)||1);await guardarCfg(cfg)}
     else if(id==='va-carg'){const f=t.files[0];if(!f)return;let d;try{d=JSON.parse(await f.text())}catch(e){toast('Ese archivo no se pudo leer');return}
       if(!d||!Array.isArray(d.empleados)||!Array.isArray(d.salidas)){toast('Ese archivo no es un respaldo de vacaciones');return}
@@ -774,23 +783,51 @@ function eventos(){
 /* ===================== Mis vacaciones (todos los colaboradores) ===================== */
 let MBOX=null,MCTX=null,MD=null,MERR='',MCARGA=null;
 async function mCargar(){try{const r=await MCTX.gcall('apiVacMias',MCTX.token(),MCTX.actor());if(!r||r.ok===false)throw r;MD=r;MERR=''}catch(e){MERR=msgErr(e&&(e.error?e:{error:e.code}))}MCARGA=null;mPintar()}
+function mJefeHtml(){
+  const l=(MD&&MD.porFirmar)||[];if(!l.length)return '';
+  return `<div class="panel" style="margin-bottom:14px;border-color:var(--t-warn-b)"><h3 style="font-size:22px;margin-bottom:6px">✍ Para firmar como jefe inmediato (${l.length})</h3>
+    <div class="note" style="margin-bottom:6px">Solicitudes de su área. Después de su firma pasan a Recursos Humanos y a Gerencia.</div>
+    ${l.map(s=>`<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
+      <div><b>${esc(s.nombre)}</b> <span class="note">${esc(s.puesto||'')}</span></div>
+      <div>Del <b>${F.cr(s.desde)}</b> al <b>${F.cr(s.hasta)}</b> · <b>${num(s.dias)}</b> días hábiles${s.motivo?' · '+esc(s.motivo):''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-mj-firmar="${s.id}">✍ Firmar como jefe</button><button type="button" class="btn danger" data-mj-rech="${s.id}">Rechazar</button></div></div>`).join('')}</div>`;
+}
+function mJefeFirmar(id){
+  const s=(MD.porFirmar||[]).find(x=>x.id===id);if(!s)return;
+  const b=hoja(`<div><div class="eyebrow">Firma del jefe inmediato</div><h3 style="font-size:22px">${esc(s.nombre)}</h3><div class="note">Del ${F.cr(s.desde)} al ${F.cr(s.hasta)} · ${num(s.dias)} días hábiles${s.motivo?' · '+esc(s.motivo):''}</div></div>
+    <div id="mj-pad"></div><div class="err" id="mj-err" role="alert"></div>
+    <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-vx>Cancelar</button><button type="button" class="btn primary" id="mj-ok">Firmar</button></div>`,560);
+  const pad=firmaPad(b.querySelector('#mj-pad'));
+  b.querySelector('#mj-ok').onclick=async()=>{const er=b.querySelector('#mj-err');er.textContent='';if(pad.vacia()){er.textContent='Firme en el recuadro.';return}
+    const bt=b.querySelector('#mj-ok');bt.disabled=true;
+    try{const r=await MCTX.gcall('apiVacFirmar',MCTX.token(),id,'jefe',pad.png(),MCTX.actor());if(!r||r.ok===false)throw r;cerrarHoja();MCTX.toast('Firmado. Ahora pasa a Recursos Humanos.');mCargar()}
+    catch(x){bt.disabled=false;er.textContent=msgErr(x&&x.error?x:{error:x&&x.code})}};
+}
+function mJefeRechazar(id){
+  const s=(MD.porFirmar||[]).find(x=>x.id===id);if(!s)return;
+  const b=hoja(`<div><div class="eyebrow">Rechazar solicitud</div><h3 style="font-size:22px">${esc(s.nombre)}</h3><div class="note">Del ${F.cr(s.desde)} al ${F.cr(s.hasta)}</div></div>
+    <label class="field"><span>Motivo (lo verá el colaborador)</span><textarea id="mj-m" rows="3" maxlength="300"></textarea></label><div class="err" id="mj-err2" role="alert"></div>
+    <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-vx>Cancelar</button><button type="button" class="btn danger" id="mj-rok">Rechazar</button></div>`,520);
+  b.querySelector('#mj-rok').onclick=async()=>{const m=b.querySelector('#mj-m').value.trim(),er=b.querySelector('#mj-err2');if(!m){er.textContent='Escriba el motivo.';return}
+    try{const r=await MCTX.gcall('apiVacRechazar',MCTX.token(),id,m,MCTX.actor());if(!r||r.ok===false)throw r;cerrarHoja();MCTX.toast('Solicitud rechazada');mCargar()}catch(x){er.textContent=msgErr(x&&x.error?x:{error:x&&x.code})}};
+}
 function mPintar(){
   if(!MBOX)return;css();
   if(!MD){MBOX.innerHTML=`<div class="panel"><div class="note">${MERR?esc(MERR):'Cargando sus vacaciones…'}</div>${MERR?'<button class="btn" data-mv-reint style="margin-top:10px">Intentar de nuevo</button>':''}</div>`;return}
-  if(!MD.vinculado){MBOX.innerHTML=`<div class="panel" style="max-width:640px"><h2 style="font-size:28px">Mis vacaciones</h2><div class="vac-aviso">Su usuario (${esc(MD.nombre)}) todavía no está unido a su expediente de Planillas. Avísele a <b>David en Recursos Humanos</b> para que lo una, y aquí va a ver su saldo y podrá pedir vacaciones.</div></div>`;return}
+  if(!MD.vinculado){MBOX.innerHTML=`${mJefeHtml()}<div class="panel" style="max-width:640px"><h2 style="font-size:28px">Mis vacaciones</h2><div class="vac-aviso">Su usuario (${esc(MD.nombre)}) todavía no está unido a su expediente de Planillas. Avísele a <b>David en Recursos Humanos</b> para que lo una, y aquí va a ver su saldo y podrá pedir vacaciones.</div></div>`;return}
   const e={...MD.empleado},cfg={...MD.cfg,plan:{}},c=makeCal(cfg),h=F.hoy();
   const saldo=saldoEn(c,e,MD.salidas,h,MD.permisos);
   const futuras=MD.salidas.filter(v=>v.estado!=='Anulada'&&v.hasta>=h).sort((a,b)=>a.desde<b.desde?-1:1);
   const pasadas=MD.salidas.filter(v=>v.estado!=='Anulada'&&v.hasta<h).sort((a,b)=>a.desde<b.desde?1:-1).slice(0,8);
   const sols=[...MD.solicitudes].sort((a,b)=>b.creada-a.creada);
   const progr=futuras.reduce((a,v)=>a+c.habilesEntre(F.max(v.desde,F.add(h,1)),v.hasta),0);
-  const paso=(s)=>s.estado===PEND_RRHH?'Esperando la firma de Recursos Humanos':s.estado===PEND_GER?'RRHH ya firmó · esperando a Gerencia':s.estado==='Aprobada'?'¡Aprobada! Ya puede imprimir la boleta':s.estado==='Rechazada'?'Rechazada'+(s.rechazo?': '+s.rechazo.motivo:''):s.estado;
-  MBOX.innerHTML=`<div class="eyebrow">${esc(e.nombre)} · ${esc(e.puesto||'')}</div><h2 style="font-size:30px;margin:2px 0 12px">Mis vacaciones</h2>
+  const paso=(s)=>s.estado===PEND_JEFE?'Esperando la firma de su jefe inmediato':s.estado===PEND_RRHH?'Esperando la firma de Recursos Humanos':s.estado===PEND_GER?'RRHH ya firmó · esperando a Gerencia':s.estado==='Aprobada'?'¡Aprobada! Ya puede imprimir la boleta':s.estado==='Rechazada'?'Rechazada'+(s.rechazo?': '+s.rechazo.motivo:''):s.estado;
+  MBOX.innerHTML=`${mJefeHtml()}<div class="eyebrow">${esc(e.nombre)} · ${esc(e.puesto||'')}</div><h2 style="font-size:30px;margin:2px 0 12px">Mis vacaciones</h2>
     <div class="kpis">
       <div class="kpi"><div class="v ${saldo<0?'vac-alto':''}">${num(saldo)}</div><div class="l">Días disponibles hoy</div></div>
       <div class="kpi"><div class="v">${num(progr)}</div><div class="l">Días ya programados</div></div>
       ${futuras.length?(()=>{const fin=futuras.map(v=>v.hasta).sort().pop(),q=saldoEn(c,e,MD.salidas,fin,MD.permisos);return `<div class="kpi"><div class="v ${q<0?'vac-alto':''}">${num(q)}</div><div class="l">Le quedan al terminar lo programado (${F.cr(fin)})</div></div>`})():''}
-      <div class="kpi"><div class="v">${sols.filter(s=>s.estado===PEND_RRHH||s.estado===PEND_GER).length}</div><div class="l">Solicitudes en trámite</div></div>
+      <div class="kpi"><div class="v">${sols.filter(s=>esPend(s.estado)).length}</div><div class="l">Solicitudes en trámite</div></div>
     </div>
     <div style="margin:14px 0"><button type="button" class="btn primary big" data-mv-sol>🌴 Solicitar vacaciones</button></div>
     <div class="note" style="margin-bottom:10px">Se gana 1 día por cada mes trabajado. Los días se cuentan hábiles: no cuentan domingos ni feriados. Su saldo sale del cálculo de Planillas del ${F.cr(e.corte)}.</div>
@@ -799,7 +836,7 @@ function mPintar(){
         ${sols.length?sols.map(s=>`<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Del ${F.cr(s.desde)} al ${F.cr(s.hasta)} · ${num(s.dias)} días</b>${est(s.estado)}</div>
           <div class="note">${esc(paso(s))}${s.motivo?' · '+esc(s.motivo):''}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">${s.estado==='Aprobada'?`<button type="button" class="btn small" data-mv-bol="${s.id}">🖨 Boleta</button>`:''}${s.estado===PEND_RRHH||s.estado===PEND_GER?`<button type="button" class="btn small danger" data-mv-ret="${s.id}">Retirar solicitud</button>`:''}</div></div>`).join(''):'<div class="note">Todavía no ha solicitado vacaciones desde aquí.</div>'}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${s.estado==='Aprobada'?`<button type="button" class="btn small" data-mv-bol="${s.id}">🖨 Boleta</button>`:''}${esPend(s.estado)?`<button type="button" class="btn small danger" data-mv-ret="${s.id}">Retirar solicitud</button>`:''}</div></div>`).join(''):'<div class="note">Todavía no ha solicitado vacaciones desde aquí.</div>'}</div>
       <div class="panel"><h3 style="font-size:22px;margin-bottom:8px">Mis vacaciones programadas</h3>
         ${futuras.length?`<table><tr><th>Desde</th><th>Hasta</th><th class="n">Días</th><th>Estado</th></tr>${futuras.map(v=>`<tr><td>${F.cr(v.desde)}</td><td>${F.cr(v.hasta)}</td><td class="n">${num(v.dias)}</td><td>${est(v.estado)}</td></tr>`).join('')}</table>`:'<div class="note">No tiene vacaciones programadas.</div>'}
         ${pasadas.length?`<h3 style="font-size:18px;margin:14px 0 6px">Las últimas que tomó</h3><table>${pasadas.map(v=>`<tr><td>${F.cr(v.desde)} al ${F.cr(v.hasta)}</td><td class="n">${num(v.dias)} días</td></tr>`).join('')}</table>`:''}</div>
@@ -817,7 +854,7 @@ function mSolicitar(){
     <div class="err" id="ms-err" role="alert"></div>
     <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-vx>Cancelar</button><button type="button" class="btn primary" id="ms-ok">Enviar solicitud</button></div>`,620);
   const g=s=>b.querySelector(s),pad=firmaPad(g('#ms-pad'));
-  const marcas=MD.salidas.filter(v=>v.estado!=='Anulada').map(v=>({desde:v.desde,hasta:v.hasta,cls:'tuyo',titulo:'Ya tiene vacaciones'})).concat(MD.solicitudes.filter(s=>s.estado===PEND_RRHH||s.estado===PEND_GER).map(s=>({desde:s.desde,hasta:s.hasta,cls:'tuyo',titulo:'Solicitud en trámite'})));
+  const marcas=MD.salidas.filter(v=>v.estado!=='Anulada').map(v=>({desde:v.desde,hasta:v.hasta,cls:'tuyo',titulo:'Ya tiene vacaciones'})).concat(MD.solicitudes.filter(s=>esPend(s.estado)).map(s=>({desde:s.desde,hasta:s.hasta,cls:'tuyo',titulo:'Solicitud en trámite'})));
   const res=()=>{g('#ms-d').value=desde;g('#ms-h').value=hasta;if(!desde||!hasta||hasta<desde){g('#ms-res').textContent='Escoja las fechas en el calendario.';return}
     const dias=c.habilesEntre(desde,hasta),antes=saldoEn(c,e,MD.salidas,F.add(desde,-1),MD.permisos),blq=cfg.bloqueos.find(x=>x.desde<=hasta&&x.hasta>=desde);
     g('#ms-res').innerHTML=`<b style="font-size:16px">${dias} días hábiles</b> · del ${fechaLarga(desde)} al ${fechaLarga(hasta)} · regresa el ${fechaLarga(c.sigHabil(F.add(hasta,1)))} · le quedarían <b class="${antes-dias<0?'vac-alto':''}">${num(antes-dias)}</b> días`+
@@ -831,7 +868,7 @@ function mSolicitar(){
     if(pad.vacia()){er.textContent='Falta su firma: firme en el recuadro.';return}
     const bt=g('#ms-ok');bt.disabled=true;
     try{const r=await MCTX.gcall('apiVacSolicitar',MCTX.token(),{desde,hasta,motivo:g('#ms-mot').value.trim(),firma:pad.png()},MCTX.actor());if(!r||r.ok===false)throw r;
-      cerrarHoja();MCTX.toast('Solicitud enviada. Le avisamos aquí cuando RRHH y Gerencia firmen.');mCargar()}
+      cerrarHoja();MCTX.toast('Solicitud enviada. Aquí mismo va a ver cuando firmen su jefe, RRHH y Gerencia.');mCargar()}
     catch(x){bt.disabled=false;er.textContent=msgErr(x&&x.error?x:{error:x&&x.code})}};
 }
 async function mBoleta(id){
@@ -845,6 +882,8 @@ function mEventos(){
   MBOX.addEventListener('click',async ev=>{const t=ev.target;let b;
     if(t.closest('[data-mv-reint]')){MD=null;MERR='';mPintar();mCargar();return}
     if(t.closest('[data-mv-sol]')){mSolicitar();return}
+    if((b=t.closest('[data-mj-firmar]'))){mJefeFirmar(b.dataset.mjFirmar);return}
+    if((b=t.closest('[data-mj-rech]'))){mJefeRechazar(b.dataset.mjRech);return}
     if((b=t.closest('[data-mv-bol]'))){mBoleta(b.dataset.mvBol);return}
     if((b=t.closest('[data-mv-ret]'))){if(!confirm('¿Retirar esta solicitud?'))return;try{const r=await MCTX.gcall('apiVacRetirar',MCTX.token(),b.dataset.mvRet,MCTX.actor());if(!r||r.ok===false)throw r;MCTX.toast('Solicitud retirada');mCargar()}catch(x){MCTX.toast(msgErr(x&&x.error?x:{error:x&&x.code}))}}
   });
