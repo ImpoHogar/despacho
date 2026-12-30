@@ -3329,8 +3329,8 @@ function alTotalPintar(){
 }
 /* (Luis, 30 dic 2026) Angie (permiso «alistoBloq») ve todo lo proformado de Perfumería: lo que falta aprobar sale bloqueado,
    tachado, con qué falta y de quién; no se puede asignar hasta que Ventas y Contabilidad aprueben. */
-const alVerBloq=()=>!!(gas&&yo("alistoBloq"));
-function alBloqDe(x){if(!x||x.d!=="P"||x.fase||String(x.e||"").trim()!=="Proformado"||!alVerBloq())return null;const ce=contaAl(alKey(x)),fv=alFaltaVentas(x);
+const alVerBloq=()=>!!(gas&&(yo("alistoBloq")||yo("ajustes")));   // (Luis, 30 dic 2026) Angie y Gerencia: el panel igual a Interakzion
+function alBloqDe(x){if(!x||x.fase||String(x.e||"").trim()!=="Proformado"||!alVerBloq())return null;const ce=contaAl(alKey(x)),fv=alFaltaVentas(x);
   if(ce==="ok"&&!fv)return null;return {c:ce==="ok"?"":ce,v:fv,vend:fv?alVendDe(x):""}}
 function alVendDe(x){const cl=Object.values(S.clientes||{}).find(c=>String(c.codigo)===("P"+String(iaCod(x)).replace(/^P/,"")));return cl&&cl.iaVend?nomCorto(nomIa(cl.iaVend)):""}
 function alBloqTxt(b){const f=[];if(b.v)f.push("Ventas"+(b.vend?" ("+b.vend+")":""));if(b.c==="pend")f.push("Contabilidad");return f.join(" y ")}
@@ -4499,12 +4499,12 @@ function renderAlisto(){
   const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
   const verTodo=yo("ajustes");   // Gerencia ve todo (verde lo autorizado, reloj lo que falta); Dixon solo lo autorizado por Contabilidad
   Object.values(IA.p).flat().filter(x=>{
-    const bqV=x.d==="P"&&alVerBloq()&&x.e==="Proformado";   // (Luis, 30 dic 2026) Angie ve lo bloqueado, tachado
+    const bqV=alVerBloq()&&x.e==="Proformado";   // (Luis, 30 dic 2026) Angie y Gerencia ven todo lo proformado: lo bloqueado tachado, lo que se trabaja en Despacho con su estado
     if(contaAl(alKey(x))!=="ok"&&!bqV)return false;   // (Luis, 29 dic 2026) todo pedido lo aprueba Contabilidad antes de verse en el panel, también para Gerencia
-    {const a=alDe(alKey(x));if(alTerm(a))return false}   // chequeo cerrado: pasa a «Listo» (16 dic 2026)
+    {const a=alDe(alKey(x));if(alTerm(a)&&!bqV)return false}   // chequeo cerrado: pasa a «Listo» (16 dic 2026)
     if(!verTodo&&alFaltaVentas(x)&&!bqV)return false;   // Perfumería nueva: espera el registro de Ventas
     // (Luis, 29 dic 2026) Apenas el alistador empieza (en Despacho o en Interakzion) sale del panel y pasa a «Asignaciones»
-    {const a=alDe(alKey(x));if(a&&(a.alisto&&a.alisto.estado||a.chequeo&&a.chequeo.estado))return false}
+    {const a=alDe(alKey(x));if(a&&(a.alisto&&a.alisto.estado||a.chequeo&&a.chequeo.estado)&&!bqV)return false}
     if(x.e==="Proformado")return true;
     return false;
     if(/^listo/i.test(String(x.e||"").trim()))return false;   // Listo en Interakzion: pasa a la sección «Listo» (Luis, 15 dic 2026)
@@ -4513,8 +4513,9 @@ function renderAlisto(){
   }).forEach(x=>{
     const sp=sinPrisa(iaCod(x));   // colaboradores: cuadro aparte «Colaboradores», de último (Luis, 9 dic 2026)
     const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=sp?"_col":r?r.id:"_";
-    const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
-    if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
+    const adD=alDe(alKey(x)),dsp=x.e==="Proformado"&&adD?(alTerm(adD)?"listo":(adD.alisto&&adD.alisto.estado||adD.chequeo&&adD.chequeo.estado)?"en":""):"";   // ya se trabaja en Despacho
+    const fase=x.e==="Proformado"?dsp:/^listo/i.test(x.e)?"listo":"en";
+    if(fase&&!dsp&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
     const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,bq:!fase&&!!alBloqDe(x),hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";y.timb=!!(ap&&ap.ventas&&ap.ventas.timbrado===true);y.sinVen=alFaltaVentas(x);
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
