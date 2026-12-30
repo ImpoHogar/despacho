@@ -1176,6 +1176,10 @@ body.ia-on #ia-fab{transform:scale(.9)}
 #aviso-angie .aa-pf{font-size:22px}#aviso-angie .aa-cli{font-size:18px;font-weight:700;margin-top:4px}#aviso-angie p{font-size:18px;margin:16px 0 22px}
 #aviso-angie .aa-ok{font-size:22px;padding:16px 28px;width:100%;min-height:64px}
 @media print{#aviso-angie{display:none!important}}
+.hp-fbox{border:2.5px solid #000;border-radius:6px;padding:6px 8px;margin:0 0 8px;break-inside:avoid}.hp-fbox.ok{border-width:1.5px}
+.hp-fbt{font-weight:800;font-size:14px;margin-bottom:4px}.hp-ft{width:100%;border-collapse:collapse;font-size:12px}.hp-ft th,.hp-ft td{border-bottom:1px solid #999;padding:2px 4px;text-align:left}.hp-ft .r{text-align:right}.hp-ft .b{font-weight:800}
+.hp-fbn{font-size:11px;margin-top:4px}.hp-tr-f td{background:#eee}
+.imp-opc{display:grid;gap:10px}.imp-opc .btn{width:100%;font-size:19px;min-height:58px}
 </style>
 
 <header class="top">
@@ -4376,7 +4380,16 @@ function cliDeProforma(cod,nombre){
 }
 // Hoja de proforma (Luis, 15 dic 2026): compacta. Arriba la franja con el número de proforma y el cliente (se repite en cada
 // hoja si el pedido es largo) y enseguida todo el pedido. Hecha con tablas simples para que ningún navegador la deforme.
-function hojaProformaHtml(k,precios){
+/* (Luis, 30 dic 2026) Faltantes que reportó el alistador, para la hoja «con faltantes» que imprime Angie */
+function faltantesDe(k){
+  const a=alDe(k)||{},al=a.alisto;if(!al)return [];
+  const out=[],vistos={};
+  (al.faltantes||[]).forEach(z=>{const f=Number(z.falta)||0;if(f>0&&!vistos[z.cod]){vistos[z.cod]=1;out.push({cod:String(z.cod),art:z.art||"",ubic:z.ubic||"",pedida:Number(z.pedida)||0,falta:f})}});
+  const ls=lineasHoja(k);
+  Object.entries(al.marcas||{}).forEach(([c,m])=>{const f=Number(m&&m.falta)||0;if(f>0&&!vistos[c]){vistos[c]=1;const l=ls.find(x=>String(x[0])===c)||[];out.push({cod:c,art:l[1]||"",ubic:l[3]||"",pedida:Number(l[2])||0,falta:f})}});
+  return out;
+}
+function hojaProformaHtml(k,precios,conFalt){
   const a=alDe(k)||{},hj=(a.chequeo&&a.chequeo.hoja)||(a.rechequeo&&a.rechequeo.hoja)||{},ia=iaDe(k)||{c:hj.c,nm:hj.nm,f:hj.f,h:hj.h,sn:hj.sn},ls=lineasHoja(k);
   const num=a.proforma||k.slice(2),nom=ia.nm||a.cliente||"",cod=ia.c||"",cli=cliDeProforma(cod,nom),dr=dirsCli(cli)[0],tel=telCli(cli);
   const suc=ia.sn||a.sucursal||hj.sn||"";
@@ -4384,14 +4397,15 @@ function hojaProformaHtml(k,precios){
   const conPrecio=precios&&ls.length&&ls.every(x=>x.length>6&&x[5]!==null);
   let piezas=0,sub=0,desc=0,iva=0,faltT=0;
   // (Luis, 16 dic 2026) Faltante marcado en el alisto: la hoja de alisto lo dice en la línea («10 − 2», faltan 2 · lleva 8)
-  const faltDe=c=>{if(precios||!a.alisto)return 0;const m=(a.alisto.marcas||{})[c];let f=Number(m&&m.falta)||0;
+  const faltDe=c=>{if((precios&&!conFalt)||!a.alisto)return 0;const m=(a.alisto.marcas||{})[c];let f=Number(m&&m.falta)||0;
     if(!f){const fx=(a.alisto.faltantes||[]).find(z=>String(z.cod)===String(c));f=Number(fx&&fx.falta)||0}return f>0?f:0};
   const filas=ls.map((x,i)=>{const [c,art,q,,,pv,pt,iv,im,ds]=x;piezas+=Number(q)||0;const fq=faltDe(c);faltT+=fq;sub+=Number(pt)||0;desc+=Number(ds)||0;iva+=Number(im)||0;
-    return precios?`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}</td><td class="c">${esc(iv||"")}</td>
+    return precios?`<tr${fq?' class="hp-tr-f"':""}><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}${fq?`<div class="hp-falta">⚠ FALTA ${fmtCant(fq)} · lleva ${fmtCant(Math.max(0,(Number(q)||0)-fq))}</div>`:""}</td><td class="c">${esc(iv||"")}</td>
       <td class="r">${conPrecio?mon(pv):"—"}</td><td class="r b q">${fmtCant(q)}</td><td class="r b">${conPrecio?mon(pt):"—"}</td></tr>`
       :`<tr><td class="n">${i+1}</td><td class="cb"><svg data-bc="${esc(c)}" data-small="1"></svg>${esc(c)}</td><td class="ds">${esc(art||"")}${fq?`<div class="hp-falta">⚠ FALTAN ${fmtCant(fq)} PIEZA${fq==1?"":"S"} · lleva ${fmtCant(Math.max(0,(Number(q)||0)-fq))}</div>`:""}</td><td class="r b q">${fmtCant(q)}${fq?`<span class="hp-fq"> − ${fmtCant(fq)}</span>`:""}</td><td class="rcf">(&nbsp;&nbsp;&nbsp;&nbsp;)</td></tr>`}).join("");
   const nm=s=>s?esc(nomCorto(s)):"—",nc=precios?7:5;
   const dir=dr?[dr.local&&dr.local!=="Principal"?dr.local:"",dr.direccion].filter(Boolean).join(" · "):(hj.dir||""),tl=tel||hj.tel||"";
+  // (Luis, 30 dic 2026) Sin recuadro arriba: los faltantes se marcan solo en cada línea
   return `<div class="hp"><table class="hp-t">
     <thead>
       <tr class="hp-band"><th colspan="${nc}"><table class="hp-hd"><tr>
@@ -4441,11 +4455,21 @@ document.addEventListener("click",e=>{let b;
 });
 document.addEventListener("keydown",e=>{const b=e.target.closest&&e.target.closest("[data-al-info]");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();alInfoMenu(b.dataset.alInfo)}
   if(e.key==="Escape"){const ov=$("#hoja-ver");if(ov&&!ov.hidden){ov.hidden=true;ov.innerHTML=""}}});
-async function imprimirHoja(k,auto,precios){
+async function imprimirHoja(k,auto,precios,modo){
   await detCargar([k],true);
   if(!lineasHoja(k).length){toast("Todavía no llegan de Interakzion los artículos de esa proforma.");return}
+  // (Luis, 30 dic 2026) La hoja con precios (la que imprime Angie): si hubo faltantes en el alisto, elige con o sin faltantes
+  if(precios&&!modo&&faltantesDe(k).length){
+    const sh=$("#sheet"),fl=faltantesDe(k);
+    sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Qué hoja imprimir"><div><div class="eyebrow">Imprimir proforma ${esc(k.slice(2))}</div><h3 style="font-size:22px">Este pedido tiene ${fl.length} faltante${fl.length==1?"":"s"} del alisto</h3>
+      <div class="note">${fl.slice(0,4).map(z=>esc(z.art||z.cod)+" (faltó "+fmtCant(z.falta)+")").join(" · ")}${fl.length>4?" …":""}</div></div>
+      <div class="imp-opc"><button type="button" class="btn primary big" data-imp-modo="falt">📄⚠ Proforma con faltantes</button><button type="button" class="btn big" data-imp-modo="orig">📄 Proforma original</button></div>
+      <div class="actions"><button type="button" class="btn" data-x>Cancelar</button></div></div>`;
+    sh.hidden=false;
+    sh.onclick=ev=>{const b=ev.target.closest("[data-imp-modo]");if(ev.target===sh||ev.target.closest("[data-x]")||b){sh.hidden=true;sh.onclick=null}if(b)imprimirHoja(k,auto,precios,b.dataset.impModo)};
+    return}
   const pa=$("#print-area");if(!pa)return;
-  pa.innerHTML=hojaProformaHtml(k,!!precios);pintarBarras(pa);
+  pa.innerHTML=hojaProformaHtml(k,!!precios,modo==="falt");pintarBarras(pa);
   pa.querySelectorAll(".hp svg[data-bc]").forEach(s=>s.removeAttribute("preserveAspectRatio"));
   document.body.classList.add("hoja-carta");
   {let st=document.getElementById("pg-hoja");if(!st){st=document.createElement("style");st.id="pg-hoja";document.head.appendChild(st)}
