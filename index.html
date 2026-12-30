@@ -2616,11 +2616,19 @@ function prioTxt(pr){if(!pr||!pr.tipo)return"";if(pr.tipo==="urg")return"🚨 Ur
 function prioFalta(ms){const m=Math.round(Math.abs(ms)/60000),h=Math.floor(m/60),r=m%60,t=(h?h+" h ":"")+r+" min";return ms<0?"vencido hace "+t:"faltan "+t}
 const AL_FORD={"":0,en:1,listo:2};
 // Etiqueta de avance: En Alisto (semitransparente) o Listo sin registrar (verde)
-function alFaseHtml(x,ahora){if(!x.fase)return"";const ini=x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
+function alFaseHtml(x,ahora){if(!x.fase)return"";
+  // (Luis, 30 dic 2026) Si el pedido se trabaja en Despacho, la etiqueta dice el paso real y cuenta desde que empezó ese paso
+  const ad=(S.alistos||{})[alKey(x)]||null,ch=ad&&ad.chequeo,al=ad&&ad.alisto;
+  const dp=x.fase==="listo"?(ch&&ch.estado==="hecho"&&ch.fin?["listo",ch.fin]:null)
+    :ch&&ch.estado==="en"?["🔎 Chequeando",ch.ini,"Chequeando por "+nomCorto(ch.por||"")]
+    :al&&al.estado==="hecho"?["🧺 Por chequear",al.fin,"Alistado por "+nomCorto(al.por||"")+", falta el chequeo"]
+    :al&&al.estado==="en"?["🧺 Alistando",al.ini,"Alistando por "+nomCorto(al.por||"")]:null;
+  const ini=dp&&dp[1]?dp[1]:x.fase==="listo"?(x.tl||x.te):(x.ta||x.te);const m=ini?Math.max(0,Math.round((ahora-ini)/60000)):null;
   const t=m===null?"":m<60?` · ${m} min`:m<1440?` · ${Math.floor(m/60)} h ${m%60} m`:` · ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`;
   const tt=m===null?"":m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
   // Según el alisto y chequeo registrados en Interakzion (quién y cuántos minutos), aunque no se haya usado la tablet
   const ax=Array.isArray(x.ax)?x.ax:null,qq=ax?` · alistó ${nomIa(ax[6])||"?"}${ax[4]?" ("+Math.round(ax[4])+" min)":""}${ax[7]?` · chequeó ${nomIa(ax[7])}${ax[5]?" ("+Math.round(ax[5])+" min)":""}`:""}`:"",ei=x.eIa?` · en Interakzion sigue como «${x.eIa}»`:"";
+  if(x.fase!=="listo"&&dp)return `<span class="al-fase en" title="${esc(dp[2]+(tt?" · empezó "+tt:"")+qq+ei)}">${dp[0]}${t}</span>`;
   return x.fase==="listo"?`<span class="al-fase listo" title="${esc("Listo, falta registrar en Recibir"+(tt?" · "+tt:"")+qq+ei)}">✓ Listo${t}</span>`:`<span class="al-fase en" title="${esc((x.e==="Chequeo"&&x.eIa?"Ya se alistó, falta el chequeo":"Alistando")+(tt?" · "+tt:"")+qq+ei)}">${String(x.e||"").trim()==="En Chequeo"?"🔎 En chequeo":x.e==="Chequeo"&&x.eIa?"🧺 Por chequear":"🧺 Alistando"}${t}</span>`}
 /* Orden dentro de un cuadro de ruta: los pedidos de un mismo cliente van seguidos (por nombre, así se juntan Bodega y Perfumería).
    Primero el cliente cuyo primer pedido va antes (Proformado, luego Alistando, luego Listo; y por número). */

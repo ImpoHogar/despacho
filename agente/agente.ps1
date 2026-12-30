@@ -1,4 +1,8 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.19)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.20)
+# 5.20 (30 dic 2026): DOS VELOCIDADES. La parte rápida (proformas y su detalle) se queda corriendo y revisa
+# cada 25 segundos; si las tablas de Interakzion no cambiaron, no lee nada más. La parte lenta (crédito,
+# copia para Gerencia, clientes, tiempos, recuperación y actualizar) corre aparte, en otro proceso, cada 3
+# minutos, para que nunca frene a la rápida. Así un cambio en Interakzion llega al panel en 20 a 40 segundos.
 # Cada minuto lee las proformas de Interakzion (Bodega y Perfumería) y las manda a la herramienta,
 # con su número de factura, monto y plazo (contado o crédito, de cuentas por cobrar) cuando ya se facturó.
 # Cuando cambia la tabla de clientes (o cada 30 minutos) manda también los clientes, para que
@@ -19,14 +23,16 @@
 # Solo LEE las tablas: no cambia nada en Interakzion.
 # Lo corre la tarea programada "Despacho y Rutas - Interakzion".
 
+param([string]$modo = 'rapido')
 $ErrorActionPreference = 'Stop'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Freno (5.8, 9 dic 2026): nunca corren dos vueltas a la vez. Si la anterior sigue trabajando, esta se sale y la
 # siguiente (al minuto) vuelve a intentar. Si una vuelta se quedo pegada mas de 15 minutos, se cierra y se sigue.
-$mtx = New-Object System.Threading.Mutex($false, 'Local\DespachoInterakzionAgente')
+$lenta = ($modo -eq 'lento')
+$mtx = New-Object System.Threading.Mutex($false, $(if ($lenta) { 'Local\DespachoInterakzionLenta' } else { 'Local\DespachoInterakzionAgente' }))
 $tengo = $false
 try { $tengo = $mtx.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
-$vueltaArch = Join-Path $aqui 'vuelta.marca'
+$vueltaArch = Join-Path $aqui $(if ($lenta) { 'lenta_vuelta.marca' } else { 'vuelta.marca' })
 if (-not $tengo) {
   $vieja = $null
   try { $vieja = Get-Content -LiteralPath $vueltaArch -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $vieja = $null }
@@ -58,7 +64,8 @@ $log = Join-Path $aqui 'estado.txt'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 try { [Text.Encoding]::RegisterProvider([Text.CodePagesEncodingProvider]::Instance) } catch {}
 $amsg = ''
-try { $amsg = [string](& (Join-Path $aqui 'actualizar.ps1') $aqui) } catch { $amsg = (' | ERROR actualizando: ' + $_.Exception.Message) }
+# 5.20: la actualización automática corre en la parte lenta
+if ($lenta) { try { $amsg = [string](& (Join-Path $aqui 'actualizar.ps1') $aqui) } catch { $amsg = (' | ERROR actualizando: ' + $_.Exception.Message) } }
 $enc = [Text.Encoding]::GetEncoding(1252)
 
 function Limpiar([string]$s) {
@@ -329,9 +336,12 @@ function Leer-Clientes([string]$ruta, [string]$pref) {
   } finally { $fs.Close() }
 }
 
-function Anotar([string]$linea) {
+# 5.20: $enHist = también al historial (la rápida anota en el historial a lo más una vez por minuto);
+# $enEstado = también en estado.txt (la lenta no lo toca, así estado.txt siempre muestra la última vuelta rápida)
+function Anotar([string]$linea, [bool]$enHist = $true, [bool]$enEstado = $true) {
   $txt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + ' ' + $linea
-  Set-Content -Path $log -Encoding UTF8 -Value $txt
+  if ($enEstado) { try { Set-Content -Path $log -Encoding UTF8 -Value $txt } catch {} }
+  if (-not $enHist) { return }
   try {
     $hist = Join-Path $aqui 'historial.txt'
     Add-Content -Path $hist -Encoding UTF8 -Value $txt
@@ -349,7 +359,24 @@ function Json-Texto([string]$s) {
   [void]$sb.Append('"'); return $sb.ToString()
 }
 
-try {
+# ================= 5.20: dos velocidades =================
+function Ruta-Tabla($s) { foreach ($t in @($s.tablas)) { if (Test-Path -LiteralPath $t) { return $t } }; return $null }
+
+# Huella de las tablas que usa la parte rápida: si ninguna cambió (fecha y tamaño), no se lee nada
+function Firma-Rapida {
+  $p = @()
+  foreach ($s in $cfg.sistemas) {
+    $r = Ruta-Tabla $s; if (-not $r) { $p += 'x'; continue }
+    $dir = Split-Path -Parent $r
+    foreach ($f in @($r, (Join-Path $dir 'TABLA202.DBF'), (Join-Path $dir 'movs_usu.dbf'), (Join-Path $dir 'SUCURSALES.DBF'))) {
+      try { $it = Get-Item -LiteralPath $f -ErrorAction Stop; $p += ($it.LastWriteTimeUtc.Ticks.ToString() + ':' + $it.Length) } catch { $p += '-' }
+    }
+  }
+  return ($p -join '|')
+}
+
+# Lee las proformas de Bodega y Perfumería y las manda (igual que antes de la 5.20)
+function Enviar-Proformas {
   $desde = (Get-Date).AddDays(-[int]$cfg.dias).ToString('yyyyMMdd')
   $todo = New-Object Collections.ArrayList
   $script:cotPend = New-Object Collections.ArrayList
@@ -389,53 +416,106 @@ try {
   $r = Invoke-RestMethod -Uri $cfg.url -Method Post -Body $cuerpo -ContentType 'text/plain; charset=utf-8' -TimeoutSec 60
   if (-not ($r.ok -and $r.r.ok)) {
     $e = $r.e; if (-not $e) { $e = $r.r.error }
-    Anotar ('ERROR del servidor (proformas): ' + $e + $amsg); exit
+    throw ('del servidor (proformas): ' + $e)
   }
   $msg = 'OK - ' + ($resumen -join ' | ') + ' - proformas enviadas ' + $r.r.n
   if ($r.r.fac -and $r.r.fac.cambios) { $msg += (' | pedidos actualizados con factura/monto ' + $r.r.fac.cambios) }
+  $script:todo = $todo
+  return $msg
+}
 
-  # ---- Detalle de proformas para el módulo Alisto: artículos, cantidades y ubicaciones (va aparte) ----
-  $rdet = Join-Path $aqui 'detalle.ps1'
-  if (Test-Path -LiteralPath $rdet) { try { $dmsg = & $rdet $cfg $aqui $todo; if ($dmsg) { $msg += [string]$dmsg } } catch { $msg += (' | ERROR detalle: ' + $_.Exception.Message) } }
+# La parte lenta corre en otro proceso (sin ventana), cada 3 minutos, si no está corriendo ya
+function Lanzar-Lenta {
+  $lm = Join-Path $aqui 'lenta.marca'
+  if ((Test-Path -LiteralPath $lm) -and ((Get-Date) - (Get-Item -LiteralPath $lm).LastWriteTime).TotalMinutes -lt 3) { return }
+  Set-Content -LiteralPath $lm -Encoding ASCII -Value (Get-Date).ToString('s')
+  Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + (Join-Path $aqui 'agente.ps1') + '"'), '-modo', 'lento')
+}
 
-  # ---- Crédito de los clientes (aprobación automática por crédito): va aparte ----
-  $rcred = Join-Path $aqui 'credito.ps1'
-  if (Test-Path -LiteralPath $rcred) { try { $cmsg = & $rcred $cfg $aqui; if ($cmsg) { $msg += [string]$cmsg } } catch { $msg += (' | ERROR credito: ' + $_.Exception.Message) } }
-
-  # ---- Copia completa de Interakzion para las consultas de Gerencia (5.17, 28 dic 2026): va aparte ----
-  # Solo lee. La primera copia de las tablas grandes se hace de noche; despues, solo lo nuevo.
-  $rcop = Join-Path $aqui 'copia.ps1'
-  if (Test-Path -LiteralPath $rcop) { try { $pmsg = & $rcop $cfg $aqui; if ($pmsg) { $msg += [string]$pmsg } } catch { $msg += (' | ERROR copia: ' + $_.Exception.Message) } }
-
-  # ---- Clientes: cuando cambia la tabla o cada 30 minutos ----
-  $marcaArch = Join-Path $aqui 'clientes.marca'
-  $marca = ($tablasCli | ForEach-Object { (Get-Item -LiteralPath $_[0]).LastWriteTimeUtc.Ticks }) -join '|'
-  $previa = ''; $edad = 999
-  if (Test-Path $marcaArch) { $previa = (Get-Content $marcaArch -Raw -Encoding UTF8).Trim(); $edad = ((Get-Date) - (Get-Item $marcaArch).LastWriteTime).TotalMinutes }
-  if ($tablasCli.Count -and ($marca -ne $previa -or $edad -ge 30)) {
-    $cl = New-Object Collections.ArrayList
-    foreach ($tc in $tablasCli) { foreach ($x in (Leer-Clientes $tc[0] $tc[1])) { [void]$cl.Add($x) } }
-    $sb = New-Object Text.StringBuilder
-    [void]$sb.Append('{"fn":"apiInteraClientes","args":[' + (Json-Texto $cfg.clave) + ',{"pc":' + (Json-Texto $env:COMPUTERNAME) + ',"c":[')
-    $primero = $true
-    foreach ($x in $cl) {
-      if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
-      [void]$sb.Append('{"k":' + (Json-Texto $x.k) + ',"nm":' + (Json-Texto $x.nm) + ',"d1":' + (Json-Texto $x.d1) + ',"d2":' + (Json-Texto $x.d2) + ',"t":' + (Json-Texto $x.t) + ',"z":' + (Json-Texto $x.z) + ',"f":' + (Json-Texto $x.f) + ',"ve":' + (Json-Texto $x.ve) + '}')
+if ($lenta) {
+  # ---------------- PARTE LENTA ----------------
+  try {
+    $t0 = Get-Date
+    $tablasCli = @()
+    foreach ($s in $cfg.sistemas) {
+      $ruta = Ruta-Tabla $s
+      if ($ruta) { $tc = Join-Path (Split-Path -Parent $ruta) 'tabla201.dbf'; if (Test-Path -LiteralPath $tc) { $tablasCli += ,@($tc, $(if ($s.depto -eq 'P') { 'P' } else { '' }), $s.nombre) } }
     }
-    [void]$sb.Append(']}]}')
-    $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())
-    $r2 = Invoke-RestMethod -Uri $cfg.url -Method Post -Body $cuerpo -ContentType 'text/plain; charset=utf-8' -TimeoutSec 120
-    if ($r2.ok -and $r2.r.ok) {
-      Set-Content -Path $marcaArch -Encoding UTF8 -Value $marca
-      $msg += (' | clientes revisados ' + $r2.r.recibidos + ', nuevos ' + $r2.r.nuevos + ', actualizados ' + $r2.r.cambiados)
-    } else {
-      $e = $r2.e; if (-not $e) { $e = $r2.r.error }
-      $msg += (' | ERROR clientes: ' + $e)
+    $msg = 'OK (lenta)'
+    # ---- Crédito de los clientes (aprobación automática por crédito): va aparte ----
+    $rcred = Join-Path $aqui 'credito.ps1'
+    if (Test-Path -LiteralPath $rcred) { try { $cmsg = & $rcred $cfg $aqui; if ($cmsg) { $msg += [string]$cmsg } } catch { $msg += (' | ERROR credito: ' + $_.Exception.Message) } }
+
+    # ---- Copia completa de Interakzion para las consultas de Gerencia (5.17, 28 dic 2026): va aparte ----
+    # Solo lee. La primera copia de las tablas grandes se hace de noche; despues, solo lo nuevo.
+    $rcop = Join-Path $aqui 'copia.ps1'
+    if (Test-Path -LiteralPath $rcop) { try { $pmsg = & $rcop $cfg $aqui; if ($pmsg) { $msg += [string]$pmsg } } catch { $msg += (' | ERROR copia: ' + $_.Exception.Message) } }
+
+    # ---- Clientes: cuando cambia la tabla o cada 30 minutos ----
+    $marcaArch = Join-Path $aqui 'clientes.marca'
+    $marca = ($tablasCli | ForEach-Object { (Get-Item -LiteralPath $_[0]).LastWriteTimeUtc.Ticks }) -join '|'
+    $previa = ''; $edad = 999
+    if (Test-Path $marcaArch) { $previa = (Get-Content $marcaArch -Raw -Encoding UTF8).Trim(); $edad = ((Get-Date) - (Get-Item $marcaArch).LastWriteTime).TotalMinutes }
+    if ($tablasCli.Count -and ($marca -ne $previa -or $edad -ge 30)) {
+      $cl = New-Object Collections.ArrayList
+      foreach ($tc in $tablasCli) { foreach ($x in (Leer-Clientes $tc[0] $tc[1])) { [void]$cl.Add($x) } }
+      $sb = New-Object Text.StringBuilder
+      [void]$sb.Append('{"fn":"apiInteraClientes","args":[' + (Json-Texto $cfg.clave) + ',{"pc":' + (Json-Texto $env:COMPUTERNAME) + ',"c":[')
+      $primero = $true
+      foreach ($x in $cl) {
+        if (-not $primero) { [void]$sb.Append(',') }; $primero = $false
+        [void]$sb.Append('{"k":' + (Json-Texto $x.k) + ',"nm":' + (Json-Texto $x.nm) + ',"d1":' + (Json-Texto $x.d1) + ',"d2":' + (Json-Texto $x.d2) + ',"t":' + (Json-Texto $x.t) + ',"z":' + (Json-Texto $x.z) + ',"f":' + (Json-Texto $x.f) + ',"ve":' + (Json-Texto $x.ve) + '}')
+      }
+      [void]$sb.Append(']}]}')
+      $cuerpo = [Text.Encoding]::UTF8.GetBytes($sb.ToString())
+      $r2 = Invoke-RestMethod -Uri $cfg.url -Method Post -Body $cuerpo -ContentType 'text/plain; charset=utf-8' -TimeoutSec 120
+      if ($r2.ok -and $r2.r.ok) {
+        Set-Content -Path $marcaArch -Encoding UTF8 -Value $marca
+        $msg += (' | clientes revisados ' + $r2.r.recibidos + ', nuevos ' + $r2.r.nuevos + ', actualizados ' + $r2.r.cambiados)
+      } else {
+        $e = $r2.e; if (-not $e) { $e = $r2.r.error }
+        $msg += (' | ERROR clientes: ' + $e)
+      }
+    }
+    try { $tmsg = & (Join-Path $aqui 'tiempos.ps1') $cfg $aqui; if ($tmsg) { $msg += [string]$tmsg } } catch { $msg += (' | ERROR tiempos: ' + $_.Exception.Message) }
+    try { $rmsg = & (Join-Path $aqui 'recuperacion.ps1') $cfg $aqui; if ($rmsg) { $msg += [string]$rmsg } } catch { $msg += (' | ERROR recuperación: ' + $_.Exception.Message) }
+    $msg += (' | la lenta duró ' + [int]((Get-Date) - $t0).TotalSeconds + ' s')
+    Anotar ($msg + $amsg) $true $false
+  } catch {
+    Anotar ('ERROR (lenta): ' + $_.Exception.Message + $amsg) $true $false
+  }
+  exit
+}
+
+# ---------------- PARTE RÁPIDA: revisa cada 25 s durante 12 minutos (la tarea la vuelve a abrir) ----------------
+$CADA = 25
+$fin = (Get-Date).AddMinutes(12)
+$firmaPrev = ''; $ultEnvio = [datetime]::MinValue; $ultHist = [datetime]::MinValue
+$script:todo = $null
+while ($true) {
+  $t0 = Get-Date
+  try { Set-Content -LiteralPath $vueltaArch -Encoding ASCII -Value ('{"pid":' + $PID + ',"ini":"' + $t0.ToString('s') + '"}') } catch {}
+  try { Lanzar-Lenta } catch {}
+  $firma = ''
+  try { $firma = Firma-Rapida } catch { $firma = [guid]::NewGuid().ToString() }
+  if ($firma -ne $firmaPrev -or ($t0 - $ultEnvio).TotalSeconds -ge 180) {
+    try {
+      $msg = Enviar-Proformas
+      $t1 = Get-Date
+    # ---- Detalle de proformas para el módulo Alisto: artículos, cantidades y ubicaciones (va aparte) ----
+    $rdet = Join-Path $aqui 'detalle.ps1'
+    if (Test-Path -LiteralPath $rdet) { try { $dmsg = & $rdet $cfg $aqui $script:todo; if ($dmsg) { $msg += [string]$dmsg } } catch { $msg += (' | ERROR detalle: ' + $_.Exception.Message) } }
+      $t2 = Get-Date
+      $firmaPrev = $firma; $ultEnvio = $t0
+      $msg += (' | rápida: proformas ' + [Math]::Round(($t1 - $t0).TotalSeconds, 1) + ' s, detalle ' + [Math]::Round(($t2 - $t1).TotalSeconds, 1) + ' s')
+      $h = (($t0 - $ultHist).TotalSeconds -ge 60)
+      Anotar $msg $h
+      if ($h) { $ultHist = $t0 }
+    } catch {
+      Anotar ('ERROR: ' + $_.Exception.Message)
     }
   }
-  try { $tmsg = & (Join-Path $aqui 'tiempos.ps1') $cfg $aqui; if ($tmsg) { $msg += [string]$tmsg } } catch { $msg += (' | ERROR tiempos: ' + $_.Exception.Message) }
-  try { $rmsg = & (Join-Path $aqui 'recuperacion.ps1') $cfg $aqui; if ($rmsg) { $msg += [string]$rmsg } } catch { $msg += (' | ERROR recuperación: ' + $_.Exception.Message) }
-  Anotar ($msg + $amsg)
-} catch {
-  Anotar ('ERROR: ' + $_.Exception.Message + $amsg)
+  if ((Get-Date) -ge $fin) { break }
+  $esp = $CADA - ((Get-Date) - $t0).TotalSeconds
+  if ($esp -gt 0) { Start-Sleep -Milliseconds ([int]($esp * 1000)) }
 }
