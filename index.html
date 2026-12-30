@@ -1170,6 +1170,12 @@ body.ia-on #ia-fab{transform:scale(.9)}
 .alr-una{margin-top:12px}.alr-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.alr-tot{text-align:right}.alr-tot b{font-size:30px}
 .alr-pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}.alr-pasos>div{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px 10px}.alr-pasos b{font-size:17px}
 .alr-nada{margin-top:12px;border-left:4px solid #c77700}
+#aviso-angie{position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+#aviso-angie .aa-box{background:var(--card,#fff);color:var(--ink,#111);border-radius:22px;max-width:560px;width:100%;padding:30px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);border:4px solid #f0a000}
+#aviso-angie .aa-ico{font-size:54px;line-height:1}#aviso-angie h2{font-size:32px;margin:12px 0 6px}
+#aviso-angie .aa-pf{font-size:22px}#aviso-angie .aa-cli{font-size:18px;font-weight:700;margin-top:4px}#aviso-angie p{font-size:18px;margin:16px 0 22px}
+#aviso-angie .aa-ok{font-size:22px;padding:16px 28px;width:100%;min-height:64px}
+@media print{#aviso-angie{display:none!important}}
 </style>
 
 <header class="top">
@@ -3958,9 +3964,25 @@ async function cqCerrar(){
   grabarVideo(k,{
     titulo:"Grabe el video del pedido para cerrar el chequeo",
     guardar:async(nombre,seg)=>{const r=await gcall("apiChequeo",gasToken,k,{conteo:CQ.conteo[k]||{},cerrar:true,video:{nombre,ts:Date.now(),seg}},gasActor);if(!r||r.ok===false)throw alErr(r);const x=alDe(k);if(x)x.chequeo=r.chequeo},
-    listo:nombre=>{delete CQ.conteo[k];CQ.sel=null;CQ.msg="";CQ.sig="";renderChequeo();toast("Chequeo cerrado. El video quedó en la tablet: "+nombre+". El pedido pasa a Listo.");refrescar();alSiguiente(k)},
+    listo:nombre=>{delete CQ.conteo[k];CQ.sel=null;CQ.msg="";CQ.sig="";renderChequeo();toast("Chequeo cerrado. El video quedó en la tablet: "+nombre+". El pedido pasa a Listo.");refrescar();cqAvisoAngie(k,()=>alSiguiente(k))},
     render:()=>{CQ.sig="";renderChequeo()}
   });
+}
+/* (Luis, 30 dic 2026) Último paso del pedido: una pantalla que tapa todo y pide llevarle la proforma a Angie.
+   Solo se quita con el botón «Ya leí el mensaje». */
+function cqAvisoAngie(k,luego){
+  const a=alDe(k)||{},m=String(k||"").match(/^([PB])_(.+)$/),num=a.proforma||(m?m[2]:k),dep=a.dep||(m?m[1]:"");
+  let v=document.getElementById("aviso-angie");if(v)v.remove();
+  v=document.createElement("div");v.id="aviso-angie";v.setAttribute("role","alertdialog");v.setAttribute("aria-modal","true");v.setAttribute("aria-labelledby","aviso-angie-t");
+  v.innerHTML=`<div class="aa-box"><div class="aa-ico" aria-hidden="true">📄➜👩</div>
+    <h2 id="aviso-angie-t">Lleve la proforma a Angie</h2>
+    <div class="aa-pf">Proforma <b class="mono">${esc(num)}</b>${dep?` <b class="al-dep ${dep==="P"?"p":"b"}">${esc(dep)}</b>`:""}</div>
+    ${a.cliente?`<div class="aa-cli">${esc(a.cliente)}</div>`:""}
+    <p>El chequeo quedó cerrado. Para terminar el pedido, entréguele la proforma impresa a Angie.</p>
+    <button type="button" class="btn primary aa-ok">Ya leí el mensaje</button></div>`;
+  document.body.appendChild(v);alBeep(true);
+  const b=v.querySelector(".aa-ok");setTimeout(()=>b.focus(),50);
+  b.onclick=()=>{v.remove();if(typeof luego==="function")luego()};
 }
 /* (Luis, 29 dic 2026) Al cerrar el chequeo (con su video) se le abre solo al alistador el siguiente pedido que tiene
    asignado, en el orden de prioridad que puso Angie en «Asignaciones» (1, 2, 3…). Gerencia no: ve los de todos. */
