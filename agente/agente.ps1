@@ -1,4 +1,7 @@
-﻿# Despacho y Rutas - agente de Interakzion (versión 5.20)
+﻿# Despacho y Rutas - agente de Interakzion (versión 5.21)
+# 5.21 (30 dic 2026): LECTURA RÁPIDA. Las tablas se leen con un lector compilado (C#) en vez de campo por campo
+# en PowerShell, que era lo que hacía tardar cada vuelta 30 a 55 s. Si el lector no se puede compilar en la
+# computadora, el agente sigue leyendo como antes (nada deja de funcionar).
 # 5.20 (30 dic 2026): DOS VELOCIDADES. La parte rápida (proformas y su detalle) se queda corriendo y revisa
 # cada 25 segundos; si las tablas de Interakzion no cambiaron, no lee nada más. La parte lenta (crédito,
 # copia para Gerencia, clientes, tiempos, recuperación y actualizar) corre aparte, en otro proceso, cada 3
@@ -29,6 +32,7 @@ $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Freno (5.8, 9 dic 2026): nunca corren dos vueltas a la vez. Si la anterior sigue trabajando, esta se sale y la
 # siguiente (al minuto) vuelve a intentar. Si una vuelta se quedo pegada mas de 15 minutos, se cierra y se sigue.
 $lenta = ($modo -eq 'lento')
+$una = ($modo -eq 'una')   # 5.21: el instalador hace una sola vuelta y termina (antes se quedaba 12 minutos)
 $mtx = New-Object System.Threading.Mutex($false, $(if ($lenta) { 'Local\DespachoInterakzionLenta' } else { 'Local\DespachoInterakzionAgente' }))
 $tengo = $false
 try { $tengo = $mtx.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengo = $true }
@@ -67,6 +71,172 @@ $amsg = ''
 # 5.20: la actualización automática corre en la parte lenta
 if ($lenta) { try { $amsg = [string](& (Join-Path $aqui 'actualizar.ps1') $aqui) } catch { $amsg = (' | ERROR actualizando: ' + $_.Exception.Message) } }
 $enc = [Text.Encoding]::GetEncoding(1252)
+# 5.21: lector compilado de tablas DBF (solo lectura). Si no compila, $script:dbfRapido queda en falso y se lee como antes.
+$script:dbfRapido = $false
+if (-not ('DespachoDbf' -as [type])) {
+  try { Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+public class DespachoDbfFilas {
+    public List<string[]> Vals = new List<string[]>();
+    public List<long> Pos = new List<long>();
+    public long N;
+    public bool Falta;   // falta algún campo pedido
+    public bool[] Hay;   // qué campos pedidos existen en la tabla
+}
+
+public static class DespachoDbf {
+    public static Encoding Enc = Encoding.GetEncoding(1252);
+
+    class Cab { public long N; public int Hl; public int Rl; public Dictionary<string, int[]> Campos = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase); }
+
+    static Cab LeerCab(FileStream fs) {
+        var br = new BinaryReader(fs);
+        byte[] h = br.ReadBytes(32);
+        var c = new Cab();
+        c.N = BitConverter.ToUInt32(h, 4); c.Hl = BitConverter.ToUInt16(h, 8); c.Rl = BitConverter.ToUInt16(h, 10);
+        int off = 1;
+        while (true) {
+            byte[] fd = br.ReadBytes(32);
+            if (fd.Length < 32 || fd[0] == 13) break;
+            string nom = Encoding.ASCII.GetString(fd, 0, 11).Split('\0')[0];
+            if (!c.Campos.ContainsKey(nom)) c.Campos[nom] = new int[] { off, fd[16], fd[11] };
+            off += fd[16];
+        }
+        long disp = (fs.Length - c.Hl) / Math.Max(1, c.Rl);
+        if (disp < c.N) c.N = disp;
+        return c;
+    }
+
+    // Igual que Campo/Limpiar de PowerShell: campos V (varchar) cortados a su largo, \0 -> espacio,
+    // sin caracteres de control, sin espacios a los lados.
+    static string Valor(byte[] buf, int b, int[] c) {
+        if (c == null) return "";
+        string s = Enc.GetString(buf, b + c[0], c[1]);
+        if (c[2] == 'V' && s.Length > 0) {
+            int L = (int)s[s.Length - 1];
+            if (L < c[1]) {
+                string resto = s.Substring(L, s.Length - 1 - L);
+                if (resto.Trim(' ', '\0') == "") s = s.Substring(0, L);
+            }
+        }
+        var sb = new StringBuilder(s.Length);
+        foreach (char ch0 in s) { char ch = ch0 == '\0' ? ' ' : ch0; if (ch >= 32 && ch != 127) sb.Append(ch); }
+        return sb.ToString().Trim();
+    }
+
+    // Número de documento como lo usa el agente: sin ".00" al final y sin ceros a la izquierda
+    public static string Doc(string s) {
+        s = (s ?? "").Trim();
+        int p = s.IndexOf('.');
+        if (p >= 0) { bool ceros = true; for (int i = p + 1; i < s.Length; i++) if (s[i] != '0') { ceros = false; break; } if (ceros && p + 1 < s.Length) s = s.Substring(0, p); }
+        return s.TrimStart('0');
+    }
+
+    static int[][] Indices(Cab c, string[] campos, DespachoDbfFilas r) {
+        var ix = new int[campos.Length][];
+        r.Hay = new bool[campos.Length];
+        for (int i = 0; i < campos.Length; i++) { int[] v; if (c.Campos.TryGetValue(campos[i], out v)) { ix[i] = v; r.Hay[i] = true; } else ix[i] = null; }
+        return ix;
+    }
+
+    public static bool Tiene(string ruta, string campo) {
+        using (var fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { return LeerCab(fs).Campos.ContainsKey(campo); }
+    }
+
+    // Los últimos registros de la tabla (al menos «ultimos» registros y al menos «minBytes» bytes), sin los borrados.
+    // ultimos <= 0: toda la tabla.
+    public static DespachoDbfFilas Ultimos(string ruta, string[] campos, long ultimos, long minBytes) {
+        var r = new DespachoDbfFilas();
+        using (var fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16)) {
+            Cab c = LeerCab(fs); r.N = c.N;
+            int[][] ix = Indices(c, campos, r);
+            long cuantos = c.N;
+            if (ultimos > 0) { cuantos = Math.Max(ultimos, minBytes / Math.Max(1, c.Rl)); if (cuantos > c.N) cuantos = c.N; }
+            long ini = c.N - cuantos;
+            fs.Seek(c.Hl + ini * c.Rl, SeekOrigin.Begin);
+            byte[] buf = LeerTodo(fs, (int)(cuantos * c.Rl));
+            int nreg = buf.Length / c.Rl;
+            for (int i = 0; i < nreg; i++) {
+                int b = i * c.Rl;
+                if (buf[b] == 42) continue;
+                var v = new string[campos.Length];
+                for (int k = 0; k < campos.Length; k++) v[k] = Valor(buf, b, ix[k]);
+                r.Vals.Add(v); r.Pos.Add(ini + i);
+            }
+        }
+        return r;
+    }
+
+    // Detalle de proformas (tabla103c): de la más nueva hacia atrás, en bloques, hasta que un bloque entero sea
+    // anterior a «minFecha». Solo devuelve las líneas cuyo «campoDoc» (normalizado con Doc) esté en «docs».
+    // El primer valor de cada fila es siempre el documento normalizado.
+    public static DespachoDbfFilas HaciaAtras(string ruta, string[] campos, string campoDoc, HashSet<string> docs, string campoFecha, string minFecha, int bloque, long tope) {
+        var r = new DespachoDbfFilas();
+        using (var fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16)) {
+            Cab c = LeerCab(fs); r.N = c.N;
+            int[][] ix = Indices(c, campos, r);
+            int[] cd; c.Campos.TryGetValue(campoDoc, out cd);
+            int[] cfch; c.Campos.TryGetValue(campoFecha, out cfch);
+            if (cd == null) { r.Falta = true; return r; }
+            long fin = c.N, leidos = 0;
+            var bloques = new List<DespachoDbfFilas>();
+            while (fin > 0 && leidos < tope) {
+                long ini = Math.Max(0, fin - bloque);
+                fs.Seek(c.Hl + ini * c.Rl, SeekOrigin.Begin);
+                byte[] buf = LeerTodo(fs, (int)((fin - ini) * c.Rl));
+                bool todoViejo = true;
+                var parte = new DespachoDbfFilas();
+                int nreg = buf.Length / c.Rl;
+                for (int i = 0; i < nreg; i++) {
+                    int b = i * c.Rl;
+                    if (cfch != null) { string f = Valor(buf, b, cfch); if (f.Length > 0 && string.CompareOrdinal(f, minFecha) >= 0) todoViejo = false; }
+                    if (buf[b] == 42) continue;
+                    string doc = Doc(Enc.GetString(buf, b + cd[0], cd[1]).Trim('\0', ' '));
+                    if (doc.Length == 0 || !docs.Contains(doc)) continue;
+                    var v = new string[campos.Length + 1];
+                    v[0] = doc;
+                    for (int k = 0; k < campos.Length; k++) v[k + 1] = Valor(buf, b, ix[k]);
+                    parte.Vals.Add(v); parte.Pos.Add(ini + i);
+                }
+                bloques.Add(parte);
+                leidos += fin - ini; fin = ini;
+                if (todoViejo) break;
+            }
+            // en el mismo orden en que los recorría la versión anterior: el bloque más nuevo primero
+            for (int j = 0; j < bloques.Count; j++) { r.Vals.AddRange(bloques[j].Vals); r.Pos.AddRange(bloques[j].Pos); }
+        }
+        return r;
+    }
+
+    // Texto JSON con comillas, igual que Json-Texto de PowerShell (\uXXXX para lo que no es ASCII imprimible)
+    public static string Json(string s) {
+        if (s == null) s = "";
+        var sb = new StringBuilder(s.Length + 8); sb.Append('"');
+        foreach (char ch in s) {
+            int c = ch;
+            if (ch == '"') sb.Append("\\\"");
+            else if (ch == '\\') sb.Append("\\\\");
+            else if (c < 32 || c > 126) sb.Append("\\u").Append(c.ToString("x4"));
+            else sb.Append(ch);
+        }
+        sb.Append('"'); return sb.ToString();
+    }
+
+    static byte[] LeerTodo(FileStream fs, int cant) {
+        byte[] buf = new byte[Math.Max(0, cant)];
+        int hecho = 0;
+        while (hecho < buf.Length) { int k = fs.Read(buf, hecho, buf.Length - hecho); if (k <= 0) break; hecho += k; }
+        if (hecho < buf.Length) Array.Resize(ref buf, hecho);
+        return buf;
+    }
+}
+'@ -ErrorAction Stop } catch { $script:dbfError = $_.Exception.Message }
+}
+if ('DespachoDbf' -as [type]) { try { [DespachoDbf]::Enc = $enc; $script:dbfRapido = $true } catch {} }
 
 function Limpiar([string]$s) {
   if ($null -eq $s) { return '' }
@@ -118,6 +288,7 @@ function Leer-Sucursales([string]$ruta) {
 }
 
 function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos, $sucs, $asg) {
+  if ($script:dbfRapido) { return (Leer-Proformas-Rapido $ruta $dep $ultimos $desde $plazos $sucs $asg) }
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
   try {
     $br = New-Object IO.BinaryReader($fs)
@@ -196,6 +367,7 @@ function Leer-Proformas([string]$ruta, [string]$dep, [int]$ultimos, [string]$des
 
 # Plazo de cada factura (cuentas por cobrar): 0 = contado, 1 o más = crédito. Solo las últimas.
 function Leer-Plazos([string]$ruta, [int]$ultimos) {
+  if ($script:dbfRapido -and (Test-Path -LiteralPath $ruta)) { return (Leer-Plazos-Rapido $ruta $ultimos) }
   $res = @{}
   if (-not (Test-Path -LiteralPath $ruta)) { return $res }
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
@@ -231,6 +403,7 @@ function Leer-Plazos([string]$ruta, [int]$ultimos) {
 # 5.19: hora de la última asignación de alisto de cada proforma (movs_usu: SERIE PRO, SERIE2 USU = «Asigna Usu Alisto»).
 # Lee solo los últimos registros. Devuelve FACTURA -> 'aaaammdd hh:mm:ss'.
 function Leer-AsigIk([string]$ruta, [int]$ultimos) {
+  if ($script:dbfRapido -and (Test-Path -LiteralPath $ruta)) { return (Leer-AsigIk-Rapido $ruta $ultimos) }
   $res = @{}
   if (-not (Test-Path -LiteralPath $ruta)) { return $res }
   $fs = [IO.File]::Open($ruta, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
@@ -260,6 +433,70 @@ function Leer-AsigIk([string]$ruta, [int]$ultimos) {
       if ($fe.Length -eq 8) { $res[$doc] = $fe + ' ' + $ho }
     }
   } finally { $fs.Close() }
+  return $res
+}
+
+
+# ---------- 5.21: versiones rápidas (mismo resultado que las de arriba, con el lector compilado) ----------
+function Leer-Proformas-Rapido([string]$ruta, [string]$dep, [int]$ultimos, [string]$desde, $plazos, $sucs, $asg) {
+  $C = [string[]]@('FACTURA', 'CODIGO', 'NOMBRE', 'EST_BODEGA', 'FECHACREA', 'COTIZA', 'SERIE2', 'CAJAS', 'NROFAC', 'MONTO', 'USU_ALISTO', 'HORA', 'SUCURSAL', 'NOTAFAC')
+  $r = [DespachoDbf]::Ultimos($ruta, $C, [int64]$ultimos, [int64]6MB)
+  for ($k = 0; $k -lt 5; $k++) { if (-not $r.Hay[$k]) { throw ('Falta el campo ' + $C[$k] + ' en ' + $ruta) } }
+  $hayCot = $r.Hay[5]; $haySerie2 = $r.Hay[6]; $hayUa = $r.Hay[10]; $haySuc = $r.Hay[12]
+  $vivos = @('Proformado', 'En Alisto', 'Chequeo', 'En Chequeo', 'Listo')
+  $out = New-Object Collections.ArrayList
+  foreach ($v in $r.Vals) {
+    $ct = ''; if ($hayCot) { $ct = ($v[5] -replace '\.0+$', '').Trim().TrimStart('0'); if ($ct -notmatch '^[0-9]+$') { $ct = '' } }
+    $num = $v[0]; if ($num) { $num = ($num -replace '\.0+$', '').TrimStart('0') }
+    if (-not $num) {
+      if ($ct -and $null -ne $script:cotPend -and -not ($haySerie2 -and $v[6] -eq 'NUL') -and $v[3] -match '^Cotiz' -and $v[4] -ge $desde) {
+        [void]$script:cotPend.Add(@{ ct = $ct; d = $dep; c = ($v[1] -replace '\.0+$', ''); nm = $v[2]; f = $v[4] })
+      }
+      continue
+    }
+    if ($haySerie2 -and $v[6] -eq 'NUL') { continue }
+    $est = $v[3]; $fec = $v[4]
+    $vivo = $vivos -contains $est
+    if (-not $vivo -and $fec -lt $desde) { continue }
+    $cj = $v[7]; if (-not $cj) { $cj = '0' }
+    $fa = ($v[8] -replace '\.0+$', '').TrimStart('0')
+    $ua = ''; if ($vivo -and $hayUa) { $ua = ($v[10] -replace '\.0+$', '').Trim(); if ($ua -eq '0') { $ua = '' } }
+    $at = ''; if ($ua -and $asg -and $asg.ContainsKey($num)) { $at = $asg[$num] }
+    $pl = ''; if ($fa -and $plazos -and $plazos.ContainsKey($fa)) { $pl = $plazos[$fa] }
+    $cod = ($v[1] -replace '\.0+$', '')
+    $sn = ''
+    if ($haySuc) {
+      $su = ($v[12] -replace '\.0+$', '').Trim()
+      if ($su -match '^[0-9]+$' -and [int]$su -gt 0 -and $cod -match '^[0-9]+$') {
+        $kk = ([int]$cod).ToString() + '|' + ([int]$su).ToString()
+        if ($sucs -and $sucs.ContainsKey($kk)) { $sn = $sucs[$kk] } else { $sn = 'Sucursal ' + ([int]$su).ToString() }
+      }
+    }
+    [void]$out.Add(@{ n = $num; d = $dep; c = $cod; nm = $v[2]; e = $est; f = $fec; h = ($v[11] -replace '[^0-9:]', ''); cj = ($cj -replace '\.0+$', ''); fa = $fa; mo = $v[9]; pl = $pl; ms = $v[13]; ua = $ua; at = $at; sn = $sn; ct = $ct })
+  }
+  return $out
+}
+function Leer-Plazos-Rapido([string]$ruta, [int]$ultimos) {
+  $res = @{}
+  $r = [DespachoDbf]::Ultimos($ruta, [string[]]@('FACTURA', 'PLAZO'), [int64]$ultimos, [int64]0)
+  if (-not ($r.Hay[0] -and $r.Hay[1])) { return $res }
+  foreach ($v in $r.Vals) {
+    $fac = [DespachoDbf]::Doc($v[0]); if (-not $fac) { continue }
+    $pl = ($v[1] -replace '\.0+$', ''); if (-not $pl) { $pl = '0' }
+    $res[$fac] = $pl
+  }
+  return $res
+}
+function Leer-AsigIk-Rapido([string]$ruta, [int]$ultimos) {
+  $res = @{}
+  $r = [DespachoDbf]::Ultimos($ruta, [string[]]@('DOCUMENTO', 'SERIE', 'SERIE2', 'FECHA', 'HORA'), [int64]$ultimos, [int64]0)
+  foreach ($h in $r.Hay) { if (-not $h) { return $res } }
+  foreach ($v in $r.Vals) {
+    if ($v[1] -ne 'PRO' -or $v[2].ToUpper() -ne 'USU') { continue }
+    $doc = [DespachoDbf]::Doc($v[0]); if (-not $doc) { continue }
+    $fe = $v[3] -replace '[^0-9]', ''; $ho = $v[4] -replace '[^0-9:]', ''
+    if ($fe.Length -eq 8) { $res[$doc] = $fe + ' ' + $ho }
+  }
   return $res
 }
 
@@ -350,6 +587,7 @@ function Anotar([string]$linea, [bool]$enHist = $true, [bool]$enEstado = $true) 
 }
 
 function Json-Texto([string]$s) {
+  if ($script:dbfRapido) { return [DespachoDbf]::Json($s) }   # 5.21
   $sb = New-Object Text.StringBuilder; [void]$sb.Append('"')
   foreach ($ch in $s.ToCharArray()) {
     $c = [int]$ch
@@ -515,7 +753,7 @@ while ($true) {
       Anotar ('ERROR: ' + $_.Exception.Message)
     }
   }
-  if ((Get-Date) -ge $fin) { break }
+  if ($una -or (Get-Date) -ge $fin) { break }
   $esp = $CADA - ((Get-Date) - $t0).TotalSeconds
   if ($esp -gt 0) { Start-Sleep -Milliseconds ([int]($esp * 1000)) }
 }

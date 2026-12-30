@@ -1,7 +1,7 @@
 ﻿# Despacho y Rutas - detalle de proformas para el módulo Alisto (lo llama agente.ps1 cada minuto)
 # Para cada proforma que falta alistar o chequear (Proformado, En Alisto, Chequeo o Listo, de las últimas
 # semanas) lee sus artículos y cantidades (tabla103c) y la ubicación de cada artículo en la bodega
-# (PLANIMETRIA: la principal y las demás). Desde la 5.0 también el precio, el total de la línea, el I.V.,
+# (PLANIMETRIA: la principal y las demás). 5.21: con el lector compilado de agente.ps1 si está cargado. Desde la 5.0 también el precio, el total de la línea, el I.V.,
 # el impuesto y el descuento (para la hoja de proforma), en el orden de la proforma.
 # Solo manda a la herramienta las proformas que cambiaron;
 # cada hora manda todo de nuevo. Solo LEE las tablas: no cambia nada en Interakzion.
@@ -15,7 +15,9 @@ function Limpiar([string]$s) {
   foreach ($ch in $s.ToCharArray()) { if ([int]$ch -ge 32 -and [int]$ch -ne 127) { [void]$sb.Append($ch) } }
   return $sb.ToString().Trim()
 }
+$jsonRapido = [bool]('DespachoDbf' -as [type])   # 5.21
 function Json-Texto([string]$s) {
+  if ($jsonRapido) { return [DespachoDbf]::Json($s) }
   $sb = New-Object Text.StringBuilder; [void]$sb.Append('"')
   foreach ($ch in $s.ToCharArray()) {
     $c = [int]$ch
@@ -91,7 +93,19 @@ foreach ($s in $cfg.sistemas) {
   # ---- Ubicaciones (PLANIMETRIA): la principal (marcada con X) y las demás ----
   $pla = @{}
   $rp = Join-Path $dir 'PLANIMETRIA.DBF'
-  if (Test-Path -LiteralPath $rp) {
+  $rapido = [bool]('DespachoDbf' -as [type])   # 5.21: lector compilado que carga agente.ps1
+  if ($rapido -and (Test-Path -LiteralPath $rp)) {
+    $r = [DespachoDbf]::Ultimos($rp, [string[]]@('CODIGO', 'ESTANTE', 'PRINCIPAL'), [int64]0, [int64]0)
+    foreach ($v in $r.Vals) {
+      $cod = $v[0]; if (-not $cod) { continue }
+      $est = $v[1]; if (-not $est) { continue }
+      $pri = ($v[2] -ne '')
+      $u = $pla[$cod]
+      if ($null -eq $u) { $u = @{ p = ''; o = (New-Object Collections.ArrayList) }; $pla[$cod] = $u }
+      if ($pri -and -not $u.p) { $u.p = $est }
+      elseif ($u.o -notcontains $est) { [void]$u.o.Add($est) }
+    }
+  } elseif (Test-Path -LiteralPath $rp) {
     $t = Abrir-Tabla $rp
     try {
       [void]$t.fs.Seek([int64]$t.hl, [IO.SeekOrigin]::Begin)
@@ -114,6 +128,28 @@ foreach ($s in $cfg.sistemas) {
   $lineas = @{}
   $rd = Join-Path $dir 'tabla103c.dbf'
   if (-not (Test-Path -LiteralPath $rd)) { continue }
+  if ($rapido) {
+    # 5.21: el lector compilado recorre la tabla y devuelve solo las líneas de las proformas que se buscan
+    $docs = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($k in @($quiero.Keys)) { if ($k.StartsWith($dep + '|')) { [void]$docs.Add($k.Substring($dep.Length + 1)) } }
+    $r = [DespachoDbf]::HaciaAtras($rd, [string[]]@('SERIE', 'CODIGO', 'CANTIDAD', 'PVENTA', 'PTOTAL', 'IMP', 'MONTODESC', 'IMPU', 'ARTICULO'), 'FACTURA', $docs, 'FECHA', [string]$minF, 4000, [int64]150000)
+    if ($r.Falta -or -not ($r.Hay[1] -and $r.Hay[2])) { throw ('Falta el campo FACTURA, CODIGO o CANTIDAD en ' + $rd) }
+    for ($j = 0; $j -lt $r.Vals.Count; $j++) {
+      $v = $r.Vals[$j]
+      if ($v[1].ToUpper() -eq 'COT') { continue }
+      $cod = $v[2]; if (-not $cod) { continue }
+      $key = $dep + '|' + $v[0]
+      $q = Numero $v[3]; $pv = Numero $v[4]; $pt = Numero $v[5]; $im = Numero $v[6]; $ds = Numero $v[7]; $iv = $v[8]
+      $pos = [int64]$r.Pos[$j]
+      $L = $lineas[$key]
+      if ($null -eq $L) { $L = @{}; $lineas[$key] = $L }
+      $ln = $L[$cod]
+      if ($null -ne $ln) {
+        $ln[2] = [double]$ln[2] + $q; $ln[4] = [double]$ln[4] + $pt; $ln[6] = [double]$ln[6] + $im; $ln[7] = [double]$ln[7] + $ds
+        if ($pos -lt [int64]$ln[8]) { $ln[8] = $pos }
+      } else { $L[$cod] = @($cod, $v[9], $q, $pv, $pt, $iv, $im, $ds, $pos) }
+    }
+  } else {
   $t = Abrir-Tabla $rd
   try {
     foreach ($k in 'FACTURA', 'CODIGO', 'CANTIDAD') { if (-not $t.campos.ContainsKey($k)) { throw ('Falta el campo ' + $k + ' en ' + $rd) } }
@@ -152,6 +188,7 @@ foreach ($s in $cfg.sistemas) {
       if ($todoViejo) { break }
     }
   } finally { $t.fs.Close() }
+  }
 
   foreach ($key in @($lineas.Keys)) {
     $L = $lineas[$key]; $partes = New-Object Collections.ArrayList

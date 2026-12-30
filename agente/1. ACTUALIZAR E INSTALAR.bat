@@ -32,11 +32,11 @@ if exist "%~dp0clientes.marca" del "%~dp0clientes.marca" >nul 2>&1
 if exist "%~dp0tiempos.marca" del "%~dp0tiempos.marca" >nul 2>&1
 if exist "%~dp0tiempos2.marca" del "%~dp0tiempos2.marca" >nul 2>&1
 if exist "%~dp0actualizar.marca" del "%~dp0actualizar.marca" >nul 2>&1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0agente.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0agente.ps1" -modo una
 echo.
 type "%~dp0estado.txt"
 echo.
 echo  Si arriba dice OK, ya quedo funcionando solo, sin ventanas.
-echo  Cada minuto manda las proformas, y los clientes cuando cambian en Interakzion.
+echo  Cada 25 segundos revisa si cambiaron las proformas en Interakzion y las manda.
 echo  Desde esta version se actualiza sola: ya no hay que volver a instalar.
 pause
