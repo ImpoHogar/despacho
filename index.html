@@ -947,6 +947,11 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .alt-h{background:none;border:0;min-height:0;padding:2px 8px;font:700 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .alt-up{display:block;text-align:center;background:#1e3a8a;color:#fff;border-radius:7px;font:800 17px/1 ui-monospace,monospace;padding:7px 0}.alt-tm{font:600 11px system-ui;color:var(--muted)}
 .alt-up.sin{background:#868e96;font:700 11px/1 system-ui;padding:9px 0}
+button.alt-up{width:100%;border:0;cursor:pointer}.alt-up .alt-ued{display:block;font:600 9.5px/1 system-ui;opacity:.75;margin-top:3px;letter-spacing:.02em}.alt-up.corr{background:#c9480b;box-shadow:0 0 0 2px #ffd8a8 inset}
+.ubi-box{max-width:460px}.ubi-l{display:grid;gap:8px}.ubi-f{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}.ubi-f .ubi-in{font:800 20px ui-monospace,monospace;text-transform:uppercase;min-width:0}
+.ubi-pri{border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 8px;font:700 13px system-ui;cursor:pointer;white-space:nowrap;min-height:44px}.ubi-f.pri .ubi-pri{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.ubi-x{border:1px solid var(--line);background:var(--panel);border-radius:8px;width:44px;height:44px;font:700 16px system-ui;cursor:pointer;color:#c92a2a}.ubi-av{background:var(--t-warn,#fff3bf);border-radius:8px;padding:6px 10px;font-size:13.5px}
+#ubi-inv{margin-bottom:12px}.ubi-inv summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ubi-fil{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}.ubi-p{background:#1e3a8a;color:#fff;border-radius:5px;padding:1px 6px}.ubi-o{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
 .alt-art b{font:700 15px/1.2 system-ui}.alt-cod{font-size:12.5px;color:var(--muted)}.alt-sub{display:none}
 .alt-ot{font-size:11px}.alt-ot b{display:inline-block;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:1px 1px 0 0;font:700 11px system-ui;color:var(--ink)}
 .alt-q{text-align:right;font:800 24px system-ui;white-space:nowrap}.alt-q small{font-size:13px;color:var(--muted);margin-right:2px}.alt-h .alt-q{font:700 11px system-ui}
@@ -1207,6 +1212,7 @@ body.ia-on #ia-fab{transform:scale(.9)}
 
   <!-- RECIBIR -->
   <section data-view="inventario" hidden>
+    <div id="ubi-inv" hidden></div>
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="guias" hidden><div id="gu"></div></section>
@@ -2263,6 +2269,7 @@ let invJs=null;
 const personasInventario=()=>personas().filter(p=>p.activo!==false&&p.usuario&&(permisosDe(p).inventario||permisosDe(p).ajustes))
   .map(p=>({usuario:String(p.usuario).toLowerCase(),nombre:p.nombre})).sort((a,b)=>a.nombre.localeCompare(b.nombre));
 function abrirInventario(){
+  ubiInvPintar();ubiCargar(true).then(()=>ubiInvPintar());
   const box=$("#inv-cont");if(!box)return;
   if(!gas||!gasToken){box.innerHTML=`<div class="panel"><div class="note">Para usar Inventario entre con su usuario y contraseña.</div></div>`;return}
   const ir=()=>{try{window.InventarioModulo.mostrar(box,{token:()=>gasToken,personas:personasInventario})}
@@ -2721,11 +2728,108 @@ const nomCorto=n=>String(n||"").replace(/\s*\(.*\)\s*$/,"").split(/\s+/).slice(0
 const fmtCant=q=>{q=Number(q)||0;return Number.isInteger(q)?String(q):q.toFixed(2).replace(/0+$/,"").replace(/\.$/,"")};
 const ubicOrd=(a,b)=>String(a||"~").localeCompare(String(b||"~"),"es",{numeric:true,sensitivity:"base"});
 const alistadoresLista=()=>personas().filter(p=>p.activo!==false&&tiene(p,"alistar")&&!tiene(p,"ajustes")).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+/* ---------- Ubicaciones corregidas por los alistadores (Luis, 30 dic 2026) ----------
+   La planimetría de Interakzion es solo lectura: la corrección se guarda en el servidor (apiUbiCorregir) y se pone
+   encima de lo que dice Interakzion en todas las proformas que traigan el artículo. Inventario (Esteban, Awerson,
+   Jimmy) ve la lista para pasarla a Interakzion; cuando Interakzion ya dice lo mismo, se quita sola. */
+const UBI={P:{},B:{},t:0,rev:-1,inv:false};
+const ubiDe=(dep,cod)=>(UBI[dep]||{})[cod]||null;
+function ubiAplicar(dep,l){if(!Array.isArray(l))return l;const m=UBI[dep]||{};if(!Object.keys(m).length)return l;
+  return l.map(x=>{const c=m[x&&x[0]];if(!c)return x;const y=x.slice();y[3]=c.p||"";y[4]=(c.o||[]).slice();return y})}
+function ubiReaplicar(){Object.keys(DET).forEach(k=>{const d=DET[k];if(d&&d.l){if(!d.l0)d.l0=d.l;d.l=ubiAplicar(k[0],d.l0)}});
+  AL2.sig="";if(typeof CQ!=="undefined")CQ.sig="";if(typeof RC!=="undefined")RC.sig=""}
+function ubiPoner(r){if(!r||r.ok===false)return false;const cambio=r.rev!==UBI.rev;UBI.P=r.P||{};UBI.B=r.B||{};UBI.rev=r.rev;UBI.t=Date.now();if(r.inventario!==undefined)UBI.inv=!!r.inventario;
+  if(cambio){ubiReaplicar();if(tab==="alistar")renderAlistar();if(tab==="inventario")ubiInvPintar()}return true}
+let ubiCargando=null;
+function ubiCargar(forzar){if(!gas||!gasToken)return Promise.resolve(false);if(!forzar&&Date.now()-UBI.t<60000)return Promise.resolve(true);
+  if(ubiCargando)return ubiCargando;
+  ubiCargando=gcall("apiUbiEstado",gasToken,gasActor).then(ubiPoner).catch(()=>false).finally(()=>{ubiCargando=null});return ubiCargando}
+const ubiErr=r=>{const e=r&&r.error;return e==="UBI_FORMATO"?"La ubicación «"+(r.detalle||"")+"» no sirve: use solo letras y números (puede llevar guion).":e==="UBI_MUCHAS"?"Máximo 8 ubicaciones por artículo.":e==="SIN_PERMISO"?"Su usuario no puede corregir ubicaciones.":e==="OCUPADO"?"El servidor está ocupado: intente de nuevo en unos segundos.":"No se pudo guardar ("+(e||"sin señal")+")."};
+/* Editor: la principal (marcada) y las demás; se puede cambiar, agregar, quitar y escoger cuál es la principal */
+function ubiEditar(k,cod){
+  const dep=k[0],d=DET[k];if(!d||!d.l)return;
+  const l=d.l.find(x=>String(x[0])===String(cod)),l0=(d.l0||d.l).find(x=>String(x[0])===String(cod));if(!l)return;
+  const c=ubiDe(dep,cod),ia=c&&c.ia?c.ia:{p:(l0&&l0[3])||"",o:(l0&&l0[4])||[]};
+  let filas=[...(l[3]?[l[3]]:[]),...(l[4]||[])].map((u,i)=>({u,pri:i===0&&!!l[3]}));if(!filas.length)filas=[{u:"",pri:true}];
+  const sh=$("#sheet");
+  const iaTxt=(ia.p||(ia.o||[]).length)?`Interakzion dice: principal <b class="mono">${esc(ia.p||"—")}</b>${(ia.o||[]).length?` · también ${ia.o.map(o=>`<b class="mono">${esc(o)}</b>`).join(" ")}`:""}`:"Interakzion no tiene ubicación para este artículo.";
+  const pintar=()=>{
+    sh.innerHTML=`<div class="box ubi-box" role="dialog" aria-modal="true" aria-label="Corregir ubicación">
+      <div><div class="eyebrow">Corregir ubicación · ${dep==="P"?"Perfumería":"Bodega"}</div><h3 style="font-size:21px">${esc(l[1]||cod)}</h3><div class="note mono">${esc(cod)}</div></div>
+      <div class="note">${iaTxt}</div>
+      ${c?`<div class="ubi-av">✎ Corregida por <b>${esc(c.por||"")}</b> el ${esc(new Date(c.ts).toLocaleString("es-CR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}))}${c.pasado?" · ya se pasó a Interakzion":""}</div>`:""}
+      <div class="ubi-l">${filas.map((f,i)=>`<div class="ubi-f${f.pri?" pri":""}">
+          <button type="button" class="ubi-pri" data-ubi-pri="${i}" aria-pressed="${f.pri}" title="Marcar como ubicación principal">${f.pri?"★ Principal":"☆ Hacer principal"}</button>
+          <input class="code ubi-in" data-ubi-i="${i}" value="${esc(f.u)}" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej. A-12" aria-label="Ubicación ${i+1}">
+          <button type="button" class="ubi-x" data-ubi-x="${i}" aria-label="Quitar esta ubicación" title="Quitar">✕</button></div>`).join("")}</div>
+      <button type="button" class="btn small" data-ubi-mas ${filas.length>=8?"disabled":""}>+ Agregar otra ubicación</button>
+      <div class="note">La ★ es la que sale en el cuadro azul. Se guarda para todas las proformas que traigan este artículo, y Inventario la pasa a Interakzion.</div>
+      <div class="actions">${c?`<button type="button" class="btn" data-ubi-ia>Volver a lo de Interakzion</button>`:""}<button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-ubi-ok>Guardar ubicación</button></div></div>`;
+    sh.hidden=false;
+  };
+  const leer=()=>sh.querySelectorAll("[data-ubi-i]").forEach(inp=>{const i=+inp.dataset.ubiI;if(filas[i])filas[i].u=inp.value.toUpperCase().replace(/\s+/g," ").trim()});
+  const guardar=async(p,o)=>{const b=sh.querySelector("[data-ubi-ok]");if(b)b.disabled=true;
+    try{const r=await gcall("apiUbiCorregir",gasToken,{dep,cod,p,o,ia,art:l[1]||"",proforma:k.slice(2)},gasActor);
+      if(!r||r.ok===false){toast(ubiErr(r));if(b)b.disabled=false;return}
+      sh.hidden=true;sh.onclick=null;ubiPoner(r);toast("Ubicación guardada: "+(p||"sin ubicación"))}
+    catch(x){toast(ubiErr(null));if(b)b.disabled=false}};
+  pintar();
+  sh.onclick=ev=>{const t=ev.target;
+    if(t===sh||t.closest("[data-x]")){sh.hidden=true;sh.onclick=null;return}
+    let b;
+    if((b=t.closest("[data-ubi-pri]"))){leer();const i=+b.dataset.ubiPri;filas.forEach((f,j)=>f.pri=j===i);pintar();return}
+    if((b=t.closest("[data-ubi-x]"))){leer();const i=+b.dataset.ubiX,eraPri=filas[i]&&filas[i].pri;filas.splice(i,1);if(!filas.length)filas=[{u:"",pri:true}];else if(eraPri)filas[0].pri=true;pintar();return}
+    if(t.closest("[data-ubi-mas]")){leer();if(filas.length<8)filas.push({u:"",pri:false});pintar();const ins=sh.querySelectorAll("[data-ubi-i]");if(ins.length)ins[ins.length-1].focus();return}
+    if(t.closest("[data-ubi-ia]")){guardar(ia.p||"",(ia.o||[]).slice());return}
+    if(t.closest("[data-ubi-ok]")){leer();
+      const mal=filas.find(f=>f.u&&!/^[A-Z0-9ÁÉÍÓÚÑ][A-Z0-9ÁÉÍÓÚÑ .\-\/]*$/.test(f.u));if(mal){toast("«"+mal.u+"» no sirve: use solo letras y números (puede llevar guion).");return}
+      const vistas=new Set(),fs=filas.filter(f=>f.u&&!vistas.has(f.u)&&vistas.add(f.u));
+      const pri=fs.find(f=>f.pri)||fs[0];guardar(pri?pri.u:"",fs.filter(f=>f!==pri).map(f=>f.u));return}
+  };
+  sh.onkeydown=ev=>{if(ev.key==="Enter"&&ev.target.matches("[data-ubi-i]")){ev.preventDefault();const b=sh.querySelector("[data-ubi-ok]");if(b)b.click()}};
+}
+/* Inventario: lista de ubicaciones corregidas por los alistadores, para pasarlas a Interakzion */
+const UBI_INV={dep:"",ver:"pend"};
+function ubiInvPintar(){
+  const box=$("#ubi-inv");if(!box)return;
+  if(!gas||!(yo("inventario")||yo("ajustes"))){box.hidden=true;return}
+  box.hidden=false;
+  const todas=[];["P","B"].forEach(dep=>Object.entries(UBI[dep]||{}).forEach(([cod,c])=>todas.push({dep,cod,...c})));
+  todas.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const pend=todas.filter(x=>!x.pasado),lista=todas.filter(x=>(!UBI_INV.dep||x.dep===UBI_INV.dep)&&(UBI_INV.ver==="todas"||!x.pasado));
+  const ub=(p,o)=>`<b class="mono ubi-p">${esc(p||"—")}</b>${(o||[]).length?` <span class="note">también</span> ${o.map(u=>`<span class="mono ubi-o">${esc(u)}</span>`).join(" ")}`:""}`;
+  const fecha=ts=>ts?new Date(ts).toLocaleString("es-CR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  const abierto=box.querySelector("details")?box.querySelector("details").open:pend.length>0;
+  box.innerHTML=`<details class="panel ubi-inv"${abierto?" open":""}><summary><b>📍 Ubicaciones corregidas por los alistadores</b> <span class="count" style="${pend.length?"background:var(--bad)":""}">${pend.length}</span> <span class="note">por pasar a Interakzion</span></summary>
+    <div class="note" style="margin:6px 0">Los alistadores corrigieron estas ubicaciones en Alisto. Páselas a la planimetría de Interakzion y toque «Ya la pasé». Cuando Interakzion diga lo mismo, salen solas de la lista.</div>
+    <div class="ubi-fil"><button type="button" class="chip" style="--c:var(--ink)" data-ubiv="pend" aria-pressed="${UBI_INV.ver==="pend"}">Por pasar</button><button type="button" class="chip" style="--c:var(--ink)" data-ubiv="todas" aria-pressed="${UBI_INV.ver==="todas"}">Todas (${todas.length})</button>
+      <span class="al-fsep" aria-hidden="true"></span><button type="button" class="chip" style="--c:var(--ink)" data-ubid="" aria-pressed="${!UBI_INV.dep}">Todo</button><button type="button" class="chip" style="--c:#c2255c" data-ubid="P" aria-pressed="${UBI_INV.dep==="P"}">🧴 Perfumería</button><button type="button" class="chip" style="--c:#1971c2" data-ubid="B" aria-pressed="${UBI_INV.dep==="B"}">📦 Bodega</button>
+      <button type="button" class="btn small" data-ubi-xls ${todas.length?"":"disabled"}>Descargar Excel</button></div>
+    ${lista.length?`<div class="tbl-wrap"><table class="tbl ubi-t"><thead><tr><th>Depto.</th><th>Artículo</th><th>Interakzion dice</th><th>Ubicación correcta</th><th>Corrigió</th><th></th></tr></thead><tbody>
+      ${lista.map(x=>{const ia=x.iaHoy||x.ia||{};return `<tr><td><b class="al-dep ${x.dep==="P"?"p":"b"}">${x.dep}</b></td><td><b>${esc(x.art||"")}</b><div class="note mono">${esc(x.cod)}</div></td>
+        <td>${ub(ia.p,ia.o)}</td><td>${ub(x.p,x.o)}</td><td>${esc(x.por||"")}<div class="note">${fecha(x.ts)}${x.pf?" · proforma "+esc(x.pf):""}</div></td>
+        <td>${x.pasado?`<span class="note">✓ Pasada por ${esc(x.pasado.por)} ${fecha(x.pasado.ts)}</span> <button type="button" class="btn small" data-ubi-pas="${x.dep}|${esc(x.cod)}" data-quitar="1">Deshacer</button>`:`<button type="button" class="btn small primary" data-ubi-pas="${x.dep}|${esc(x.cod)}">Ya la pasé</button>`}</td></tr>`}).join("")}
+      </tbody></table></div>`:`<div class="panel empty">${todas.length?"Todas ya se pasaron a Interakzion.":"No hay ubicaciones corregidas."}</div>`}
+  </details>`;
+}
+document.addEventListener("click",async e=>{
+  let b;
+  if((b=e.target.closest("[data-ubi-ed]"))){e.preventDefault();e.stopPropagation();const [k,cod]=[AL2.sel,b.dataset.ubiEd];if(k)ubiCargar(true).finally(()=>ubiEditar(k,cod));return}
+  if((b=e.target.closest("[data-ubiv]"))){UBI_INV.ver=b.dataset.ubiv;ubiInvPintar();return}
+  if((b=e.target.closest("[data-ubid]"))&&b.closest("#ubi-inv")){UBI_INV.dep=b.dataset.ubid;ubiInvPintar();return}
+  if((b=e.target.closest("[data-ubi-pas]"))){const [dep,...r]=b.dataset.ubiPas.split("|");b.disabled=true;
+    try{const x=await gcall("apiUbiPasado",gasToken,{dep,cod:r.join("|"),quitar:!!b.dataset.quitar},gasActor);if(!x||x.ok===false){toast(ubiErr(x));b.disabled=false;return}ubiPoner(x);ubiInvPintar()}catch(x){toast(ubiErr(null));b.disabled=false}return}
+  if(e.target.closest("[data-ubi-xls]")){const rows=[];["P","B"].forEach(dep=>Object.entries(UBI[dep]||{}).forEach(([cod,c])=>{const ia=c.iaHoy||c.ia||{};
+      rows.push([dep==="P"?"Perfumería":"Bodega",cod,c.art||"",ia.p||"",(ia.o||[]).join(", "),c.p||"",(c.o||[]).join(", "),c.por||"",c.ts?new Date(c.ts).toLocaleString("es-CR"):"",c.pasado?"Sí, "+c.pasado.por:"No"])}));
+    const csv="\ufeff"+[["Departamento","Código","Artículo","Interakzion: principal","Interakzion: también en","Correcta: principal","Correcta: también en","Corrigió","Cuándo","Ya pasada a Interakzion"],...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="ubicaciones_corregidas.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return}
+});
 async function detCargar(keys,forzar){
+  ubiCargar();   // correcciones de ubicación de los alistadores (cada minuto como mucho)
   keys=[...new Set(keys)].filter(k=>forzar||!DET[k]||Date.now()-DET[k].t>60000);
   if(!keys.length||!gas)return true;
   try{const r=await gcall("apiDetalle",gasToken,keys.map(k=>k.replace("_","|")),gasActor);
-    if(r&&r.ok){for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:x.l,ts:x.ts,t:Date.now()}:(DET[k]&&DET[k].l&&!DET[k].t?DET[k]:{l:null,t:Date.now()})}locGuardar();return true}}
+    if(r&&r.ok){for(const k of keys){const x=r.p[k.replace("_","|")];DET[k]=x?{l:ubiAplicar(k[0],x.l),l0:x.l,ts:x.ts,t:Date.now()}:(DET[k]&&DET[k].l&&!DET[k].t?DET[k]:{l:null,t:Date.now()})}locGuardar();return true}}
   catch(e){console.error(e)}
   return false;   // sin señal: quien llama espera un rato antes de volver a intentar (no se redibuja sin parar)
 }
@@ -3479,7 +3583,7 @@ const alMarcas=k=>{const a=alDe(k),m={...((a&&a.alisto&&a.alisto.marcas)||{})},d
 function alLineaHtml(l,m){
   const [cod,art,cant,up,otras]=l,est=m?(m.falta?"falta":"ok"):"";
   return `<div class="alt-r ${est}" data-alr-cod="${esc(cod)}" role="row">
-    <div class="alt-c"><span class="alt-up${up?"":" sin"}">${up?esc(up):"Sin ubic."}</span></div>
+    <div class="alt-c"><button type="button" class="alt-up${up?"":" sin"}${ubiDe(AL2.sel?AL2.sel[0]:"",cod)?" corr":""}" data-ubi-ed="${esc(cod)}" title="Tocar para corregir la ubicación">${up?esc(up):"Sin ubic."}<small class="alt-ued">✎ ${ubiDe(AL2.sel?AL2.sel[0]:"",cod)?"corregida":"corregir"}</small></button></div>
     <div class="alt-c alt-art">${fotoBtn(cod)}<b>${esc(art||cod)}</b><div class="alt-sub"><span class="mono">${esc(cod)}</span>${(otras||[]).length?` · <span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:""}</div></div>
     <div class="alt-c mono alt-cod">${esc(cod)}</div>
     <div class="alt-c alt-ot">${(otras||[]).length?`<span class="alt-tm">También:</span> ${otras.map(o=>`<b>${esc(o)}</b>`).join(" ")}`:`<span class="alt-tm">—</span>`}</div>
@@ -3507,10 +3611,11 @@ function renderAlistar(){
   if(!d){if(AL2.sig!=="C|"+k){AL2.sig="C|"+k;root.innerHTML=`<div class="panel note">Cargando los artículos de la proforma ${esc(k.slice(2))}…</div>`;detCargar([k],true).then(ok=>{if(ok){AL2.sig="";renderAlistar()}else setTimeout(()=>{if(AL2.sel===k){AL2.sig="";renderAlistar()}},15000)})}return}
   if(!d.l){if(AL2.sig!=="N|"+k){AL2.sig="N|"+k;root.innerHTML=`<div class="alr-top"><button type="button" class="btn" data-alr-volver>← Mis proformas</button></div><div class="panel note">Todavía no llegan de Interakzion los artículos de la proforma ${esc(k.slice(2))}. Espere un minuto; se revisa sola.</div>`;
     setTimeout(()=>{if(tab==="alistar"&&AL2.sel===k)detCargar([k],true).then(()=>{AL2.sig="";renderAlistar()})},30000)}return}
+  ubiCargar();
   const marcas=alMarcas(k),lineas=d.l.slice().sort((x,y)=>ubicOrd(x[3],y[3])||String(x[1]).localeCompare(String(y[1])));
   const hechas=lineas.filter(x=>marcas[x[0]]).length,falt=lineas.filter(x=>marcas[x[0]]&&marcas[x[0]].falta).length;
   fotosCargar(lineas.map(x=>x[0]));
-  const sig="D|"+k+"|"+JSON.stringify(marcas)+"|"+d.ts+"|"+lineas.map(x=>{const u=fotoDe(x[0]);return u===undefined?"?":u?"1":"0"}).join("");if(sig===AL2.sig)return;AL2.sig=sig;
+  const sig="D|"+k+"|"+UBI.rev+"|"+JSON.stringify(marcas)+"|"+d.ts+"|"+lineas.map(x=>{const u=fotoDe(x[0]);return u===undefined?"?":u?"1":"0"}).join("");if(sig===AL2.sig)return;AL2.sig=sig;
   const y=window.scrollY,pct=lineas.length?Math.round(hechas*100/lineas.length):0;
   root.innerHTML=`<div class="alt-top"><button type="button" class="btn small" data-alr-volver>← Mis proformas</button>
       <div class="alt-tit"><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><div class="alt-cli">${esc(a&&a.cliente||"")}${sucHtml(sucDe(k))}</div>${msjDe(k)?`<div class="alt-msj">💬 ${esc(msjDe(k))}</div>`:""}</div>
@@ -4075,7 +4180,7 @@ function locGuardar(){if(!gas||!gasUsuario||!locListo)return;clearTimeout(locT);
   try{const d={ts:Date.now(),S:{},IA:{p:IA.p,cot:IA.cot||[],tp:IA.tp||null,ts:IA.ts},DET:{}};
     LOC_COLS.forEach(k=>{if(S[k]!==undefined)d.S[k]=S[k]});
     // artículos de los pedidos en proceso (Alisto, Chequeo, Re-chequeo)
-    const vivos=new Set(Object.keys(S.alistos||{}));Object.entries(DET).forEach(([k,v])=>{if(vivos.has(k)&&v&&v.l)d.DET[k]={l:v.l,ts:v.ts}});
+    const vivos=new Set(Object.keys(S.alistos||{}));Object.entries(DET).forEach(([k,v])=>{if(vivos.has(k)&&v&&v.l)d.DET[k]={l:v.l0||v.l,ts:v.ts}});
     LOC.put("datos:"+gasUsuario.id,JSON.parse(JSON.stringify(d))).catch(()=>{});
   }catch(e){}},3000)}
 async function locCargar(id){
@@ -4083,7 +4188,7 @@ async function locCargar(id){
     LOC_COLS.forEach(k=>{if(d.S[k]!==undefined)S[k]=d.S[k]});
     if(Array.isArray(S.rutas)&&S.rutas.length)S.rutas=conBodega(S.rutas);
     if(d.IA&&d.IA.p&&!Object.keys(IA.p||{}).length){IA.p=d.IA.p;IA.cot=d.IA.cot||[];IA.tp=d.IA.tp||null;IA.ts=d.IA.ts||0;IA.t=1}
-    Object.entries(d.DET||{}).forEach(([k,v])=>{if(!DET[k])DET[k]={l:v.l,ts:v.ts,t:0}});
+    Object.entries(d.DET||{}).forEach(([k,v])=>{if(!DET[k])DET[k]={l:ubiAplicar(k[0],v.l),l0:v.l,ts:v.ts,t:0}});
     return true}catch(e){return false}
 }
 setInterval(()=>{if(locListo)locGuardar()},60000);
