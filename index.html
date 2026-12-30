@@ -2653,7 +2653,7 @@ function alRepPintar(){
   const box=$("#al-v-rep");if(!box)return;
   const per=[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["30","30 días"]],dep=[["","Todos"],["B","Bodega"],["P","Perfumería"]];
   let h=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:30px">Reporte de tiempos de alisto</h2>
-    <div class="note">Cuánto tarda cada pedido desde que pasa a «En Alisto» en Interakzion hasta que se registra en Recibir (entregado a Logística). La hora de «En Alisto» se toma cada minuto.</div></div></div>
+    <div class="note">Cuánto tarda cada pedido desde que empieza el alisto hasta que se registra en Recibir (entregado a Logística). Si se alistó en Despacho se usan las horas de la tablet; si no, las de Interakzion.</div></div></div>
     <div class="al-filtro"><span class="note" style="font-weight:700">Período:</span>${per.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrp="${k}" aria-pressed="${ALR.per===k}">${t}</button>`).join("")}
     <span class="note" style="font-weight:700;margin-left:10px">Departamento:</span>${dep.map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-alrd="${k}" aria-pressed="${ALR.dep===k}">${t}</button>`).join("")}</div>`;
   if(ALR.cargando&&!ALR.l){box.innerHTML=h+`<div class="panel note">Cargando…</div>`;return}
@@ -11380,8 +11380,8 @@ async function actualizarReportes(force){
   }
   if((repSel==="tiemposAlisto"||repSel==="personas")&&servidor&&gas){
     if(force||repTAkey!==key||!repTA){
-      $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de Interakzion…</div>`;
-      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=((r&&r.p)||[]).map(x=>({...x,ua:nomIa(x.ua),uc:nomIa(x.uc)}));repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
+      $("#rp-out").innerHTML=`<div class="note">Cargando tiempos de alisto…</div>`;
+      try{const r=await gcall("apiTiemposIntera",gasToken,d,gasActor);if(!r||r.ok===false)throw r;repTA=((r&&r.p)||[]).map(x=>({...x,ua:nomIa(x.ua),uc:nomIa(x.uc),ur:nomIa(x.ur||"")}));repTAkey=key}catch(e){repTA=null;$("#rp-out").innerHTML=`<div class="err">No se pudieron cargar los tiempos.</div>`;return}
     }
     repData.tiempos=repTA&&repTA.length?repTA:null;
   }
@@ -11416,8 +11416,9 @@ function calcReporte(id,D,d,h){
       vacio:REP_FA.dep?"No hubo faltantes de "+dep(REP_FA.dep)+" en estas fechas.":"No hubo faltantes en estas fechas."};
   }
   if(id==="tiemposAlisto"){
-    // Datos de Interakzion (tabla de tiempos de alisto y chequeo), que manda el agente. Máximo = lo que logran 8 de cada 10 pedidos del mismo tamaño.
-    const T0=(D.tiempos||[]).map(x=>{const fin=alFecha(x.cf||x.af);return {...x,fin,tot:Math.round(((x.am||0)+(x.cm||0))*10)/10,max:alMax(x.d,x.u)}}).filter(x=>x.fin&&inR(x.fin));
+    // (Luis, 30 dic 2026) Lo alistado en Despacho trae las horas de la tablet (asignado, alisto, chequeo, re-chequeo); lo demás, las de Interakzion.
+    // Máximo = lo que logran 8 de cada 10 pedidos del mismo tamaño.
+    const T0=(D.tiempos||[]).map(x=>{const fin=alFecha(x.rf||x.cf||x.af);return {...x,fin,tot:Math.round(((x.am||0)+(x.cm||0)+(x.rm||0))*10)/10,max:alMax(x.d,x.u)}}).filter(x=>x.fin&&inR(x.fin));
     T0.forEach(x=>{x.tarde=x.tot>x.max});
     // Ordenar y filtrar (Luis, 9 dic 2026)
     const alsT=[...new Set(T0.map(x=>x.ua||"Sin anotar"))].sort((a,b)=>a.localeCompare(b,"es"));if(REP_TA.al&&!alsT.includes(REP_TA.al))REP_TA.al="";
@@ -11427,19 +11428,23 @@ function calcReporte(id,D,d,h){
       ${alsT.length>1?`<div class="al-filtro">${taChips("Alistador","data-rta-al",[["","Todos"]].concat(alsT.map(a=>[a,a])),REP_TA.al)}</div>`:""}`:"";
     const fm=m=>m==null||!isFinite(m)?"—":(m<60?(Math.round(m*10)/10)+" min":Math.floor(m/60)+" h "+Math.round(m%60)+" min");
     const prom=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
-    const gA={},gC={};
-    T.forEach(x=>{const k=x.ua||"Sin alistador en Interakzion";const g=gA[k]=gA[k]||{n:0,u:0,am:[],tot:[],tarde:0};g.n++;g.u+=x.u||0;if(x.am)g.am.push(x.am);g.tot.push(x.tot);if(x.tarde)g.tarde++;
+    const gA={},gC={},gE=[];
+    T.forEach(x=>{if(x.asp)gE.push(x.asp);const k=x.ua||"Sin alistador en Interakzion";const g=gA[k]=gA[k]||{n:0,u:0,am:[],tot:[],tarde:0};g.n++;g.u+=x.u||0;if(x.am)g.am.push(x.am);g.tot.push(x.tot);if(x.tarde)g.tarde++;
       if(x.cm){const kc=x.uc||x.ua||"(sin nombre)";const c=gC[kc]=gC[kc]||{n:0,cm:[]};c.n++;c.cm.push(x.cm)}});
     const enT=T.filter(x=>!x.tarde).length;
-    return {titulo:"Tiempos de Alisto (desde Interakzion)",controles,
-      kpis:[["Pedidos alistados",T.length],["A tiempo",T.length?Math.round(enT*100/T.length)+" %":"—"],["Fuera de tiempo",T.length-enT],["Promedio alisto + chequeo",fm(prom(T.map(x=>x.tot)))]],
+    const hm=s=>{const t=alFecha(s);return t?new Date(t).toLocaleTimeString("es-CR",{hour:"2-digit",minute:"2-digit"}):""};
+    const nD=T.filter(x=>x.src==="D").length;
+    return {titulo:"Tiempos de Alisto",controles,
+      kpis:[["Pedidos alistados",T.length],["A tiempo",T.length?Math.round(enT*100/T.length)+" %":"—"],["Fuera de tiempo",T.length-enT],["Promedio alisto + chequeo",fm(prom(T.map(x=>x.tot)))],["Espera para empezar",fm(prom(gE))]],
+      nota:`${nD} alistado${nD==1?"":"s"} en Despacho (horas de la tablet: asignado, alisto, chequeo y re-chequeo)${T.length-nD?` · ${T.length-nD} con las horas de Interakzion`:""}. «Esperó» = de que Angie o Dixon lo asignó a que el alistador empezó.`,
       resumenes:[
         {titulo:"Por alistador",cols:["Alistador","Pedidos","Unidades","Alisto promedio","Minutos por unidad","Fuera de tiempo"],
           rows:Object.entries(gA).sort((a,b)=>b[1].n-a[1].n).map(([k,g])=>[k,g.n,Math.round(g.u),fm(prom(g.am)),g.u?(g.am.reduce((s,v)=>s+v,0)/g.u).toFixed(2):"—",g.tarde]),bar:1},
         {titulo:"Por chequeador",cols:["Chequeador","Pedidos","Chequeo promedio"],rows:Object.entries(gC).sort((a,b)=>b[1].n-a[1].n).map(([k,g])=>[k,g.n,fm(prom(g.cm))])}],
-      cols:["Terminó","Proforma","Depto.","Cliente","Unidades","Productos","Alistó","Alisto","Chequeó","Chequeo","Total","Máximo","¿A tiempo?"],
-      rows:T.map(x=>[fmtDia(x.fin)+" "+new Date(x.fin).toLocaleTimeString("es-CR",{hour:"2-digit",minute:"2-digit"}),x.n,x.d==="P"?"Perfumería":"Bodega",x.nm||"",Math.round(x.u||0),x.l||0,x.ua||"Sin anotar",fm(x.am),x.uc||"—",x.cm?fm(x.cm):"—",fm(x.tot),fm(x.max),x.tarde?"No":"Sí"]),
-      vacio:D.tiempos?"No hay alistos terminados en estas fechas.":"Todavía no llegan los tiempos de Interakzion. Llegan cuando se instala la versión 4 del agente en la computadora que lee Interakzion."};
+      cols:["Terminó","Proforma","Depto.","Cliente","Unidades","Productos","Asignado","Esperó","Alistó","Alisto","Chequeó","Chequeo","Re-chequeo","Total","Máximo","¿A tiempo?","Dónde"],
+      rows:T.map(x=>[fmtDia(x.fin)+" "+new Date(x.fin).toLocaleTimeString("es-CR",{hour:"2-digit",minute:"2-digit"}),x.n,x.d==="P"?"Perfumería":"Bodega",x.nm||"",Math.round(x.u||0),x.l||0,
+        x.as?hm(x.as):"—",x.asp?fm(x.asp):"—",x.ua||"Sin anotar",fm(x.am)+(x.ai&&x.af?` (${hm(x.ai)}–${hm(x.af)})`:""),x.uc||"—",x.cm?fm(x.cm)+(x.ci?` (${hm(x.ci)}–${hm(x.cf)})`:""):"—",x.rm?fm(x.rm)+(x.ur?" · "+x.ur:""):"—",fm(x.tot),fm(x.max),x.tarde?"No":"Sí",x.src==="D"?"Despacho":"Interakzion"]),
+      vacio:"No hay alistos terminados en estas fechas."};
   }
   if(id==="personas"){
     /* Cumplimiento por persona (Luis, 9 dic 2026). Proformas creadas en el rango; límites = los del semáforo.
