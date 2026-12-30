@@ -827,6 +827,22 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .al-pri.f-en{opacity:.6;border-style:dashed}.al-pri.f-listo{border-color:#2f9e44;background:rgba(47,158,68,.10)}
 .al-secs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.al-secs .chip{font-size:16px;padding:9px 14px}
 .al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}.al-kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.al-kpi b{display:block;font-size:26px;margin:4px 0 2px}
+.asgx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
+.asgx-flot{position:sticky;top:120px;background:var(--panel,#fff);border:2px solid var(--ink,#1b1b1b);border-radius:14px;padding:12px;display:grid;gap:4px;max-height:70vh;overflow:auto}
+.asgx-ft{font:800 14px system-ui;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.asgx-fn{background:#2f9e44;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+.asgx-li{font:600 15px system-ui;padding:4px 6px;border-radius:8px;background:var(--sunk)}.asgx-li.aus{background:none;color:var(--muted,#666)}.asgx-li small{display:block;color:var(--bad);font-size:12px}
+.asgx-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;background:var(--panel,#fff);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;align-items:start}
+.asgx-izq{display:grid;gap:4px}.asgx-n{font:800 18px system-ui}.asgx-aus{color:var(--bad);font-size:12px}.asgx-cnt{font:600 12.5px system-ui;color:var(--muted,#555)}
+.asgx-der{display:grid;gap:8px}.asgx-ahora{display:flex;gap:6px;flex-wrap:wrap}
+.asgx-now{background:#fff4e6;border:1px solid #ffa94d;border-radius:9px;padding:4px 9px;font:700 13.5px system-ui}.asgx-now.asgx-chk{background:#e7f5ff;border-color:#74c0fc}.asgx-now.libre{background:var(--sunk);border-color:var(--line);font-weight:600;color:var(--muted,#555)}.asgx-now small{font-weight:500;color:var(--muted,#666)}
+.asgx-esp{background:#ebfbee;border:1px solid #8ce99a;border-radius:9px;padding:4px 9px;font:600 13px system-ui}
+.asgx-ps{display:flex;gap:6px;flex-wrap:wrap}.asgx-col{display:grid;gap:5px}
+.asgx-p{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 6px;background:var(--panel,#fff)}.asgx-p.ret{border-color:var(--bad)}
+.asgx-b{background:none;border:0;font:inherit;color:inherit;cursor:pointer;text-align:left;padding:2px;font-size:14px}.asgx-b small{color:var(--muted,#666)}.asgx-c{font-weight:600}
+.asgx-fl2{display:inline-flex;gap:3px}.asgx-fl2 .asg-mv{width:28px;height:26px;font-size:13px}.asg-pri.ik{background:#868e96;font-size:11px}
+.asgx-t{width:100%;border-collapse:collapse;background:var(--panel,#fff);border:1px solid var(--line);border-radius:12px;overflow:hidden}.asgx-t th{text-align:left;font:700 12px system-ui;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#555);padding:9px 10px;border-bottom:1px solid var(--line)}.asgx-t td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}.asgx-t td .asgx-now{display:inline-block;margin:0 4px 4px 0}
+.asgx-det{background:var(--panel,#fff);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}.asgx-dh{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:10px 12px;cursor:pointer;font:inherit;color:inherit;text-align:left;flex-wrap:wrap}.asgx-dh .asgx-ahora{flex:1}.asgx-fle{transition:transform .15s}.asgx-det.open .asgx-fle{transform:rotate(90deg)}.asgx-dl{border-top:1px solid var(--line);padding:10px 12px 12px 38px;display:grid;gap:8px}
+@media (max-width:900px){.asgx-wrap{grid-template-columns:1fr}.asgx-flot{position:static;order:-1}.asgx-row{grid-template-columns:1fr}}
 .asg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
 .asg-card{background:var(--panel,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px;align-content:start}
 .asg-card.libre{border-color:#2f9e44;box-shadow:inset 0 0 0 1px #2f9e44}
@@ -3545,6 +3561,7 @@ function renderAsig(){
     return `<button type="button" class="asg-r${ce==="ret"?" ret":""}" data-al-asig="${esc(k)}" title="Tocar para pasárselo a otro alistador">
       <span class="mono"><b>${esc(k.slice(2))}</b> <b class="al-dep ${k[0]==="P"?"p":"b"}">${esc(k[0])}</b></span><span class="asg-c">${esc(nom(k))}${suc?" · 📍"+esc(suc):""}</span>
       <span class="note">${[i.ts?"asignado "+hace(i.ts,ahora)+(i.ik?" en Interakzion":""):i.ik?"asignado en Interakzion":"",ru,u!==null?fmtCant(u)+" unid.":"",ce==="ret"?"✕ Retenido por Contabilidad":ce!=="ok"?"⏳ Esperando a Contabilidad":"",extra||""].filter(Boolean).map(esc).join(" · ")}</span></button>`};
+  {const est=asgEstilo();if(est){box.innerHTML=asgVista(est,lista,nom,ahora);return}}
   const libres=lista.filter(t=>!t.n).length,totP=lista.reduce((s,t)=>s+t.pend.length,0);
   box.innerHTML=`<div><h2 style="font-size:30px">Asignaciones por alistador</h2>
     <div class="note">Lo que cada alistador está haciendo ahora, lo que tiene asignado sin empezar (en Despacho o en Interakzion) y lo que ya alistó y espera chequeo. Al cerrarse el chequeo pasa a «✅ Listo». Primero los que tienen menos trabajo. Toque un pedido para pasárselo a otro alistador.</div>
@@ -3557,6 +3574,41 @@ function renderAsig(){
       ${t.esp.length?`<div class="asg-t">Alistados, esperan chequeo (${t.esp.length})</div><div class="asg-l">${t.esp.sort((a,b)=>a.ts-b.ts).map(i=>`<div class="asg-r asg-esp"><span class="mono"><b>${esc(i.a.k.slice(2))}</b> <b class="al-dep ${i.a.k[0]==="P"?"p":"b"}">${esc(i.a.k[0])}</b></span><span class="asg-c">${esc(nom(i.a.k))}</span><span class="note">${esc(["☑ alistado"+(i.ts?" "+hace(i.ts,ahora):""),asgRuta(i.a.k),contaAl(i.a.k)!=="ok"?"⏳ sin aprobar por Contabilidad":""].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>`:""}
     </article>`).join(""):`<div class="panel note">Todavía no hay alistadores con el permiso «Alistar» (Ajustes → Usuarios).</div>`}</div>`;
 }
+/* (Luis, 30 dic 2026) Asignaciones en lista: una franja por alistador (Filas, Tabla o Lista que se abre), por prioridad;
+   los que no tienen nada asignado no llevan ficha: salen en un recuadro flotante «Sin pedidos asignados». */
+const ASG_EST=["filas","tabla","lista"],ASG_ABIERTOS=new Set();
+function asgEstilo(){return "tabla"}   // (Luis, 30 dic 2026) Angie escogió la vista de Tabla
+function asgVista(est,lista,nom,ahora){
+  const conTrabajo=lista.filter(t=>t.n||t.esp.length),libres=lista.filter(t=>!t.n&&!t.esp.length);
+  const ausP=t=>ausDe(personas().find(x=>String(x.id)===t.id));
+  const totP=lista.reduce((s,t)=>s+t.pend.length,0);
+  const dep=k=>`<b class="al-dep ${k[0]==="P"?"p":"b"}">${esc(k[0])}</b>`;
+  const ahoraHtml=t=>t.ya.length?t.ya.map(i=>`<span class="asgx-now${i.cls?" asgx-chk":""}">${i.cls?"🔎":"🧺"} ${esc(i.t)} <b class="mono">${esc(i.a.k.slice(2))}</b> · ${esc(nom(i.a.k))}${i.ts?` <small>${esc(hace(i.ts,ahora))}</small>`:""}</span>`).join(""):`<span class="asgx-now libre">Sin empezar nada</span>`;
+  const espHtml=t=>t.esp.length?`<span class="asgx-esp">✓ Alistados, esperan chequeo: ${t.esp.map(i=>`<b class="mono">${esc(i.a.k.slice(2))}</b>`).join(", ")}</span>`:"";
+  const pend=t=>{const arr=asgPendOrden(t.pend),dx=arr.filter(y=>!y.ik);return arr.map(i=>{const pos=i.ik?-1:dx.indexOf(i),k=i.a.k,ce=contaAl(k),u=asgUnid(k);
+    const fl=pos<0||dx.length<2?"":`<span class="asgx-fl2"><button type="button" class="asg-mv" data-asg-mv="${esc(k)}" data-asg-dir="-1" data-asg-pid="${esc(t.id)}" ${pos===0?"disabled":""} aria-label="Subir prioridad">⬆</button><button type="button" class="asg-mv" data-asg-mv="${esc(k)}" data-asg-dir="1" data-asg-pid="${esc(t.id)}" ${pos===dx.length-1?"disabled":""} aria-label="Bajar prioridad">⬇</button></span>`;
+    return {pos,k,html:`<span class="asgx-p${ce==="ret"?" ret":""}">${pos>=0?`<span class="asg-pri">${pos+1}</span>`:`<span class="asg-pri ik" title="Asignado en Interakzion">IK</span>`}<button type="button" class="asgx-b" data-al-asig="${esc(k)}" title="Tocar para pasárselo a otro alistador"><b class="mono">${esc(k.slice(2))}</b> ${dep(k)} <span class="asgx-c">${esc(nom(k))}</span>${u!==null?` <small>${fmtCant(u)} ud</small>`:""}${ce==="ret"?` <small style="color:var(--bad)">✕ retenido</small>`:ce!=="ok"?` <small style="color:var(--bad)">⏳ Contabilidad</small>`:""}</button>${fl}</span>`}})};
+  const nombre=t=>{const pa=ausP(t);return `<b class="asgx-n">${esc(nomCorto(t.nombre))}</b>${pa?`<small class="asgx-aus">${esc(ausTxt(pa))}</small>`:""}`};
+  const cuenta=t=>`<span class="asgx-cnt">${t.n} pedido${t.n==1?"":"s"}${t.u?" · "+fmtCant(t.u)+" ud":""}</span>`;
+  let cuerpo="";
+  if(!conTrabajo.length)cuerpo=`<div class="panel note">Nadie tiene pedidos asignados ahora.</div>`;
+  else if(est==="filas")cuerpo=conTrabajo.map(t=>{const ps=pend(t);return `<div class="asgx-row"><div class="asgx-izq">${nombre(t)}${cuenta(t)}</div>
+      <div class="asgx-der"><div class="asgx-ahora">${ahoraHtml(t)}${espHtml(t)}</div>${ps.length?`<div class="asgx-ps">${ps.map(p=>p.html).join("")}</div>`:`<div class="note">Sin pedidos en espera</div>`}</div></div>`}).join("");
+  else if(est==="tabla")cuerpo=`<table class="asgx-t"><thead><tr><th style="width:170px">Alistador</th><th style="width:300px">Ahora</th><th>Siguientes, por prioridad</th><th style="width:80px">Total</th></tr></thead><tbody>${conTrabajo.map(t=>{const ps=pend(t);
+      return `<tr><td>${nombre(t)}</td><td>${ahoraHtml(t)}${espHtml(t)}</td><td>${ps.length?`<div class="asgx-col">${ps.map(p=>p.html).join("")}</div>`:`<span class="note">—</span>`}</td><td class="num"><b>${t.n}</b>${t.u?`<div class="note">${fmtCant(t.u)} ud</div>`:""}</td></tr>`}).join("")}</tbody></table>`;
+  else cuerpo=conTrabajo.map(t=>{const ps=pend(t),ab=ASG_ABIERTOS.has(t.id);return `<div class="asgx-det${ab?" open":""}"><button type="button" class="asgx-dh" data-asgx-ab="${esc(t.id)}" aria-expanded="${ab}"><span class="asgx-fle" aria-hidden="true">▸</span>${nombre(t)}<span class="asgx-ahora">${ahoraHtml(t)}</span>${cuenta(t)}</button>
+      ${ab?`<div class="asgx-dl">${espHtml(t)}${ps.length?`<div class="asgx-col">${ps.map(p=>p.html).join("")}</div>`:`<div class="note">Sin pedidos en espera</div>`}</div>`:""}</div>`}).join("");
+  const sel=`<div class="al-filtro" style="margin:8px 0"><span class="note" style="font-weight:700">Vista:</span>${[["filas","Filas"],["tabla","Tabla"],["lista","Lista"]].map(([k,t])=>`<button type="button" class="chip" style="--c:var(--ink)" data-asg-est="${k}" aria-pressed="${est===k}">${t}</button>`).join("")}</div>`;
+  return `<div><h2 style="font-size:30px">Asignaciones por alistador</h2>
+    <div class="note">Lo que cada alistador está haciendo ahora y sus pedidos asignados por prioridad (1 primero). Toque un pedido para pasárselo a otro alistador; ordene con ⬆ ⬇.</div>
+    <div class="note" style="margin-top:4px"><b>${conTrabajo.length}</b> con trabajo · <b>${libres.length}</b> sin pedidos · <b>${totP}</b> pedido${totP==1?"":"s"} asignado${totP==1?"":"s"} sin empezar</div></div>
+    <div class="asgx-wrap"><div class="asgx-main">${cuerpo}</div>
+    <aside class="asgx-flot" aria-label="Alistadores sin pedidos asignados"><div class="asgx-ft">Sin pedidos asignados <span class="asgx-fn">${libres.length}</span></div>
+      ${libres.length?libres.map(t=>{const pa=ausP(t);return `<div class="asgx-li${pa?" aus":""}">${esc(nomCorto(t.nombre))}${pa?` <small>${esc(ausTxt(pa))}</small>`:""}</div>`}).join(""):`<div class="note">Todos tienen trabajo</div>`}</aside></div>`;
+}
+document.addEventListener("click",e=>{let b;
+  if((b=e.target.closest("[data-asg-est]"))){try{localStorage.setItem("despacho.asg.estilo",b.dataset.asgEst)}catch(x){}ASG.sig="";renderAsig();return}
+  if((b=e.target.closest("[data-asgx-ab]"))){const id=b.dataset.asgxAb;if(ASG_ABIERTOS.has(id))ASG_ABIERTOS.delete(id);else ASG_ABIERTOS.add(id);ASG.sig="";renderAsig();return}});
 function abrirAsignar(k){
   {const x=iaDe(k),b=x&&alBloqDe(x);if(b){toast(b.c==="ret"?"Contabilidad retuvo este pedido: no se puede alistar.":"Todavía no se puede asignar: falta "+alBloqTxt(b)+". Toque «Avisar».");return}}
   const sh=$("#sheet"),a=alDe(k)||{},nombre=a.cliente||alNombreIA(k),hecho=!!(a.alisto&&a.alisto.estado==="hecho"),lista=alistadoresLista();
