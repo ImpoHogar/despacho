@@ -1045,6 +1045,20 @@ body.tablet .note{font-size:16px}
 .rc-q{font-size:18px;white-space:nowrap}.rc-q b{font-size:34px;font-family:var(--display)}
 .rc-hechas{display:grid;gap:6px}.rc-h{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 /* Guías de Encomienda (21 dic 2026) */
+
+/* Cargar ruta desde boleta (30 dic 2026) */
+.cr-wrap{display:grid;gap:14px;grid-template-columns:minmax(300px,420px) minmax(420px,1fr);align-items:start}.cr-wrap .cr-hechas{grid-column:1/-1}@media (max-width:1000px){.cr-wrap{grid-template-columns:1fr}}
+.cr-col{display:grid;gap:10px}.cr-f{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.cr-bl{display:grid;gap:8px}
+.cr-bc{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:2px solid var(--line,#d9dde3);border-radius:12px;padding:10px 12px}.cr-bc.ya{opacity:.7;border-style:dashed}
+.cr-bt{font-size:17px}.cr-wrap .cr-chip{display:inline-block;font-size:12px;line-height:1.5;font-weight:700;border-radius:999px;padding:1px 9px;color:#fff;white-space:nowrap;vertical-align:middle}.cr-p{background:#7c3aed}.cr-b{background:#0f766e}
+.cr-sel{display:grid;gap:8px;grid-template-columns:1fr 1fr 150px}@media (max-width:640px){.cr-sel{grid-template-columns:1fr}}.cr-sel select,.cr-sel input{font-size:17px;padding:9px 10px}
+.cr-tab{display:grid;gap:0;border:1px solid var(--line,#d9dde3);border-radius:12px;overflow:hidden}.cr-tr{display:grid;grid-template-columns:1fr 90px 90px 84px 44px;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line,#d9dde3)}.cr-tr:first-child{border-top:0}.cr-th{font-weight:700;font-size:13px;text-transform:uppercase;background:rgba(0,0,0,.04)}
+@media (max-width:640px){.cr-tr{grid-template-columns:1fr 74px 44px}.cr-tr>span:nth-child(2),.cr-tr>span:nth-child(3){display:none}}
+.cr-tot{font-size:18px;text-align:right}.cr-man{display:grid;gap:8px;border-top:2px dashed var(--line,#d9dde3);padding-top:10px}.cr-res{display:grid;gap:6px}
+.cr-rr{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border:1px solid var(--line,#d9dde3);border-radius:10px;padding:8px 10px}.cr-ra{display:flex;gap:6px;align-items:center}
+.cr-hc{border:1px solid var(--line,#d9dde3);border-radius:12px;margin-bottom:8px;overflow:hidden}.cr-hh{display:grid;gap:2px;width:100%;text-align:left;background:none;border:0;padding:10px 12px;font:inherit;cursor:pointer;color:inherit}.cr-hd{padding:4px 12px 12px}.cr-hi{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line,#eee)}
+.cr-ag{border:2px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cr-wrap .bad{color:var(--bad,#c92a2a);font-weight:700}.cr-wrap .warn{color:var(--warn,#b45309);font-weight:700}
 .gu-wrap{display:grid;gap:14px;grid-template-columns:minmax(300px,520px) 1fr;align-items:start}@media (max-width:900px){.gu-wrap{grid-template-columns:1fr}}
 .gu-form{display:grid;gap:10px}.gu-ex{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;border:2px dashed #2563eb;border-radius:12px;padding:8px 10px}.gu-ex input{font-size:22px}.gu-ex .gu-exs{grid-column:1/-1;font-size:14px}.gu-ex .gu-exs.ok{color:var(--ok,#15803d)}.gu-ex .gu-exs.mal{color:var(--bad);font-weight:700}#gu-add{justify-self:start}.gu-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gu-row input{font-size:22px}
 .gu-sug{display:grid;gap:6px}.gu-sg{display:grid;gap:2px;text-align:left;background:var(--sunk);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}.gu-sg:hover{border-color:var(--ink)}
@@ -1198,6 +1212,7 @@ body.ia-on #ia-fab{transform:scale(.9)}
       <button class="tab" role="tab" data-tab="consulta" id="t-consulta">Consulta de proformas</button>
       <button class="tab" role="tab" data-tab="guias" id="t-guias">Guías de Encomienda</button>
       <button class="tab" role="tab" data-tab="rutas" id="t-rutas">Rutas</button>
+      <button class="tab" role="tab" data-tab="cargaruta" id="t-cargaruta">Cargar ruta</button>
       <button class="tab" role="tab" data-tab="carga" id="t-carga">Ruteros</button>
       <button class="tab" role="tab" data-tab="facturar" id="t-facturar">Facturación</button>
       <button class="tab" role="tab" data-tab="recepcion" id="t-recepcion">Recepción</button>
@@ -1253,6 +1268,7 @@ body.ia-on #ia-fab{transform:scale(.9)}
     <div id="inv-cont"><div class="note">Cargando Inventario…</div></div>
   </section>
   <section data-view="guias" hidden><div id="gu"></div></section>
+  <section data-view="cargaruta" hidden><div id="cr"></div></section>
   <section data-view="vacaciones" hidden><div id="vac"></div></section>
   <section data-view="misvac" hidden><div id="misvac"></div></section>
   <section data-view="mispedidos" hidden><div id="mp"></div></section>
@@ -1731,7 +1747,7 @@ const ERR_TXT={YA_ASIGNADO:"Mientras tanto otra persona asignó esa proforma: re
   FALTA_NOTA:"Explique la diferencia antes de cerrar",FALTA_MOTIVO:"Falta el motivo de una factura que no se entregó",CARGA_PENDIENTE:"Falta que el rutero cuente y cierre la carga",LOTE_GRANDE:"Son demasiados cambios juntos",
   FALTA_CLAVE:"falta la clave",DATOS:"Datos incompletos",FOTO_MAL:"La foto no se pudo leer",FOTO_GRANDE:"La foto es muy grande",YA_RECIBIDA:"Facturación ya la recibió: ya no se puede cambiar",
   NO_CONTADO:"Ese pedido es de crédito o ya está pagado: no hay que cobrarle",FALTA_FORMA:"Escoja cómo pagó: efectivo, tarjeta o SINPE",FALTA_RETIRA:"Anote el nombre de quien retira"};
-const GAS_ESCRIBE=/^api(AlistoOrden|Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|MensajeVisto|FotoArticulo|Chequeo|Rechequeo)$/;
+const GAS_ESCRIBE=/^api(AlistoOrden|Escribir|CerrarCarga|Liquidar|Importar|Personas|TomarEtiqueta|EntregarBodega|FacturarBodega|CerrarBodega|RecepAvisar|RecepCobrar|AlistoAsignar|AlistoMarcar|MensajeVisto|FotoArticulo|Chequeo|Rechequeo|CargarRuta|QuitarRutaCargada)$/;
 function gcall(fn,...args){if(GAS_ESCRIBE.test(fn)){gasGen++;return gcall0(fn,...args).finally(()=>{gasGen++})}return gcall0(fn,...args)}
 function gcall0(fn,...args){return new Promise((ok,no)=>{google.script.run
   .withSuccessHandler(r=>{if(r&&r.ok===false&&r.error==="SESION"){gasSalir("Su sesión venció. Entre de nuevo.");no({code:"SESION"});return}ok(r)})
@@ -1867,11 +1883,11 @@ if(!["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"].inc
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["recibir","alistar","chequeo","rechequeo","alisto","aprobar","rutas","carga","facturar","recepcion","contab","gps","vacaciones","misvac","reportes","ajustes","estacion"].includes(h)&&h!==tab)setTab(h)});
 const ROLES={jefe:["recibir","aprobar","rutas","facturar","reportes","ajustes","estacion"],facturacion:["recibir","facturar","estacion"],ventas:["recibir","rutas","estacion"],contabilidad:["recibir","rutas","estacion"]};
 const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabilidad:"Contabilidad"};
-const TAB_NOMBRE={vacaciones:"Vacaciones",misvac:"Mis vacaciones",mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
+const TAB_NOMBRE={cargaruta:"Cargar ruta",vacaciones:"Vacaciones",misvac:"Mis vacaciones",mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
   {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistoBloq",t:"Ver en el Panel los pedidos de Perfumería bloqueados (falta Ventas o Contabilidad)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"alistaApoyo",t:"Alistador de apoyo (ayuda cuando hay mucho trabajo; no sale en «Sin pedidos asignados»)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
-  {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
+  {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},{g:"Rutas",k:"cargaRuta",t:"Cargar ruta desde boleta (le llega al chofer ya contada)"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},{g:"Aprobaciones",k:"mispedidos",t:"Mis pedidos (estado de sus clientes)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
   {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"preguntar",t:"✦ IA ImpoHogar (consultas de toda la empresa, con costos)"},{g:"Otros",k:"vacaciones",t:"Vacaciones de colaboradores (RRHH y Gerencia)"},{g:"Otros",k:"vacAprobar",t:"Aprobar vacaciones (firma de Gerencia)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
@@ -1884,11 +1900,11 @@ const personaPorClave=k=>{k=String(k||"").trim();return k&&!gas?personas().find(
 const tiene=(x,perm)=>!!(x&&permisosDe(x)[perm]);
 const yo=perm=>!!(sesion&&sesion.permisos&&sesion.permisos[perm]);
 const usPorClave=k=>personaPorClave(k);
-const TAB_PERM={mispedidos:["mispedidos","totalProf"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],vacaciones:["vacaciones"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
+const TAB_PERM={cargaruta:["cargaRuta"],mispedidos:["mispedidos","totalProf"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],gps:["gps","reportes","rutas","mover","cerrar","liquidar","ajustes"],vacaciones:["vacaciones"],hoy:["reportes"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar","ajustes"],carga:["cargar","ajustes"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"]};
 const permitido=t=>t==="vacaciones"?!!(gas&&yo("vacaciones")):t==="misvac"?!!(gas&&sesion):gas?gasPermitido(t):localPermitido(t);   // Vacaciones: solo con su permiso (Ajustes no alcanza)
 const GAS_TAB={recibir:["registrar","devoluciones"],carga:["cargar"],estacion:["registrar"]};   // Logística (Carlos) ve solo Rutas y GPS
 function gasPermitido(t){if(!sesion)return false;if(yo("ajustes"))return true;return ((GAS_TAB[t]||TAB_PERM[t])||[]).some(yo)}
-const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","mispedidos","recuperacion","rutas","carga","facturar","recepcion","gps","vacaciones","reportes","bitacora","ajustes","misvac"];
+const TAB_ORDEN=["hoy","recibir","alistar","chequeo","alisto","inventario","aprobar","consulta","guias","mispedidos","recuperacion","rutas","cargaruta","carga","facturar","recepcion","gps","vacaciones","reportes","bitacora","ajustes","misvac"];
 const primeraTab=()=>TAB_ORDEN.find(permitido)||"recibir";
 const soloChofer=()=>!!sesion&&(yo("cargar")||yo("chofer"))&&!["registrar","rutas","mover","cerrar","facturar","ajustes","reportes","aprobarV","ventasB","aprobarC","liquidar","entregar","devoluciones"].some(yo);
 const etiquetaSesion=()=>yo("ajustes")?"Admin":yo("cerrar")||yo("mover")?"Rutas":yo("aprobarC")&&yo("aprobarV")?"Ventas y Contab.":yo("aprobarC")||yo("liquidar")?"Contabilidad":yo("aprobarV")?"Ventas":yo("ventasB")?"Ventas Bodega":yo("facturar")?"Facturación":yo("recepcion")?"Recepción":yo("reportes")?"Reportes":yo("cargar")?"Rutero":yo("inventario")?"Bodega":"Usuario";
@@ -2417,6 +2433,7 @@ function render(){
   if(tab==="reportes")actualizarReportes(false);
   if(tab==="consulta")renderConsulta();
   if(tab==="guias")renderGuias();
+  if(tab==="cargaruta")renderCargaRuta();
   if(tab==="mispedidos")renderMisPedidos();
   if(tab==="hoy")renderTablero();
   if(tab==="gps")renderGps();
@@ -3178,6 +3195,242 @@ function guHistHtml(){
     return `<div class="gu-h"><div style="min-width:0"><b>${esc(g.nombre)}${g.suc?" · "+esc(g.suc):""}</b><div class="note">${guNums(g).length>1?"Proformas":"Proforma"} <b>${esc(guNums(g).join(" · "))}</b> · ${g.cajas} caja${g.cajas==1?"":"s"} · ${esc(g.trans||"")} · ${esc(fmtFecha(g.ts))} · ${esc(g.por||"")}${ri>0?` · reimpresa ${ri} vez${ri==1?"":"es"}`:""}</div></div>
       <button type="button" class="btn small" data-gu-re="${esc(g.id)}">🖨 Reimprimir</button></div>`}).join("");
 }
+/* ── Cargar ruta desde boleta (Luis, 30 dic 2026) ──
+   Para los días sin Carlos (4 al 8 de enero de 2027): Alonso y Cristina (permiso «cargaRuta») arman la ruta de cada chofer
+   con la boleta de transporte de Interakzion (chofer, facturas y cajas salen solos) y agregan a mano los pedidos que se
+   anotan aparte en la misma hoja. La ruta le llega al chofer YA CONTADA: no cuenta cajas, solo marca entregado o no.
+   Una proforma no puede ir en dos rutas. Mientras el chofer no marque nada, se puede quitar un pedido o la ruta. */
+const CR={fecha:"",boletas:[],cargandoB:false,errB:"",bT:0,chofer:"",ruta:"",vehiculo:"",items:[],bols:[],q:"",res:[],buscando:false,errQ:"",agregarA:"",enviando:false,abierta:"",firmas:{}};
+const CR_API=(window.INVENTARIO_API||"https://relleno-bodega.impoh.workers.dev")+"/dr/cargaruta";
+const crHoy=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Costa_Rica"}).format(new Date(Date.now()+(window.__relojOff||0)));
+const crDepto=d=>d==="P"?"Perfumería":"Bodega";
+const crKey=it=>it.d+"|"+(it.proforma||("F"+it.factura));
+const crNumTxt=it=>it.proforma?it.proforma:("factura "+it.factura);
+const crMon=v=>"₡"+Math.round(Number(v)||0).toLocaleString("es-CR");
+const crHora=ts=>new Date(ts).toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"});
+const crDiaDe=ts=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Costa_Rica"}).format(new Date(ts||0));
+const crCierres=()=>Object.entries(S.cierres||{}).map(([k,c])=>({...c,id:c.id||k}));
+const crLiqHecha=c=>!!(c.liq&&(c.liq.estado==="cerrada"||c.liq.estado==="omitida"));
+async function crPedir(cuerpo){
+  try{const r=await fetch(CR_API,{method:"POST",body:JSON.stringify({token:gasToken,...cuerpo}),headers:{"Content-Type":"text/plain;charset=utf-8"},credentials:"omit"});
+    return await r.json()}catch(e){return {ok:false,e:"RED"}}
+}
+// ¿Esta proforma ya va en una ruta activa? (de Carlos o cargada aquí)
+function crEnRuta(it){
+  const num=it.proforma||("F"+it.factura);
+  for(const c of crCierres()){if(c.tipo==="bodega"||crLiqHecha(c))continue;
+    for(const i of c.items||[]){if(String(i.proforma)!==String(num))continue;
+      const o=S.ordenes[i.id]||{},dep=i.depto||o.depto||"";
+      if(!dep||dep===it.d)return c}}
+  return null}
+function crRegistrado(it){const o=Object.values(S.ordenes||{}).find(o=>o&&String(o.proforma)===String(it.proforma)&&o.estado==="bodega"&&(!o.depto||o.depto===it.d));return o||null}
+function crBoletaCargada(b){return crCierres().find(c=>c.manual&&!crLiqHecha(c)&&(c.manual.boletas||[]).some(x=>x.d===b.d&&String(x.num)===String(b.num)))||null}
+function crChoferDe(nombre){
+  const n=norm(nombre);if(!n||n==="bodega")return "";
+  const w=n.split(" ").filter(Boolean),rs=ruteros().filter(p=>p.activo!==false);
+  const exacto=rs.find(p=>norm(p.nombre)===n);if(exacto)return exacto.id;
+  const dos=rs.filter(p=>{const pn=norm(p.nombre).split(" ");return pn[0]===w[0]&&(w.length<2||pn.includes(w[1]))});if(dos.length===1)return dos[0].id;
+  const uno=rs.filter(p=>norm(p.nombre).split(" ")[0]===w[0]);if(uno.length===1)return uno[0].id;
+  // En la boleta a veces va solo un apellido o el segundo nombre («MORA», «DIEGO»): si una sola persona lo tiene, es ella
+  const cual=rs.filter(p=>w.every(x=>norm(p.nombre).split(" ").includes(x)));return cual.length===1?cual[0].id:"";
+}
+function crRutaDeChofer(id){const r=S.rutas.find(r=>r.ruteroId===id&&r.tipo!=="bodega");return r?r.id:""}
+async function crBuscarBoletas(){
+  CR.fecha=CR.fecha||crHoy();CR.cargandoB=true;CR.errB="";crPintar();
+  const j=await crPedir({op:"boletas",fecha:CR.fecha});
+  CR.cargandoB=false;CR.bT=Date.now();
+  if(j&&j.ok){CR.boletas=(j.boletas||[]).slice().sort((a,b)=>(a.sinChofer-b.sinChofer)||String(a.chofer).localeCompare(String(b.chofer),"es")||a.d.localeCompare(b.d)||(+a.num)-(+b.num))}
+  else CR.errB=j&&j.e==="SIN_PERMISO"?"No tiene permiso para cargar rutas. Pídale a Luis Emilio que se lo active.":j&&j.e==="SESION"?"Su sesión venció: entre de nuevo.":"No se pudieron traer las boletas de Interakzion. Revise la conexión y toque Actualizar.";
+  crPintar();
+}
+function crAgregarBoleta(ix){
+  const b=CR.boletas[ix];if(!b)return;
+  if(CR.bols.some(x=>x.d===b.d&&x.num===b.num)){toast("Esa boleta ya está en la ruta que está armando.");return}
+  const yaCh=CR.agregarA?((crCierres().find(c=>c.id===CR.agregarA)||{}).ruteroId||""):CR.chofer,deB=crChoferDe(b.chofer);
+  if(yaCh&&deB&&deB!==yaCh){const n1=(personas().find(p=>p.id===yaCh)||{}).nombre||"";
+    if(!confirm(`La boleta ${b.num} es de ${b.chofer}, pero está armando la ruta de ${n1}. ¿Agregarla igual a la ruta de ${n1}?`))return}
+  if(!CR.chofer&&!CR.agregarA){CR.chofer=deB;if(CR.chofer&&!CR.ruta)CR.ruta=crRutaDeChofer(CR.chofer)}
+  let n=0,rep=0;
+  b.lineas.forEach(l=>{const it={d:l.d,proforma:l.proforma||"",factura:l.factura||"",cliente:l.cliente||"",codigo:l.codigo||"",cajas:l.cajas>0?l.cajas:"",monto:l.monto||0,plazo:l.plazo,origen:"Boleta "+b.num,mensaje:l.mensaje||"",suc:l.sucursal||""};
+    if(CR.items.some(x=>crKey(x)===crKey(it))){rep++;return}
+    CR.items.push(it);n++});
+  CR.bols.push({d:b.d,num:b.num});
+  toast(`Boleta ${b.num}: ${n} pedido${n==1?"":"s"} agregado${n==1?"":"s"}${rep?` (${rep} ya estaba${rep==1?"":"n"})`:""}.`);
+  crPintar();
+}
+async function crBuscar(){
+  const q=String(CR.q||"").trim();if(q.length<2){CR.res=[];CR.errQ="";crPintar();return}
+  CR.buscando=true;CR.errQ="";crPintar();
+  const j=await crPedir({op:"buscar",q});
+  CR.buscando=false;
+  if(j&&j.ok)CR.res=j.res||[];else{CR.res=[];CR.errQ="No se pudo buscar. Revise la conexión."}
+  crPintar();
+}
+function crAgregarManual(ix){
+  const r=CR.res[ix];if(!r)return;
+  const inp=document.querySelector(`[data-cr-rcj="${ix}"]`);const cj=parseInt((inp&&inp.value||"").replace(/\D/g,""),10);
+  if(!(cj>=1)){toast("Escriba cuántas cajas lleva la proforma "+r.proforma+".");if(inp)inp.focus();return}
+  const it={d:r.d,proforma:r.proforma,factura:r.factura||"",cliente:r.cliente,codigo:r.codigo||"",cajas:cj,monto:r.monto||0,plazo:null,origen:"A mano",estado:r.estado||""};
+  if(CR.items.some(x=>crKey(x)===crKey(it))){toast("Esa proforma ya está en la lista.");return}
+  CR.items.push(it);toast(`Proforma ${r.proforma} agregada (${cj} caja${cj==1?"":"s"}).`);crPintar();
+}
+function crVaciar(){CR.items=[];CR.bols=[];CR.agregarA="";CR.chofer="";CR.ruta="";CR.vehiculo="";crPintar()}
+function crConfirmar(){
+  const err=$("#cr-err");if(err)err.textContent="";
+  const falla=m=>{if(err)err.textContent=m};
+  const base=CR.agregarA?crCierres().find(c=>c.id===CR.agregarA):null;
+  if(!CR.items.length)return falla("Agregue al menos un pedido: desde una boleta o buscando el cliente.");
+  if(!base&&!CR.chofer)return falla("Escoja el chofer.");
+  if(!base&&!CR.ruta)return falla("Escoja la ruta.");
+  const sinCj=CR.items.find(i=>!(parseInt(i.cajas,10)>=1));if(sinCj)return falla(`Falta poner las cajas de ${crNumTxt(sinCj)} (${sinCj.cliente}).`);
+  const muchas=CR.items.find(i=>parseInt(i.cajas,10)>200);if(muchas)return falla(`Revise las cajas de ${crNumTxt(muchas)}: son demasiadas.`);
+  const choque=CR.items.map(i=>({i,c:crEnRuta(i)})).find(x=>x.c&&x.c.id!==CR.agregarA);
+  if(choque)return falla(`La proforma ${crNumTxt(choque.i)} ya va en la ruta de ${choque.c.ruteroNombre||choque.c.rutaNombre}. Quítela de la lista.`);
+  const ch=base?{nombre:base.ruteroNombre}:personas().find(p=>p.id===CR.chofer)||{},ru=base?{nombre:base.rutaNombre}:rutaById(CR.ruta)||{};
+  const tot=CR.items.reduce((s,i)=>s+(parseInt(i.cajas,10)||0),0);
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Confirmar ruta" style="border-top:8px solid var(--accent)">
+    <div class="eyebrow">${base?"Agregar a la ruta ya cargada":"Cargar ruta al chofer"}</div>
+    <h3 style="font-size:26px">${esc(ch.nombre||"")} · ${esc(ru.nombre||"")}</h3>
+    <div style="font-size:20px"><b>${CR.items.length}</b> pedido${CR.items.length==1?"":"s"} · <b>${cj(tot)}</b></div>
+    <div class="note">Le llega al chofer <b>ya contada</b>: no tiene que contar cajas, solo marcar entregado o no entregado. Revise que sea igual a la hoja de ruta.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-x>Revisar otra vez</button><button class="btn primary" data-crok style="min-height:50px">✓ Sí, cargar</button></div></div>`;
+  sh.hidden=false;
+  sh.onclick=e=>{if(e.target===sh||e.target.closest("[data-x]")){sh.hidden=true;return}if(e.target.closest("[data-crok]")){sh.hidden=true;crEnviar()}};
+}
+const CR_ERR={YA_EN_RUTA:"Ya va en otra ruta",RUTA:"Esa ruta no sirve para cargar (escoja una ruta de reparto)",CHOFER:"Ese chofer no está activo",CAJAS:"Revise las cajas de",REPETIDA:"Está dos veces en la lista:",SIN_PERMISO:"No tiene permiso para cargar rutas. Pídale a Luis Emilio que se lo active.",NO_EXISTE:"Esa ruta ya no existe",YA_CERRADA:"Esa ruta ya se cerró con el chofer",YA_MARCADO:"El chofer ya marcó entregas: ya no se puede quitar",OCUPADO:"El sistema está ocupado: intente de nuevo en unos segundos",DATOS:"Faltan datos"};
+async function crEnviar(){
+  if(CR.enviando)return;CR.enviando=true;crPintar();
+  const datos={rutaId:CR.ruta,ruteroId:CR.chofer,vehiculo:CR.vehiculo,agregarA:CR.agregarA||"",boletas:CR.bols,
+    items:CR.items.map(i=>({d:i.d,proforma:i.proforma,factura:i.factura,cliente:i.cliente,codigo:i.codigo,cajas:parseInt(i.cajas,10),monto:i.monto,plazo:i.plazo}))};
+  let r;try{await gasFlush();r=await gcall("apiCargarRuta",gasToken,datos,gasActor)}catch(e){r={ok:false,error:e&&e.code||"RED"}}
+  CR.enviando=false;
+  if(!r||r.ok===false){const e=$("#cr-err");const k=r&&r.error;
+    if(e)e.textContent=k==="YA_EN_RUTA"?"No se cargó: "+(r.detalle||"")+". Quite esos pedidos de la lista.":(CR_ERR[k]?CR_ERR[k]+(r.detalle&&k!=="SIN_PERMISO"?" "+r.detalle:""):k==="RED"?"Sin conexión: no se cargó. Intente de nuevo.":"No se pudo cargar ("+(k||"error")+").");
+    crPintar();return}
+  toast(`Listo: ${r.n} pedido${r.n==1?"":"s"} (${cj(r.cajas)}) en la ruta de ${r.chofer}. Le llega ya contada.`);
+  CR.abierta=r.cierreId;CR.q="";CR.res=[];{const q=$("#cr-q");if(q)q.value=""}crVaciar();rev=null;try{await refrescar()}catch(e){}
+  crPintar();
+}
+async function crQuitar(cid,oid){
+  const c=crCierres().find(x=>x.id===cid);if(!c)return;
+  const it=oid?(c.items||[]).find(i=>i.id===oid):null;
+  if(!confirm(oid?`¿Quitar la proforma ${it?it.proforma:""} (${it?it.cliente:""}) de la ruta de ${c.ruteroNombre}?`:`¿Quitar TODA la ruta cargada de ${c.ruteroNombre} (${(c.items||[]).length} pedidos)? Los pedidos vuelven a como estaban.`))return;
+  let r;try{await gasFlush();r=await gcall("apiQuitarRutaCargada",gasToken,cid,oid||null,gasActor)}catch(e){r={ok:false,error:"RED"}}
+  if(!r||r.ok===false){toast(CR_ERR[r&&r.error]||"No se pudo quitar. Intente de nuevo.");return}
+  toast(oid?"Pedido quitado de la ruta.":"Ruta quitada.");rev=null;try{await refrescar()}catch(e){}crPintar();
+}
+function crMarcadoUI(c,i){try{const p=paradasDe(c).find(p=>p.items.some(x=>x.id===i.id));return !!(p&&p.d&&Object.keys(p.d).some(k=>k!=="avisado"&&p.d[k]!=null&&p.d[k]!==""))}catch(e){return false}}
+function crBolHtml(){
+  if(CR.cargandoB)return `<div class="note">Buscando las boletas en Interakzion…</div>`;
+  if(CR.errB)return `<div class="err">${esc(CR.errB)}</div>`;
+  if(!CR.boletas.length)return `<div class="note">No hay boletas de transporte en Interakzion para este día${CR.fecha===crHoy()?" todavía":""}. Cuando las hagan, toque «Actualizar». También puede armar la ruta solo con pedidos a mano.</div>`;
+  return CR.boletas.map((b,ix)=>{const ya=crBoletaCargada(b),en=CR.bols.some(x=>x.d===b.d&&x.num===b.num);
+    return `<div class="cr-bc${ya?" ya":""}"><div><div class="cr-bt"><span class="cr-chip ${b.d==="P"?"cr-p":"cr-b"}">${crDepto(b.d)}</span> Boleta <b class="mono">${esc(b.num)}</b> <span class="note">${esc(b.hora||"")}</span></div>
+      <div>Chofer en Interakzion: <b>${b.sinChofer?"BODEGA (no se cambió)":esc(b.chofer||"—")}</b></div>
+      <div class="note">${b.lineas.length} factura${b.lineas.length==1?"":"s"} · ${cj(b.cajas)}${ya?` · <b>ya cargada</b> en la ruta de ${esc(ya.ruteroNombre||"")}`:""}</div></div>
+      <button type="button" class="btn${ya||en?"":" primary"} small" data-cr-bol="${ix}" ${en?"disabled":""}>${en?"✓ En la lista":ya?"Agregar igual":"＋ Agregar a la ruta"}</button></div>`}).join("");
+}
+function crItemsHtml(){
+  if(!CR.items.length)return `<div class="note" style="padding:10px 0">Todavía no hay pedidos. Toque «Agregar a la ruta» en una boleta, o busque el cliente abajo.</div>`;
+  return `<div class="cr-tab"><div class="cr-tr cr-th"><span>Cliente</span><span>Proforma</span><span>Factura</span><span>Cajas</span><span></span></div>${CR.items.map((i,ix)=>{
+    const otra=crEnRuta(i),reg=i.proforma?crRegistrado(i):null;
+    const avisos=[otra&&otra.id!==CR.agregarA?`<span class="bad">Ya va en la ruta de ${esc(otra.ruteroNombre||otra.rutaNombre||"")}</span>`:"",
+      !i.proforma?`<span class="warn">No se encontró la proforma de esta factura</span>`:"",
+      !i.factura?`<span class="warn">Sin factura en Interakzion</span>`:"",
+      reg&&Number(reg.bultos)!==parseInt(i.cajas,10)?`<span class="warn">En Recibir registraron ${cj(Number(reg.bultos)||0)}</span>`:"",
+      i.mensaje?`<span>${esc(i.mensaje)}</span>`:""].filter(Boolean).join(" · ");
+    return `<div class="cr-tr"><span><b>${esc(i.cliente||"—")}</b>${i.suc?` <span class="note">${esc(i.suc)}</span>`:""}<br><span class="note">${crDepto(i.d)} · ${esc(i.origen||"")}</span>${avisos?`<br><span class="note">${avisos}</span>`:""}</span>
+      <span class="mono">${esc(i.proforma||"—")}</span><span class="mono">${esc(i.factura||"—")}</span>
+      <span><input type="text" inputmode="numeric" pattern="[0-9]*" class="code" data-cr-cj="${ix}" value="${esc(i.cajas)}" aria-label="Cajas de ${esc(crNumTxt(i))}" style="width:74px;font-size:20px;padding:6px 8px"></span>
+      <span><button type="button" class="btn small" data-cr-del="${ix}" aria-label="Quitar ${esc(crNumTxt(i))} de la lista">✕</button></span></div>`}).join("")}</div>`;
+}
+function crResHtml(){
+  if(CR.buscando)return `<div class="note">Buscando…</div>`;
+  if(CR.errQ)return `<div class="err">${esc(CR.errQ)}</div>`;
+  if(String(CR.q||"").trim().length<2)return "";
+  if(!CR.res.length)return `<div class="note">No se encontraron proformas de los últimos 45 días con «${esc(CR.q)}».</div>`;
+  return CR.res.map((r,ix)=>{const it={d:r.d,proforma:r.proforma,factura:r.factura},en=CR.items.some(x=>crKey(x)===crKey(it)),otra=crEnRuta(it);
+    return `<div class="cr-rr"><div><b>${esc(r.cliente)}</b> <span class="note">${crDepto(r.d)}</span><br>Proforma <b class="mono">${esc(r.proforma)}</b> · ${esc(r.fecha||"")} · ${esc(r.estado||"")}${r.factura?` · factura <span class="mono">${esc(r.factura)}</span>`:` · <span class="warn">sin facturar</span>`}${otra?`<br><span class="bad">Ya va en la ruta de ${esc(otra.ruteroNombre||otra.rutaNombre||"")}</span>`:""}</div>
+      ${en?`<span class="note">✓ En la lista</span>`:otra?"":`<div class="cr-ra"><input type="text" inputmode="numeric" pattern="[0-9]*" class="code" data-cr-rcj="${ix}" value="${r.cajas>0?esc(r.cajas):""}" placeholder="Cajas" aria-label="Cajas de la proforma ${esc(r.proforma)}" style="width:80px;font-size:18px;padding:6px 8px"><button type="button" class="btn primary small" data-cr-add="${ix}">＋ Agregar</button></div>`}</div>`}).join("");
+}
+function crHechasHtml(){
+  const dia=CR.fecha||crHoy();
+  const ls=crCierres().filter(c=>c.manual&&crDiaDe(c.fecha)===dia).sort((a,b)=>(b.fecha||0)-(a.fecha||0));
+  if(!ls.length)return `<div class="note">Todavía no se ha cargado ninguna ruta este día.</div>`;
+  return ls.map(c=>{const its=c.items||[],tot=its.reduce((s,i)=>s+(Number(i.bultos)||0),0),ab=CR.abierta===c.id,cerr=crLiqHecha(c);
+    const algunoMarcado=its.some(i=>crMarcadoUI(c,i));
+    return `<div class="cr-hc"><button type="button" class="cr-hh" data-cr-ab="${esc(c.id)}" aria-expanded="${ab}"><span><b>${esc(c.ruteroNombre||"")}</b> · ${esc(c.rutaNombre||"")}${c.vehiculo?` · ${esc(c.vehiculo)}`:""}</span>
+      <span class="note">${its.length} pedido${its.length==1?"":"s"} · ${cj(tot)} · cargó ${esc((c.manual&&c.manual.por)||"")} a las ${crHora(c.fecha)}${(c.manual&&c.manual.boletas||[]).length?` · boleta${c.manual.boletas.length==1?"":"s"} ${c.manual.boletas.map(b=>esc(b.num)).join(", ")}`:""}${cerr?" · cerrada con el chofer":""}</span></button>
+      ${ab?`<div class="cr-hd">${its.map(i=>{const m=crMarcadoUI(c,i);return `<div class="cr-hi"><span>${esc(i.cliente)} · <span class="mono">${esc(i.proforma)}</span> · ${cj(Number(i.bultos)||0)}${m?` · <span class="note">ya marcado por el chofer</span>`:""}</span>${cerr||m?"":`<button type="button" class="btn small" data-cr-qi="${esc(c.id)}|${esc(i.id)}">Quitar</button>`}</div>`}).join("")}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${cerr?"":`<button type="button" class="btn small" data-cr-mas="${esc(c.id)}">＋ Agregar pedidos a esta ruta</button>`}<button type="button" class="btn small" data-cr-pdf="${esc(c.id)}">🖨 Hoja de ruta</button>${cerr||algunoMarcado?"":`<button type="button" class="btn small" data-cr-qr="${esc(c.id)}" style="color:var(--bad)">Quitar toda la ruta</button>`}</div></div>`:""}</div>`}).join("");
+}
+function crSelects(){
+  const base=CR.agregarA?crCierres().find(c=>c.id===CR.agregarA):null;
+  if(base)return `<div class="cr-ag">Agregando pedidos a la ruta ya cargada de <b>${esc(base.ruteroNombre||"")}</b> · ${esc(base.rutaNombre||"")} <button type="button" class="btn small" data-cr-noag>Cancelar</button></div>`;
+  const rs=ruteros().filter(p=>p.activo!==false),rt=S.rutas.filter(r=>r.tipo!=="bodega");
+  return `<div class="cr-sel"><label class="field"><span style="font-weight:700">Chofer</span><select id="cr-chofer"><option value="">— Escoja —</option>${rs.map(p=>`<option value="${esc(p.id)}"${p.id===CR.chofer?" selected":""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+    <label class="field"><span style="font-weight:700">Ruta</span><select id="cr-ruta"><option value="">— Escoja —</option>${rt.map(r=>`<option value="${esc(r.id)}"${r.id===CR.ruta?" selected":""}>${esc(r.nombre)}</option>`).join("")}</select></label>
+    <label class="field"><span style="font-weight:700">Vehículo <span class="note">(opcional)</span></span><input id="cr-veh" autocomplete="off" value="${esc(CR.vehiculo)}" placeholder="Placa"></label></div>`;
+}
+function crPintar(){
+  const box=$("#cr");if(!box||tab!=="cargaruta")return;
+  const put=(id,html)=>{const el=$(id);if(el&&CR.firmas[id]!==html){CR.firmas[id]=html;el.innerHTML=html}};
+  put("#cr-bl",crBolHtml());
+  const act=document.activeElement,enCaja=act&&act.dataset&&act.dataset.crCj!==undefined;
+  if(!enCaja)put("#cr-items",crItemsHtml());
+  put("#cr-sels",crSelects());
+  put("#cr-res",crResHtml());
+  put("#cr-hl",crHechasHtml());
+  const tot=CR.items.reduce((s,i)=>s+(parseInt(i.cajas,10)||0),0);
+  put("#cr-tot",CR.items.length?`<b>${CR.items.length}</b> pedido${CR.items.length==1?"":"s"} · <b>${cj(tot)}</b>`:"");
+  const b=$("#cr-ok");if(b){b.disabled=CR.enviando||!CR.items.length;b.textContent=CR.enviando?"Cargando…":(CR.agregarA?"✓ Agregar a la ruta":"✓ Cargar ruta al chofer")}
+}
+function renderCargaRuta(){
+  const box=$("#cr");if(!box)return;
+  if(!box.dataset.ok){box.dataset.ok="1";CR.fecha=CR.fecha||crHoy();CR.firmas={};
+    box.innerHTML=`<div class="cr-wrap">
+      <div class="panel cr-col"><h2 style="font-size:26px">Cargar ruta</h2>
+        <div class="note">Para cuando no está Carlos. La ruta le llega al chofer <b>ya contada</b>: no cuenta cajas, solo marca entregado o no entregado.</div>
+        <div class="cr-f"><label class="field"><span style="font-weight:700">Boletas de transporte del día</span><input id="cr-fecha" type="date" value="${esc(CR.fecha)}"></label><button type="button" class="btn small" data-cr-act>↻ Actualizar</button></div>
+        <div id="cr-bl" class="cr-bl"></div></div>
+      <div class="panel cr-col"><h3>Ruta para cargar</h3><div id="cr-sels"></div>
+        <div id="cr-items"></div><div id="cr-tot" class="cr-tot"></div>
+        <div class="cr-man"><h3 style="margin:0">Agregar pedido a mano</h3><div class="note">Los que anotan aparte en la hoja de ruta: busque el cliente o el número de proforma, escriba las cajas y agréguelo.</div>
+          <input id="cr-q" type="search" autocomplete="off" placeholder="Nombre del cliente o número de proforma" style="font-size:18px;padding:10px 12px"><div id="cr-res" class="cr-res"></div></div>
+        <div id="cr-err" class="err" role="alert"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button type="button" class="btn" data-cr-vac>Vaciar lista</button><button type="button" class="btn primary" id="cr-ok" style="min-height:54px;font-size:19px">✓ Cargar ruta al chofer</button></div></div>
+      <div class="panel cr-col cr-hechas"><h3>Rutas cargadas este día</h3><div id="cr-hl"></div></div></div>`;
+    let qT=null;
+    box.addEventListener("input",e=>{const t=e.target;
+      if(t.id==="cr-q"){CR.q=t.value;clearTimeout(qT);qT=setTimeout(crBuscar,450);return}
+      if(t.dataset.crCj!==undefined){const i=CR.items[+t.dataset.crCj];if(i){i.cajas=t.value.replace(/\D/g,"").slice(0,3);if(t.value!==i.cajas)t.value=i.cajas}const tot=CR.items.reduce((s,i)=>s+(parseInt(i.cajas,10)||0),0);const el=$("#cr-tot");if(el){const h=`<b>${CR.items.length}</b> pedido${CR.items.length==1?"":"s"} · <b>${cj(tot)}</b>`;el.innerHTML=h;CR.firmas["#cr-tot"]=h}return}
+      if(t.id==="cr-veh"){CR.vehiculo=t.value;return}});
+    box.addEventListener("change",e=>{const t=e.target;
+      if(t.id==="cr-fecha"){CR.fecha=t.value||crHoy();CR.boletas=[];crBuscarBoletas();crPintar();return}
+      if(t.id==="cr-chofer"){CR.chofer=t.value;const r=crRutaDeChofer(t.value);if(r)CR.ruta=r;crPintar();return}
+      if(t.id==="cr-ruta"){CR.ruta=t.value;return}});
+    box.addEventListener("focusout",e=>{if(e.target.dataset&&e.target.dataset.crCj!==undefined)setTimeout(crPintar,0)});
+    box.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.crRcj!==undefined){e.preventDefault();crAgregarManual(+e.target.dataset.crRcj)}});
+    box.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+      if(d.crAct!==undefined)crBuscarBoletas();
+      else if(d.crBol!==undefined)crAgregarBoleta(+d.crBol);
+      else if(d.crDel!==undefined){CR.items.splice(+d.crDel,1);CR.firmas["#cr-items"]="";crPintar()}
+      else if(d.crAdd!==undefined)crAgregarManual(+d.crAdd);
+      else if(d.crVac!==undefined){if(!CR.items.length||confirm("¿Vaciar la lista de pedidos?"))crVaciar()}
+      else if(b.id==="cr-ok")crConfirmar();
+      else if(d.crAb!==undefined){CR.abierta=CR.abierta===d.crAb?"":d.crAb;crPintar()}
+      else if(d.crQi!==undefined){const [c,o]=d.crQi.split("|");crQuitar(c,o)}
+      else if(d.crQr!==undefined)crQuitar(d.crQr,null);
+      else if(d.crMas!==undefined){const c=crCierres().find(x=>x.id===d.crMas);if(c){CR.agregarA=c.id;CR.chofer=c.ruteroId||"";CR.ruta=c.ruta||"";toast("Ahora agregue los pedidos: van a la ruta de "+(c.ruteroNombre||"")+".");crPintar();const q=$("#cr-q");if(q)q.focus()}}
+      else if(d.crNoag!==undefined){CR.agregarA="";crPintar()}
+      else if(d.crPdf!==undefined){const c=crCierres().find(x=>x.id===d.crPdf);if(c)descargarPdf(c)}});
+    crBuscarBoletas();
+  }
+  if(CR.fecha===crHoy()&&Date.now()-CR.bT>120000&&!CR.cargandoB)crBuscarBoletas();
+  crPintar();
+}
+
 function renderGuias(){
   const box=$("#gu");if(!box)return;
   if(gas)iaRefrescar();
@@ -6826,7 +7079,7 @@ async function descargarFormato(){
 document.addEventListener("click",e=>{if(e.target.closest("[data-formato]")){e.preventDefault();descargarFormato()}});
 
  
-const TAB_LOCAL={mispedidos:["mispedidos"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
+const TAB_LOCAL={cargaruta:["cargaRuta"],mispedidos:["mispedidos"],guias:["guias"],consulta:["aprobarV","ventasB","reportes"],alisto:["alisto"],alistar:["alistar"],chequeo:["chequear"],rechequeo:[],inventario:["inventario"],recuperacion:["aprobarV","ventasB"],hoy:["reportes"],recibir:["registrar","devoluciones"],aprobar:["aprobarV","ventasB","aprobarC","liquidar"],rutas:["rutas","mover","cerrar","entregar"],carga:["cargar","cerrar"],
   facturar:["facturar"],recepcion:["recepcion","aprobarC","liquidar"],contab:["aprobarC","liquidar"],reportes:["reportes"],bitacora:["ajustes"],ajustes:["ajustes"],estacion:["registrar"]};
 function localPermitido(t){
   if(t==="estacion"&&!standalone&&!sesion)return true;   
