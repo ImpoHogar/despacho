@@ -808,6 +808,8 @@ html:has(.kliq),.kliq{overflow-anchor:none}
 .card-c{font-size:12px;margin-top:3px;color:var(--muted)}.card-c.ok{color:var(--ok)}.card-c.ret{color:var(--bad);font-weight:700}
 .card-pend{font-size:12px;line-height:1.35;margin-top:4px;padding:5px 7px;border-radius:8px;background:rgba(245,159,0,.13);border-left:3px solid #f59f00;color:#8a4b00}
 .al-filtro{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.al-filtro .chip b{margin-left:4px}.al-filtro .al-fsep{width:1px;align-self:stretch;min-height:26px;background:var(--line,#ccc);margin:0 6px}
+.al-chip.bloq{opacity:.55;text-decoration:line-through;text-decoration-thickness:2px;filter:grayscale(1)}.al-chip.bloq.ret{filter:none;opacity:.85;border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--panel))}.al-chip.bloq::before{content:"🔒 ";text-decoration:none;display:inline-block;margin-right:2px}
+.al-bloqw{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.al-asig.bloq{border-style:dashed;border-color:#868e96;color:#495057;background:var(--sunk);cursor:default}.al-avisar{border:1.5px solid #c9480b;color:#c9480b;background:var(--panel);border-radius:8px;font:800 13px system-ui;padding:5px 10px;cursor:pointer;min-height:32px}.al-avisar:disabled{opacity:.6;cursor:default}
 .al-chip{position:relative;max-width:100%;box-sizing:border-box;flex-wrap:wrap}.al-chip .al-atr{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:5px;background:#e03131;color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px var(--panel,#fff)}.al-grid.uno .al-chip .al-atr{min-width:28px;height:28px;font-size:16px;line-height:28px;top:-10px;right:-10px}
 .al-cli{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px;min-width:0}
 .al-cli-h{position:relative;width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;font:700 15px/1.2 system-ui;color:var(--ink);background:transparent;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;box-sizing:border-box}
@@ -947,6 +949,7 @@ input[data-pin]{-webkit-text-security:disc;text-security:disc}
 .alt-h{background:none;border:0;min-height:0;padding:2px 8px;font:700 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .alt-up{display:block;text-align:center;background:#1e3a8a;color:#fff;border-radius:7px;font:800 17px/1 ui-monospace,monospace;padding:7px 0}.alt-tm{font:600 11px system-ui;color:var(--muted)}
 .alt-up.sin{background:#868e96;font:700 11px/1 system-ui;padding:9px 0}
+.cq-mano{display:block;font:700 11.5px system-ui;color:#c9480b;margin-top:2px}.cq-falta{background:var(--t-warn,#fff9db)}.cq-falta small{display:block;margin-top:2px}
 button.alt-up{width:100%;border:0;cursor:pointer}.alt-up .alt-ued{display:block;font:600 9.5px/1 system-ui;opacity:.75;margin-top:3px;letter-spacing:.02em}.alt-up.corr{background:#c9480b;box-shadow:0 0 0 2px #ffd8a8 inset}
 .ubi-box{max-width:460px}.ubi-l{display:grid;gap:8px}.ubi-f{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}.ubi-f .ubi-in{font:800 20px ui-monospace,monospace;text-transform:uppercase;min-width:0}
 .ubi-pri{border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 8px;font:700 13px system-ui;cursor:pointer;white-space:nowrap;min-height:44px}.ubi-f.pri .ubi-pri{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
@@ -1833,12 +1836,12 @@ const ROL_NOMBRE={jefe:"Jefe",facturacion:"Facturación",ventas:"Ventas",contabi
 const TAB_NOMBRE={vacaciones:"Vacaciones",misvac:"Mis vacaciones",mispedidos:"Mis pedidos",guias:"Guías de Encomienda",bitacora:"Bitácora de movimientos",gps:"GPS",hoy:"Hoy",recibir:"Recibir",alistar:"Alisto",chequeo:"Chequeo",rechequeo:"Re-chequeo",alisto:"Panel de pedidos",inventario:"Inventario",recuperacion:"Ventas",aprobar:"Aprobación de Ventas y Contabilidad",rutas:"Rutas",carga:"Ruteros",facturar:"Facturación",recepcion:"Recepción",contab:"Contabilidad",reportes:"Reportes",ajustes:"Ajustes",estacion:"Estación de impresión"};
 let sesion=null, ultimaAct=Date.now();
 const PERMISOS=[
-  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
+  {g:"Recibir",k:"registrar",t:"Registrar órdenes"},{g:"Recibir",k:"devoluciones",t:"Devoluciones"},{g:"Alisto",k:"alisto",t:"Ver el Panel de pedidos (asigna alistadores)"},{g:"Alisto",k:"alistoBloq",t:"Ver en el Panel los pedidos de Perfumería bloqueados (falta Ventas o Contabilidad)"},{g:"Alisto",k:"alistar",t:"Alistar (pestaña Alisto)"},{g:"Alisto",k:"chequear",t:"Chequear (pestaña Chequeo)"},{g:"Alisto",k:"guias",t:"Guías de encomienda"},{g:"Inventario",k:"inventario",t:"Relleno de racks de Bodega"},
   {g:"Rutas",k:"rutas",t:"Ver tablero"},{g:"Rutas",k:"mover",t:"Mover pedidos"},{g:"Rutas",k:"cerrar",t:"Cerrar rutas"},{g:"Rutas",k:"entregar",t:"Entrega en bodega"},{g:"Rutas",k:"cargar",t:"Contar carga (rutero)"},{g:"Rutas",k:"gps",t:"Vigilar GPS"},
   {g:"Aprobaciones",k:"aprobarV",t:"Ventas Perfumería (detalle)"},{g:"Aprobaciones",k:"ventasB",t:"Ventas Bodega (detalle)"},{g:"Aprobaciones",k:"aprobarC",t:"Autorizar Contab. (C)"},{g:"Aprobaciones",k:"mispedidos",t:"Mis pedidos (estado de sus clientes)"},
   {g:"Facturación",k:"facturar",t:"Facturar y salida"},{g:"Facturación",k:"recepcion",t:"Recepción: cobrar en bodega"},{g:"Contabilidad",k:"liquidar",t:"Cerrar rutas con chofer"},
   {g:"Otros",k:"reportes",t:"Reportes"},{g:"Otros",k:"montos",t:"Ver montos y cobros"},{g:"Otros",k:"totalProf",t:"Ver total proformado (Panel de pedidos)"},{g:"Otros",k:"preguntar",t:"✦ IA ImpoHogar (consultas de toda la empresa, con costos)"},{g:"Otros",k:"vacaciones",t:"Vacaciones de colaboradores (RRHH y Gerencia)"},{g:"Otros",k:"vacAprobar",t:"Aprobar vacaciones (firma de Gerencia)"},{g:"Otros",k:"ajustes",t:"Ajustes y claves"}];
-const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV","mispedidos"],ventasBodega:["ventasB","mispedidos"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"&&k!=="vacaciones"&&k!=="vacAprobar"),ninguno:[]};
+const PLANTILLAS={alistador:["registrar","devoluciones"],alistaTablet:["alistar","chequear"],jefealisto:["alisto"],bodega:["inventario"],ventas:["aprobarV","mispedidos"],ventasBodega:["ventasB","mispedidos"],contabilidad:["rutas","aprobarC","liquidar","montos","reportes"],facturacion:["facturar"],recepcion:["recepcion"],rutero:["cargar"],rutas:["rutas","mover","cerrar","entregar","gps"],admin:PERMISOS.map(x=>x.k).filter(k=>k!=="totalProf"&&k!=="vacaciones"&&k!=="vacAprobar"&&k!=="alistoBloq"),ninguno:[]};
 const ROL_A_PERM={jefe:PLANTILLAS.admin,facturacion:["registrar","devoluciones","facturar"],ventas:["rutas","aprobarV"],contabilidad:["rutas","aprobarC","liquidar"]};
 const permDeLista=l=>Object.fromEntries(PERMISOS.map(x=>[x.k,l.includes(x.k)]));
 function permisosDe(p){if(!p)return {};if(p.permisos)return p.permisos;return permDeLista(p._src==="alistadores"?PLANTILLAS.alistador:(ROL_A_PERM[p.rol]||[]))}
@@ -2630,6 +2633,14 @@ function alGruposHtml(i,ahora,chip){
       <span class="al-cli-n">${esc(nom)}</span>${ds}<span class="al-cli-c" title="${n} proforma${n==1?"":"s"}">${n}</span>${nti?`<b class="al-timb" title="Ventas indicó que es timbrado">TIMBRADO${nti<n?" "+nti+"/"+n:""}</b>`:""}${nen?`<span class="al-fase en">🧺 ${nen}</span>`:""}${nli?`<span class="al-fase listo">✓ ${nli}</span>`:""}${atr>3?`<b class="al-atr" title="La más atrasada lleva ${atr} días hábiles sin alistar">${atr}</b>`:""}${yo("ajustes")?(()=>{const ok=g.l.filter(x=>x.ce==="ok").length,pe=g.l.filter(x=>x.ce==="pend").length,rt=g.l.filter(x=>x.ce==="ret").length;
         return (ok?`<span class="al-ce ok" title="Autorizadas por Contabilidad">✓ ${ok}</span>`:"")+(pe?`<span class="al-ce pe" title="Por aprobar en Contabilidad: Dixon no las ve">⏳ ${pe}</span>`:"")+(rt?`<span class="al-ce rt" title="Retenidas por Contabilidad: Dixon no las ve">✕ ${rt}</span>`:"")})():""}</button>
       <div class="al-chips">${g.l.map(x=>`<span class="al-pfw"><span class="al-pfr">${chip(x)}${alNlHtml(x)}</span>${x.sn?`<span class="al-suc">📍 ${esc(x.sn)}</span>`:""}${x.msj?`<span class="al-msj" title="Mensaje de la proforma en Interakzion">💬 ${esc(x.msj)}</span>`:""}${alAsigHtml(x)}</span>`).join("")}</div></div>`}).join("")}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-al-avisar]");if(!b)return;e.preventDefault();e.stopPropagation();
+  const k=b.dataset.alAvisar;b.disabled=true;b.textContent="Avisando…";
+  try{const r=await gcall("apiAlistoAvisar",gasToken,{k},gasActor);if(!r||r.ok===false)throw alErr(r);
+    if(r.nada)toast("Ya está aprobado: actualizando…");
+    else if(r.ya)toast("Ya se avisó en la última hora a: "+[...new Set(r.avisados)].join(", "));
+    else toast("🔔 Avisado: "+[...new Set(r.avisados)].join(", "));
+    b.textContent="✓ Avisado"}
+  catch(x){b.disabled=false;b.textContent="🔔 Avisar";fail(x)}},true);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-alc]");if(!b)return;const id=b.dataset.alc,c=b.parentElement,ab=!c.classList.contains("open");
   c.classList.toggle("open",ab);b.setAttribute("aria-expanded",String(ab));if(ab)AL_ABIERTOS.add(id);else AL_ABIERTOS.delete(id);
   try{localStorage.setItem("despacho.alisto.abiertos",JSON.stringify([...AL_ABIERTOS].slice(-300)))}catch(er){}});
@@ -3316,7 +3327,16 @@ function alTotalPintar(){
     <div class="al-tp-d"><span><i class="al-dep p">P</i> Perfumería <b>${colon(P.mo)}</b> <small>(${P.n})</small></span><span><i class="al-dep b">B</i> Bodega <b>${colon(B.mo)}</b> <small>(${B.n})</small></span>${sm?`<span class="al-tp-sm">${sm} sin monto en Interakzion</span>`:""}</div>
     <div class="al-tp-n">Solo lo ven las personas con «Ver total proformado» · se actualiza cada minuto</div></div>`;
 }
+/* (Luis, 30 dic 2026) Angie (permiso «alistoBloq») ve todo lo proformado de Perfumería: lo que falta aprobar sale bloqueado,
+   tachado, con qué falta y de quién; no se puede asignar hasta que Ventas y Contabilidad aprueben. */
+const alVerBloq=()=>!!(gas&&yo("alistoBloq"));
+function alBloqDe(x){if(!x||x.d!=="P"||x.fase||String(x.e||"").trim()!=="Proformado"||!alVerBloq())return null;const ce=contaAl(alKey(x)),fv=alFaltaVentas(x);
+  if(ce==="ok"&&!fv)return null;return {c:ce==="ok"?"":ce,v:fv,vend:fv?alVendDe(x):""}}
+function alVendDe(x){const cl=Object.values(S.clientes||{}).find(c=>String(c.codigo)===("P"+String(iaCod(x)).replace(/^P/,"")));return cl&&cl.iaVend?nomCorto(nomIa(cl.iaVend)):""}
+function alBloqTxt(b){const f=[];if(b.v)f.push("Ventas"+(b.vend?" ("+b.vend+")":""));if(b.c==="pend")f.push("Contabilidad");return f.join(" y ")}
 function alAsigHtml(x){
+  {const b=alBloqDe(x);if(b){if(b.c==="ret")return `<span class="al-asig ret bloq" title="Contabilidad lo retuvo: no se puede alistar">✕ Retenido por Contabilidad</span>`;
+    return `<span class="al-bloqw"><span class="al-asig bloq" title="No se puede asignar hasta que aprueben">🔒 Falta: ${esc(alBloqTxt(b))}</span><button type="button" class="al-avisar" data-al-avisar="${esc(alKey(x))}" title="Mandar un aviso a quien falta">🔔 Avisar</button></span>`}}
   if(!gas||!yo("alisto")&&!yo("ajustes"))return "";
   const k=alKey(x),a=alDe(k),as=a&&a.asig;let t,c;
   {const pe=contaAl(k)!=="ret"&&alEstadoProc(x,a);if(pe)return `<span class="al-asig est ${pe[1]}">${esc(pe[0])}</span>`}
@@ -3538,6 +3558,7 @@ function renderAsig(){
     </article>`).join(""):`<div class="panel note">Todavía no hay alistadores con el permiso «Alistar» (Ajustes → Usuarios).</div>`}</div>`;
 }
 function abrirAsignar(k){
+  {const x=iaDe(k),b=x&&alBloqDe(x);if(b){toast(b.c==="ret"?"Contabilidad retuvo este pedido: no se puede alistar.":"Todavía no se puede asignar: falta "+alBloqTxt(b)+". Toque «Avisar».");return}}
   const sh=$("#sheet"),a=alDe(k)||{},nombre=a.cliente||alNombreIA(k),hecho=!!(a.alisto&&a.alisto.estado==="hecho"),lista=alistadoresLista();
   sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Asignar alistador">
     <div><div class="eyebrow">Proforma <span class="mono">${esc(k.slice(2))}</span> · ${k[0]==="P"?"Perfumería":"Bodega"}</div><h3 style="font-size:24px">${esc(nombre)}</h3>
@@ -3744,7 +3765,7 @@ function renderChequeo(){
     detCargar([k],true).then(ok=>{if(ok){CQ.sig="";renderChequeo()}else setTimeout(()=>{if(CQ.sel===k){CQ.sig="";renderChequeo()}},15000)})}return}
   const c=CQ.conteo[k]||(CQ.conteo[k]={...((a.chequeo&&a.chequeo.conteo)||{})});
   const esc_=Object.keys(c).filter(cod=>d.l.some(x=>x[0]===cod)).length;
-  const sig="D|"+k+"|"+JSON.stringify(c)+"|"+CQ.cod+"|"+CQ.msg+"|"+CQ.teclado+"|"+d.ts;if(sig===CQ.sig)return;CQ.sig=sig;
+  const sig="D|"+k+"|"+JSON.stringify(c)+"|"+JSON.stringify((a&&a.chequeo&&a.chequeo.manual)||0)+"|"+CQ.cod+"|"+CQ.msg+"|"+CQ.teclado+"|"+d.ts;if(sig===CQ.sig)return;CQ.sig=sig;
   const _m=$("#cq-man"),_mv=_m?_m.value:"",_mf=!!_m&&document.activeElement===_m;   // lo que iba escribiendo no se pierde al refrescar
   const ln=CQ.cod?d.l.find(x=>x[0]===CQ.cod):null;
   const hechos=d.l.filter(x=>c[x[0]]!==undefined).sort((x,y)=>String(x[1]).localeCompare(String(y[1])));
@@ -3757,7 +3778,8 @@ function renderChequeo(){
         ${document.body.classList.contains("tablet")?`<div class="cq-qw"><div class="cq-qi"><input id="cq-q" class="code" type="text" inputmode="none" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off" aria-label="Cantidad"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div><div class="cq-pad" role="group" aria-label="Teclado de números">${["1","2","3","4","5","6","7","8","9","borrar","0","⌫"].map(n=>`<button type="button" data-cq-k="${n}"${n==="borrar"?' class="t"':""}>${n==="borrar"?"Borrar":n}</button>`).join("")}</div></div>`:`<div class="cq-q-row"><input id="cq-q" class="code" type="number" inputmode="numeric" min="0" step="1" value="${c[ln[0]]!==undefined?esc(fmtCant(c[ln[0]])):""}" autocomplete="off"><button type="button" class="btn primary big" data-cq-qok>Guardar</button><button type="button" class="btn" data-cq-qx>Cancelar</button></div>`}</div>`
       :`<div class="cq-scan"><label for="cq-scan">Escanee un artículo con la pistola</label><input id="cq-scan" class="code" inputmode="none" autocomplete="off" placeholder="▮▮▮ ▮ ▮▮ ▮▮▮"><div class="cq-man"><label for="cq-man">¿Sin escáner? Escriba el código y toque «Revisar»</label><div class="cq-man-r"><input id="cq-man" class="code" inputmode="${CQ.teclado==="abc"?"text":"numeric"}"${CQ.teclado==="abc"?"":` pattern="[0-9]*"`} enterkeyhint="done" autocomplete="off" placeholder="Código de barras"><button type="button" class="btn primary" data-cq-man-ok>✓ Revisar</button><button type="button" class="btn small" data-cq-tec="${CQ.teclado==="abc"?"num":"abc"}">${CQ.teclado==="abc"?"123":"ABC"}</button></div></div></div>`}
     ${CQ.msg?`<div class="cq-msg ${CQ.ok?"ok":"bad"}">${CQ.msg}</div>`:""}
-    </div><div class="cq-der"><div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>`<div class="cq-f"><span>${esc(x[1])}</span><b>${fmtCant(c[x[0]])}</b><button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button></div>`).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}</div>
+    </div><div class="cq-der"><div class="cq-lista">${hechos.length?`<div class="eyebrow">Ya escaneados</div>`+hechos.map(x=>{const mn=a&&a.chequeo&&a.chequeo.manual&&a.chequeo.manual[x[0]];return `<div class="cq-f"><span>${esc(x[1])}${mn?`<small class="cq-mano">✍ contado a mano · autorizó ${esc(nomCorto(mn.aut))}</small>`:""}</span><b>${fmtCant(c[x[0]])}</b>${mn?"":`<button type="button" class="btn small" data-cq-cod="${esc(x[0])}">Cambiar</button>`}</div>`}).join(""):`<div class="note">Todavía no ha escaneado nada.</div>`}
+      ${(()=>{const fl=d.l.filter(x=>c[x[0]]===undefined);return fl.length?`<div class="eyebrow" style="margin-top:12px">Faltan (${fl.length})</div>`+fl.map(x=>`<div class="cq-f cq-falta"><span>${esc(x[1])}<small class="mono note">${esc(x[0])} · pide ${fmtCant(x[2])}</small></span><button type="button" class="btn small" data-cq-noesc="${esc(x[0])}" title="El código de la caja no coincide: contarlo a mano con la clave de Angie">No escanea</button></div>`).join(""):""})()}</div>
     <div class="alr-fin"><button type="button" class="btn primary big" data-cq-cerrar>Cerrar chequeo</button><span class="note">Se revisa que cada cantidad coincida con la proforma.</span></div></div></div>`;
   {const m=$("#cq-man");if(m&&_mv)m.value=_mv}
   setTimeout(()=>{if(_mf&&!ln){const m=$("#cq-man");if(m){try{m.focus()}catch(x){}return}}const i=$(ln?"#cq-q":CQ.man?"#cq-man":"#cq-scan");if(i&&!CQ.rec&&tab==="chequeo"){i.focus();if(ln)i.select()}},20);
@@ -3787,6 +3809,31 @@ async function cqEnviar(k){
     if(JSON.stringify(CQ.conteo[k]||{})===sello){CQ.pend.delete(k);pendListo("cq",k)}return true}
   catch(x){if(pendFallo(x,"cq",k))return false;fail(x);return false}
 }
+/* (Luis, 30 dic 2026) Artículo que no escanea: se cuenta a mano con la clave de Angie (permiso Panel de pedidos) o de Gerencia */
+function cqNoEscanea(cod){
+  const k=CQ.sel,d=DET[k];if(!k||!d||!d.l)return;
+  const l=d.l.find(x=>x[0]===cod);if(!l)return;
+  const sh=$("#sheet");
+  sh.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Contar a mano"><div><div class="eyebrow">El código no escanea</div><h3 style="font-size:21px">${esc(l[1])}</h3><div class="note mono">${esc(l[0])}</div></div>
+    <div class="note">Cuente las unidades a mano. Para guardarlo, Angie (o Gerencia) escribe su clave. El video sigue siendo obligatorio para cerrar.</div>
+    <div class="field"><label for="cq-nq" style="font-weight:700">¿Cuántas unidades hay? <span class="note">(la proforma pide ${fmtCant(l[2])})</span></label><input id="cq-nq" class="code" type="number" inputmode="numeric" min="0" value="${esc(fmtCant(l[2]))}"></div>
+    <div class="field"><label for="cq-npin" style="font-weight:700">Clave de Angie o de Gerencia</label><input id="cq-npin" class="code" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••"></div>
+    <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" data-cq-nok>Guardar conteo</button></div></div>`;
+  sh.hidden=false;setTimeout(()=>{const i=$("#cq-npin");if(i)i.focus()},30);
+  const ok=async()=>{const q=Number($("#cq-nq").value),pin=$("#cq-npin").value.trim(),b=sh.querySelector("[data-cq-nok]");
+    if(!($("#cq-nq").value!=="")||!(q>=0)){toast("Escriba cuántas unidades hay.");return}
+    if(!/^\d{4,6}$/.test(pin)){toast("Falta la clave de Angie o de Gerencia.");$("#cq-npin").focus();return}
+    b.disabled=true;
+    try{await cqEnviar(k);   // primero lo que ya llevaba escaneado
+      const r=await gcall("apiChequeoManual",gasToken,k,{cod,cant:q,pin},gasActor);
+      if(!r||r.ok===false){b.disabled=false;const e=r&&r.error;$("#cq-npin").value="";
+        toast(e==="CLAVE_MAL"?"Clave incorrecta.":e==="NO_AUTORIZA"?(r.detalle||"Esa persona")+" no puede autorizar: tiene que ser Angie o Gerencia.":e==="BLOQUEADO"?"Demasiados intentos: espere unos minutos.":"No se pudo guardar ("+(e||"sin señal")+").");return}
+      const a=alDe(k);if(a)a.chequeo=r.chequeo;(CQ.conteo[k]=CQ.conteo[k]||{})[cod]=q;
+      sh.hidden=true;sh.onclick=null;sh.onkeydown=null;CQ.msg="✓ "+esc(l[1])+": <b>"+fmtCant(q)+"</b> contado a mano · autorizó "+esc(r.autorizo||"");CQ.ok=true;CQ.cod=null;CQ.sig="";renderChequeo()}
+    catch(x){b.disabled=false;fail(x)}};
+  sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;sh.onkeydown=null;return}if(ev.target.closest("[data-cq-nok]"))ok()};
+  sh.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}};
+}
 async function cqCerrar(){
   const k=CQ.sel;if(!k)return;
   await detCargar([k],true);   // la cantidad de Interakzion más reciente (si bajaron un faltante)
@@ -3798,6 +3845,7 @@ async function cqCerrar(){
       ${mal.length?`<div><b>Revise la cantidad de:</b><ul class="alr-fl">${mal.map(x=>`<li>${esc(x[1])}</li>`).join("")}</ul></div>`:""}
       ${sinEsc.length?`<div><b>Falta escanear:</b><ul class="alr-fl">${sinEsc.map(x=>`<li>${esc(x[1])}</li>`).join("")}</ul></div>`:""}
       <div class="note">Si en el alisto se reportó faltante de un artículo, escriba la cantidad de la proforma aunque no estén todas: el ajuste lo hace otra persona.</div>
+      ${sinEsc.length?`<div class="note">¿Un código no escanea? Toque «No escanea» en la lista «Faltan» y pida la clave de Angie para contarlo a mano.</div>`:""}
       <div class="actions"><button type="button" class="btn primary" data-x>Entendido</button></div></div>`;
     sh.hidden=false;sh.onclick=ev=>{if(ev.target===sh||ev.target.closest("[data-x]")){sh.hidden=true;sh.onclick=null;CQ.sig="";renderChequeo()}};
     return}
@@ -3933,6 +3981,7 @@ document.addEventListener("click",e=>{
   if((b=e.target.closest("[data-cq-k]"))){const i=$("#cq-q");if(i){const k=b.dataset.cqK;let v=i.value;if(k==="⌫")v=v.slice(0,-1);else if(k==="borrar")v="";else if(v.length<6)v=(v==="0"?"":v)+k;i.value=v}return}
   if(e.target.closest("[data-cq-qok]")){cqGuardarCant();return}
   if(e.target.closest("[data-cq-qx]")){CQ.cod=null;CQ.sig="";renderChequeo();return}
+  if((b=e.target.closest("[data-cq-noesc]"))){cqNoEscanea(b.dataset.cqNoesc);return}
   if((b=e.target.closest("[data-cq-cod]"))){CQ.cod=b.dataset.cqCod;CQ.msg="";CQ.sig="";renderChequeo();return}
   {const tb=e.target.closest("[data-cq-tec]");if(tb){const i0=$("#cq-man"),v0=i0?i0.value:"";CQ.teclado=tb.dataset.cqTec==="abc"?"abc":"num";CQ.man=true;CQ.sig="";renderChequeo();setTimeout(()=>{const i=$("#cq-man");if(i)try{i.value=v0;i.blur();i.focus()}catch(x){}},60);return}}
   if(e.target.closest("[data-cq-man-ok]")){cqManual();return}
@@ -4450,9 +4499,10 @@ function renderAlisto(){
   const reg=new Set();Object.values(S.ordenes||{}).forEach(o=>{const d=depDe(o);if(d&&o.proforma)reg.add(d+"_"+String(o.proforma).replace(/^0+/,""))});
   const verTodo=yo("ajustes");   // Gerencia ve todo (verde lo autorizado, reloj lo que falta); Dixon solo lo autorizado por Contabilidad
   Object.values(IA.p).flat().filter(x=>{
-    if(contaAl(alKey(x))!=="ok")return false;   // (Luis, 29 dic 2026) todo pedido lo aprueba Contabilidad antes de verse en el panel, también para Gerencia
+    const bqV=x.d==="P"&&alVerBloq()&&x.e==="Proformado";   // (Luis, 30 dic 2026) Angie ve lo bloqueado, tachado
+    if(contaAl(alKey(x))!=="ok"&&!bqV)return false;   // (Luis, 29 dic 2026) todo pedido lo aprueba Contabilidad antes de verse en el panel, también para Gerencia
     {const a=alDe(alKey(x));if(alTerm(a))return false}   // chequeo cerrado: pasa a «Listo» (16 dic 2026)
-    if(!verTodo&&alFaltaVentas(x))return false;   // Perfumería nueva: espera el registro de Ventas
+    if(!verTodo&&alFaltaVentas(x)&&!bqV)return false;   // Perfumería nueva: espera el registro de Ventas
     // (Luis, 29 dic 2026) Apenas el alistador empieza (en Despacho o en Interakzion) sale del panel y pasa a «Asignaciones»
     {const a=alDe(alKey(x));if(a&&(a.alisto&&a.alisto.estado||a.chequeo&&a.chequeo.estado))return false}
     if(x.e==="Proformado")return true;
@@ -4465,7 +4515,7 @@ function renderAlisto(){
     const cl=porCod[codBase(iaCod(x))],r=cl&&rutaById(cl.ruta);const k=sp?"_col":r?r.id:"_";
     const fase=x.e==="Proformado"?"":/^listo/i.test(x.e)?"listo":"en";
     if(fase&&iaAntesCorte(x))return;   // ya pasó (arranque en 0)
-    const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
+    const y={...x,ce:contaAl(alKey(x)),fase,esp:alEspecial(x),sp,bq:!fase&&!!alBloqDe(x),hab:(fase||sp)?0:alHabiles(x.f,hoyF),rutaN:r?r.nombre:"Sin ruta",cliN:colNom(iaCod(x),cl?cl.nombre:x.nm)};
     const ap=(S.aprob||{})[x.d+"_"+x.n],pr=ap&&ap.ventas&&ap.ventas.prio;y.vfe=(ap&&ap.ventas&&ap.ventas.fecha)||"";y.timb=!!(ap&&ap.ventas&&ap.ventas.timbrado===true);y.sinVen=alFaltaVentas(x);
     if(pr&&pr.tipo){y.prio=pr;y.lim=prioLim(pr);y.ven=ap.ventas;y.visto=ap.visto&&ap.visto.prioTs===pr.ts?ap.visto:null;y.cli=cl;pri.push(y);return}
     (grupos[k]=grupos[k]||[]).push(y)});
@@ -4502,7 +4552,7 @@ function renderAlisto(){
   else if(alF)items=items.filter(i=>i.k===alF);
   grid.classList.toggle("uno",!!alF&&alF!=="_atr");
   grid.innerHTML=items.length?items.map(i=>i.prioridad?alPrioHtml(i,ahora):`<article class="al-card ${i.cls}"><div class="al-hd"><div><h3>${esc(i.col?"Colaboradores":i.r?i.r.nombre:"Sin ruta asignada")}</h3><div class="note">${esc(i.txt)}</div></div><span class="al-badge ${i.cls}">${esc(i.badge)}</span></div>
-    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${verTodo?" c-"+x.ce:""}" role="button" tabindex="0" data-al-info="${esc(alKey(x))}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
+    ${alGruposHtml(i,ahora,x=>`<span class="al-chip${x.esp?" "+x.esp.cls:x.timb?" timb":""}${x.fase?" f-"+x.fase:""}${x.bq?" bloq"+(x.ce==="ret"?" ret":""):""}${verTodo?" c-"+x.ce:""}" role="button" tabindex="0" data-al-info="${esc(alKey(x))}" title="${x.esp?esc(x.esp.nombre)+" · ":""}${esc(x.nm)} · proformado el ${fFmt(x.f)}${x.hab>3?" · "+x.hab+" días hábiles de atraso":""}">${x.esp?(x.esp.img?`<img class="al-logo${x.esp.ancho?" ancho":""}" src="${x.esp.img}" alt="${esc(x.esp.nombre)}">`:`<span class="al-ic" aria-label="${esc(x.esp.nombre)}">${x.esp.ic}</span>`):""}${esc(x.n)}<b class="al-dep ${x.d==="P"?"p":"b"}">${x.d}</b>${x.timb?`<b class="al-timb" title="Ventas indicó que el pedido es timbrado">TIMBRADO</b>`:""}${x.sinVen?`<b class="al-sinven" title="Dixon no la ve hasta que Ventas la registre">falta Ventas</b>`:""}${x.hab>3?`<b class="al-atr" title="${x.hab} días hábiles sin alistar">${x.hab}</b>`:""}${x.vfe&&x.vfe>alHoyS()?`<span class="al-fase en" title="El vendedor indicó que sale desde esta fecha">📅 desde ${esc(x.vfe.slice(8,10)+"/"+x.vfe.slice(5,7))}</span>`:""}${alFaseHtml(x,ahora)}</span>`)}</article>`).join("")
     :`<div class="panel empty">${alF==="_atr"?"No hay pedidos atrasados"+(alD?(alD==="P"?" de Perfumería":" de Bodega"):"")+": todo está al día.":alD?"No hay pedidos de "+(alD==="P"?"Perfumería":"Bodega")+" en este momento.":"No hay proformas en «Proformado» en este momento."}</div>`;
   alMultiPintar();alTotalPintar();
   const sab=$("#al-sab"),hoy=new Date(ahora);
